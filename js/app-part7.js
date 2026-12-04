@@ -1939,6 +1939,32 @@
         if(typeof trainerHubsPeriodicRefresh==='function'){ try{ trainerHubsPeriodicRefresh(); }catch(e){} }
       },function(){});
     },
+    // ── ⚠️ ΤΕΧΝΙΚΑ ΣΦΑΛΜΑΤΑ (client_errors — γράφει το js/error-reporter.js σε κάθε σελίδα, 2026-12-04) ──
+    // Τελευταίες 14 μέρες, νεότερα πρώτα. Θέλει το sql/2026-12-04_client_errors.sql — χωρίς αυτό η βάση
+    // γυρνά σφάλμα → το cache μένει κενό και το 🔔 απλά δεν δείχνει τίποτα.
+    _clientErrorsCache:[],
+    refreshClientErrors:function(){
+      var self=this;
+      if(!this.enabled || !this.user || !this.sb) return Promise.resolve();
+      var since=new Date(Date.now()-14*86400000).toISOString();
+      return this.sb.from('client_errors').select('id,created_at,token,page,kind,message,source,stack,url,ua,build,extra')
+        .gte('created_at',since).order('created_at',{ascending:false}).limit(300)
+        .then(function(res){
+          if(res && !res.error && Array.isArray(res.data)){
+            self._clientErrorsCache=res.data;
+            if(typeof updateNotifBell==='function'){ try{ updateNotifBell(); }catch(e){} }
+          }
+        },function(){});
+    },
+    clientErrors:function(){ return this._clientErrorsCache||[]; },
+    deleteClientErrors:function(ids){
+      var self=this;
+      ids=(ids||[]).filter(function(x){return x!=null;});
+      if(!ids.length) return Promise.resolve();
+      self._clientErrorsCache=(self._clientErrorsCache||[]).filter(function(r){ return ids.indexOf(r.id)<0; });
+      if(!this.enabled || !this.user || !this.sb) return Promise.resolve();
+      return this.sb.from('client_errors').delete().in('id',ids).then(function(){},function(){});
+    },
     // ── 👎 «ΟΧΙ ΓΙΑ ΜΕΝΑ» (client_alt_reject — γράφει το plan.html, 2026-11-17) ──
     // ΜΙΑ γραμμή ανά link: data = {sig: {el,s,f,r,t,x?}} (βλ. sql/2026-11-17_alt_reject.sql). Χωρίς το SQL
     // η βάση γυρνά σφάλμα → το cache μένει κενό και όλα δουλεύουν όπως πριν.

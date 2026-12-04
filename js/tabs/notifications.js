@@ -24,6 +24,7 @@ var NOTIF_TYPES=[
   {k:'diary',   label:'Ημερολόγιο φαγητού',          sub:'Νέα καταγραφή στο ημερολόγιο',             def:'digest'},
   {k:'streak',  label:'Σερί 7 / 14 / 21… ημερών',    sub:'Ευκαιρία για ένα «μπράβο»',                def:'digest'},
   {k:'nudge',   label:'Σταμάτησε να καταγράφει',     sub:'3+ μέρες χωρίς τίποτα (Πρόοδος)',          def:'digest'},
+  {k:'err',     label:'Τεχνικό πρόβλημα',            sub:'Σφάλμα σε link πελάτη ή στην εφαρμογή',   action:true, def:'alert'},
   {k:'trainer', label:'Αναφορά σε γυμναστή',         sub:'Νέα μέτρηση που δεν στάλθηκε στον γυμναστή', def:'digest'}
 ];
 var NOTIF_MODE_LABELS={alert:'Ειδοποίηση',digest:'Σύνοψη',off:'Όχι'};
@@ -153,7 +154,116 @@ function notifSplit(){
   });
   return {alert:alert, quiet:quiet};
 }
-function notifAlertCount(){ try{ return notifSplit().alert.length; }catch(e){ return 0; } }
+function notifAlertCount(){
+  var n=0;
+  try{ n=notifSplit().alert.length; }catch(e){}
+  try{ if(notifMode('err')==='alert') n+=notifErrGroups().length; }catch(e){}
+  return n;
+}
+
+// ── ⚠️ Τεχνικά προβλήματα (client_errors, 2026-12-04) ─────────────────────
+// Ό,τι «έσκασε» σε link πελάτη ή στην εφαρμογή (js/error-reporter.js). Ομαδοποιούνται ανά
+// σελίδα + μήνυμα, ώστε 10 πελάτες με το ίδιο σφάλμα = ΜΙΑ κάρτα «10 φορές · 4 πελάτες».
+// «✓ Το είδα» σβήνει τις γραμμές από τη βάση· «📋 Αντιγραφή» δίνει όλες τις λεπτομέρειες για διόρθωση.
+var NOTIF_ERR_PAGES={plan:'Πλάνο (link)',stoxoi:'Στόχοι (link)',imerologio:'Ημερολόγιο (link)',kouzina:'Κουζίνα (link)',
+  gymnastis:'Γυμναστής (link)',metriseis:'Μετρήσεις (link)',intake:'Ερωτηματολόγιο (link)',syntonismos:'Συντονισμός',app:'Εφαρμογή (εσύ)'};
+var _notifErrGroups=[];
+function notifErrTokenMap(){
+  var m={};
+  (window.clients||[]).forEach(function(c){
+    if(!c || c.deleted) return;
+    ['shareToken','intakeToken','diaryToken','trainerToken','lipoToken','kitchenToken','targetsToken'].forEach(function(k){ if(c[k]) m[c[k]]=m[c[k]]||c; });
+    (c.prevShareTokens||[]).forEach(function(t){ if(t) m[t]=m[t]||c; });
+  });
+  try{ if(typeof getTrainers==='function') (getTrainers()||[]).forEach(function(t){ if(t && t.hubToken) m[t.hubToken]=m[t.hubToken]||{trainer:true,name:'🏋️ '+(t.name||'Γυμναστής')}; }); }catch(e){}
+  return m;
+}
+function notifErrDevice(ua){
+  ua=String(ua||'');
+  var os=/iPhone|iPad|iPod/.test(ua)?'iPhone':/Android/.test(ua)?'Android':/Windows/.test(ua)?'Windows':/Mac OS X/.test(ua)?'Mac':'';
+  var br=/EdgA?\//.test(ua)?'Edge':/SamsungBrowser/.test(ua)?'Samsung':/CriOS|Chrome\//.test(ua)?'Chrome':/FxiOS|Firefox\//.test(ua)?'Firefox':/Safari\//.test(ua)?'Safari':'';
+  if(/FBAN|FBAV|Instagram/.test(ua)) br='Facebook/Instagram';
+  else if(/WhatsApp/i.test(ua)) br='WhatsApp';
+  return [os,br].filter(Boolean).join(' ')||'άγνωστη συσκευή';
+}
+function notifErrAgo(iso){
+  var t=new Date(iso).getTime(); if(isNaN(t)) return '';
+  var m=Math.round((Date.now()-t)/60000);
+  if(m<1) return 'μόλις τώρα'; if(m<60) return 'πριν '+m+'′';
+  var h=Math.round(m/60); if(h<24) return 'πριν '+h+' ώρ'+(h===1?'α':'ες');
+  var d=Math.round(h/24); return 'πριν '+d+' μέρ'+(d===1?'α':'ες');
+}
+function notifErrGroups(){
+  var rows=(window.Cloud && typeof window.Cloud.clientErrors==='function')?window.Cloud.clientErrors():[];
+  if(!rows.length){ _notifErrGroups=[]; return _notifErrGroups; }
+  var tm=notifErrTokenMap(), by={}, out=[];
+  rows.forEach(function(r){
+    var key=(r.page||'?')+'|'+(r.message||'')+'|'+(r.source||'');
+    var g=by[key];
+    if(!g){ g=by[key]={key:key,page:r.page,message:r.message,source:r.source,kind:r.kind,rows:[],who:{},devices:{},last:r.created_at}; out.push(g); }
+    g.rows.push(r);
+    if(r.created_at>g.last) g.last=r.created_at;
+    var c=r.token?tm[r.token]:null;
+    var nm=r.page==='app'?'εσύ':(c?(c.name||'Πελάτης'):(r.token?'άγνωστο link':'—'));
+    g.who[nm]=c&&c.id?c.id:(g.who[nm]||'');
+    g.devices[notifErrDevice(r.ua)]=1;
+  });
+  out.sort(function(a,b){ return a.last<b.last?1:(a.last>b.last?-1:0); });
+  _notifErrGroups=out;
+  return out;
+}
+function notifErrCardHtml(g,i){
+  var who=Object.keys(g.who), n=g.rows.length;
+  var whoHtml=who.slice(0,4).map(function(nm){
+    var id=g.who[nm];
+    return id?('<button type="button" class="nt-name" onclick="notifOpenClient(\''+id+'\',TAB_APPOINTMENTS)">'+esc(nm)+'</button>'):esc(nm);
+  }).join(', ')+(who.length>4?(' +'+(who.length-4)):'');
+  var r0=g.rows[0], extra=r0.extra||{};
+  var details='<div class="nt-err-meta">'+(g.source?('📄 '+esc(g.source)+'<br>'):'')
+    +'📱 '+esc(Object.keys(g.devices).join(' · '))+(r0.build?(' · έκδοση '+esc(r0.build)):'')+(extra.where?(' · '+esc(extra.where)):'')
+    +'</div>'+(r0.stack?('<pre class="nt-err-stack">'+esc(notifClip(r0.stack,900))+'</pre>'):'');
+  return '<div class="nt-card nt-err-card">'
+    +'<div class="nt-avatar nt-err-ico" aria-hidden="true">⚠️</div>'
+    +'<div class="nt-card-body">'
+      +'<div class="nt-card-top"><span class="nt-kind">'+esc(NOTIF_ERR_PAGES[g.page]||g.page||'?')+'</span><span class="nt-when">'+esc(notifErrAgo(g.last))+'</span></div>'
+      +'<div class="nt-text"><b>'+esc(notifClip(g.message,200))+'</b></div>'
+      +'<div class="nt-text">'+n+(n===1?' φορά':' φορές')+' · '+whoHtml+'</div>'
+      +'<details class="nt-err-det"><summary>Λεπτομέρειες</summary>'+details+'</details>'
+      +'<div class="nt-actions">'
+        +'<button type="button" class="nt-btn nt-btn-pri" onclick="notifErrCopy('+i+')" title="Αντέγραψέ το και στείλ\' το για διόρθωση">📋 Αντιγραφή</button>'
+        +'<button type="button" class="nt-btn" onclick="notifErrDismiss('+i+')" title="Σβήνει αυτές τις αναφορές">✓ Το είδα</button>'
+      +'</div>'
+    +'</div></div>';
+}
+function notifErrSectionHtml(){
+  var gs=notifErrGroups();
+  if(!gs.length) return '';
+  return '<div class="nt-sec"><span class="nt-dot nt-dot-red"></span><span class="nt-sec-t nt-sec-red">⚠️ Τεχνικά προβλήματα</span><span class="nt-sec-n">· '+gs.length+'</span></div>'
+    +gs.map(notifErrCardHtml).join('');
+}
+function notifErrCopy(i){
+  var g=_notifErrGroups[i]; if(!g) return;
+  var tm=notifErrTokenMap();
+  var txt='⚠️ Σφάλμα — '+(NOTIF_ERR_PAGES[g.page]||g.page)+' ('+g.page+'.html)\n'
+    +'Μήνυμα: '+g.message+'\n'+(g.source?('Πηγή: '+g.source+'\n'):'')
+    +'Φορές: '+g.rows.length+' (τελευταία '+g.last+')\n'
+    +g.rows.slice(0,5).map(function(r){
+      var c=r.token?tm[r.token]:null;
+      return '— '+r.created_at+' · '+(c?(c.name||''):(r.page==='app'?'εφαρμογή':'?'))+' · '+notifErrDevice(r.ua)+' · build '+(r.build||'-')
+        +(r.extra?(' · '+JSON.stringify(r.extra)):'')+'\n  UA: '+(r.ua||'');
+    }).join('\n')
+    +(g.rows[0].stack?('\n\nStack:\n'+g.rows[0].stack):'');
+  var ok=function(){ if(typeof showSuccessToast==='function') showSuccessToast('Αντιγράφηκε — στείλ\' το για διόρθωση'); };
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(ok,function(){ window.prompt('Αντιγραφή:',txt); }); }
+    else window.prompt('Αντιγραφή:',txt);
+  }catch(e){ window.prompt('Αντιγραφή:',txt); }
+}
+function notifErrDismiss(i){
+  var g=_notifErrGroups[i]; if(!g || !window.Cloud || typeof window.Cloud.deleteClientErrors!=='function') return;
+  window.Cloud.deleteClientErrors(g.rows.map(function(r){return r.id;}));
+  updateNotifBell(); renderNotifPanel();
+}
 
 // ── Σύνοψη ανά ημέρα ──────────────────────────────────────────────────────
 function notifDigestFor(key,quiet){
@@ -303,7 +413,7 @@ function notifRefresh(force){
   if(!force && Date.now()-_notifRefreshedAt<60000) return;
   _notifRefreshing=true; renderNotifPanel();
   var C=window.Cloud, call=function(fn){ return (typeof C[fn]==='function')?Promise.resolve(C[fn]()).catch(function(){}):Promise.resolve(); };
-  Promise.all(['refreshClientLogsCache','refreshPlanFeedbackCache','refreshCheckinsCache','refreshWorkoutLogCache','refreshIntakeStatuses','refreshFoodDiaryStatuses'].map(call))
+  Promise.all(['refreshClientLogsCache','refreshPlanFeedbackCache','refreshCheckinsCache','refreshWorkoutLogCache','refreshIntakeStatuses','refreshFoodDiaryStatuses','refreshClientErrors'].map(call))
     .then(function(){ _notifRefreshing=false; _notifRefreshedAt=Date.now(); updateNotifBell(); renderNotifPanel(); });
 }
 
@@ -402,8 +512,10 @@ function notifDigestHtml(g,key){
 function notifListHtml(){
   var sp=notifSplit();
   var h='<div class="nt-cols"><div class="nt-col nt-col-alert"><div class="nt-sec"><span class="nt-dot nt-dot-red"></span><span class="nt-sec-t nt-sec-red">Χρειάζονται εσένα</span><span class="nt-sec-n">· '+sp.alert.length+'</span></div>';
+  var errMode=notifMode('err'), errHtml=errMode==='off'?'':notifErrSectionHtml();
   if(!sp.alert.length) h+='<div class="nt-empty">Όλα χειρισμένα 👍</div>';
   else h+=sp.alert.map(notifActionCardHtml).join('');
+  if(errMode==='alert') h+=errHtml;
   h+='</div><div class="nt-col nt-col-digest">';
   var anyDigest=false;
   for(var off=0;off<NOTIF_DAYS;off++){
@@ -420,6 +532,7 @@ function notifListHtml(){
       +'<span class="nt-day-l">'+notifDayLabel(key)+'</span><span class="nt-day-s">'+notifOneLiner(g)+'</span><span aria-hidden="true">'+(open?'▴':'▾')+'</span></button>';
     if(open) h+='<div class="nt-digest">'+notifDigestHtml(g,key)+'</div>';
   }
+  if(errMode==='digest') h+=errHtml;
   return h+'</div></div>';
 }
 function notifSettingsHtml(){

@@ -17,6 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="Το πλάνο μου">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23025857'/%3E%3Ctext x='90' y='118' font-family='Georgia,serif' font-size='84' font-weight='700' fill='%23E2EEE5' text-anchor='middle'%3EFY%3C/text%3E%3C/svg%3E">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23025857'/%3E%3Ctext x='90' y='120' font-family='Georgia,serif' font-size='86' font-weight='700' fill='%23E2EEE5' text-anchor='middle'%3EFY%3C/text%3E%3C/svg%3E">
+<script src="js/error-reporter.js"></script>
 <script src="vendor/supabase-js.min.js"></script>
 <!-- Εμφάνιση Αυτόματο/Φωτεινό/Σκοτεινό (2026-11-24): κοινό κλειδί 'fyh-theme' για όλα τα links του πελάτη
      (ίδιο origin). Χωρίς επιλογή = ακολουθεί τη συσκευή. Το CSS: :root[data-theme=...] δίπλα στο @media dark. -->
@@ -2010,7 +2011,7 @@ async function boot(){
   try{
     sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
     const {data,error}=await sb.rpc('get_shared_plan',{p_token:t}).single();
-    if(error||!data){console.error('[FYH portal] get_shared_plan:',error); return fail('Το πλάνο δεν βρέθηκε.','Μπορεί να έληξε ή να αποσύρθηκε. Ζήτησε νέο link από τον διαιτολόγο σου. Αν μόλις σου το έστειλε, δοκίμασε ξανά.','Plan not found.','It may have expired or been withdrawn. Ask your dietitian for a new link. If they just sent it, try again.',true)}
+    if(error||!data){console.error('[FYH portal] get_shared_plan:',error); if(error&&window.fyhReportError)fyhReportError(error,{where:'get_shared_plan'}); return fail('Το πλάνο δεν βρέθηκε.','Μπορεί να έληξε ή να αποσύρθηκε. Ζήτησε νέο link από τον διαιτολόγο σου. Αν μόλις σου το έστειλε, δοκίμασε ξανά.','Plan not found.','It may have expired or been withdrawn. Ask your dietitian for a new link. If they just sent it, try again.',true)}
     if(data.expires_at && new Date(data.expires_at)<new Date()){return fail('Ο σύνδεσμος έληξε.','Ζήτησε από τον διαιτολόγο σου να στείλει νέο link.','This link has expired.','Ask your dietitian to send you a new link.')}
     SNAP=data.snapshot; SNAP._updated=data.updated_at;
     LANG=pickLang(SNAP.lang);
@@ -2029,6 +2030,8 @@ async function boot(){
     // αφού ακριβώς αυτό απέτυχε) — δείχνουμε το μήνυμα ΚΑΙ στα δύο, αντί να υποθέσουμε ελληνικά
     // και να αφήσουμε έναν αγγλόφωνο πελάτη μπλοκαρισμένο σε κείμενο που δεν διαβάζει.
     console.error('[FYH portal] boot failed:',e);
+    // Εδώ καταλήγει ΚΑΙ ένα σφάλμα μέσα στο render() — ο πελάτης βλέπει «Πρόβλημα σύνδεσης», εσύ το βλέπεις στο 🔔.
+    if(window.fyhReportError) fyhReportError(e,{where:'boot'});
     fail('Πρόβλημα σύνδεσης.','Έλεγξε τη σύνδεσή σου στο ίντερνετ και δοκίμασε ξανά.','Connection problem.','Check your internet connection and try again.',true);
   }
 }

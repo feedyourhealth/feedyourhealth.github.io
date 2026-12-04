@@ -20,6 +20,8 @@ function goToApp(){
     if(window.Cloud && typeof window.Cloud.refreshFoodDiaryStatuses==='function') window.Cloud.refreshFoodDiaryStatuses();
     // 🔔 η σύνοψη ειδοποιήσεων δείχνει και προπονήσεις (js/tabs/notifications.js)
     if(window.Cloud && typeof window.Cloud.refreshWorkoutLogCache==='function') window.Cloud.refreshWorkoutLogCache();
+    // ⚠️ τεχνικά σφάλματα από links/εφαρμογή (js/error-reporter.js) → 🔔
+    if(window.Cloud && typeof window.Cloud.refreshClientErrors==='function') window.Cloud.refreshClientErrors();
     // 2026-11-22: και «ποια γεύματα έφαγε» + «Όχι για μένα» — αλλιώς φόρτωναν μόνο όταν άνοιγε η
     // Πρόοδος, και το backup του φακέλου (portalData) τα έγραφε άδεια.
     if(window.Cloud && typeof window.Cloud.refreshMealLogCache==='function') window.Cloud.refreshMealLogCache();

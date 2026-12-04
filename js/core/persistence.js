@@ -923,6 +923,7 @@ function startPortalPollInterval(){
     if(typeof window.Cloud.refreshIntakeStatuses==='function') window.Cloud.refreshIntakeStatuses();
     if(typeof window.Cloud.refreshFoodDiaryStatuses==='function') window.Cloud.refreshFoodDiaryStatuses();
     if(typeof window.Cloud.refreshWorkoutLogCache==='function') window.Cloud.refreshWorkoutLogCache();
+    if(typeof window.Cloud.refreshClientErrors==='function') window.Cloud.refreshClientErrors();
     // «ποια γεύματα έφαγε» + «Όχι για μένα»: κάθε 15 λεπτά (κάθε 8ος γύρος), όχι κάθε 2 — είναι
     // μεγαλύτεροι πίνακες και χρειάζονται κυρίως για το backup του φακέλου (portalData).
     _portalPollTick=(_portalPollTick+1)%8;
