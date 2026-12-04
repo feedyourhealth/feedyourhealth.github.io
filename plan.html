@@ -19,6 +19,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23025857'/%3E%3Ctext x='90' y='120' font-family='Georgia,serif' font-size='86' font-weight='700' fill='%23E2EEE5' text-anchor='middle'%3EFY%3C/text%3E%3C/svg%3E">
 <script src="js/error-reporter.js"></script>
 <script src="vendor/supabase-js.min.js"></script>
+<script src="js/plan-push.js"></script>
 <!-- Εμφάνιση Αυτόματο/Φωτεινό/Σκοτεινό (2026-11-24): κοινό κλειδί 'fyh-theme' για όλα τα links του πελάτη
      (ίδιο origin). Χωρίς επιλογή = ακολουθεί τη συσκευή. Το CSS: :root[data-theme=...] δίπλα στο @media dark. -->
 <script>try{var fyhT=localStorage.getItem('fyh-theme');if(fyhT==='light'||fyhT==='dark')document.documentElement.setAttribute('data-theme',fyhT);}catch(e){}
@@ -2085,7 +2086,7 @@ function render(){
   const hdr=el('div','hdr');
   hdr.innerHTML=
     '<div class="hdr-top"><div class="brand"><span class="brand-logo">FY</span>Feed Your Health</div>'
-    +'<div style="display:flex;gap:6px">'+fyhThemeBtn('hdr-btn')+'<button class="hdr-btn" id="refresh-btn" onclick="refreshPlan()" title="'+T('refreshTip')+'"><i class="ti ti-refresh"></i></button>'
+    +'<div style="display:flex;gap:6px">'+(typeof pushBellHtml==='function'?pushBellHtml():'')+fyhThemeBtn('hdr-btn')+'<button class="hdr-btn" id="refresh-btn" onclick="refreshPlan()" title="'+T('refreshTip')+'"><i class="ti ti-refresh"></i></button>'
     +(isMix()?'':'<button class="hdr-btn" onclick="doPrint()" title="'+T('pdfTip')+'"><i class="ti ti-printer"></i>'+T('pdfBtn')+'</button>')+'</div></div>'
     +'<h1>'+T('greeting')+', '+esc((s.name||'').split(' ')[0]||'')+'</h1>'
     +'<div class="sub" id="hdr-sub"></div>'
@@ -2119,29 +2120,36 @@ function render(){
   go('home');
   applyDeepLink();
   showOnboarding();
+  // 🔔 ειδοποιήσεις (js/plan-push.js) — ασύγχρονα, δεν καθυστερεί το πρώτο paint
+  if(typeof pushInit==='function')pushInit();
 }
 
 // Link υπενθύμισης του διαιτολόγου: plan.html?t=…&go=today → scroll στα «Σημερινά γεύματα» + σύντομη επισήμανση.
 // Μία φορά ανά φόρτωση· link χωρίς &go= ανοίγει όπως πάντα, στην κορυφή της Αρχικής.
 // Το background hydrate (boot) ξαναχτίζει το tab λίγο μετά — γι' αυτό το go() ξαναεφαρμόζει το deep-link
 // όσο ισχύει το παράθυρο (deepLinkUntil), και σταματά με την πρώτη αγγιγή/scroll του πελάτη.
-let deepLinkDone=false, deepLinkUntil=0;
+let deepLinkDone=false, deepLinkUntil=0, deepLinkWorkout=false;
 function showDeepLink(){
   const card=$('#todayMealsCard'); if(!card)return;
   const hdr=$('.hdr'); // sticky header — αλλιώς η κάρτα θα κρυβόταν από κάτω του
   card.style.scrollMarginTop=((hdr?hdr.offsetHeight:0)+10)+'px';
   card.scrollIntoView({block:'start'});
   card.classList.add('deeplink-hl');
+  if(deepLinkWorkout){const w=card.querySelector('.wk-row'); if(w)w.classList.add('push-hl');}
 }
 function applyDeepLink(){
   if(deepLinkDone)return; deepLinkDone=true;
   let target=null;
   try{target=new URLSearchParams(location.search).get('go')}catch(e){}
-  if(target!=='today')return;
+  // 🔔 ειδοποιήσεις (js/plan-push.js): &go=catchup / tomorrow / prog
+  if(target&&target!=='today'&&target!=='workout'){ if(typeof pushDeepLink==='function')pushDeepLink(target); return; }
+  if(target!=='today'&&target!=='workout')return;
+  // &go=workout («Έκανες την προπόνηση;»): ίδιο σημείο, με τη γραμμή «Προπόνηση» φωτισμένη
+  deepLinkWorkout=target==='workout';
   deepLinkUntil=Date.now()+5000;
   ['touchstart','wheel','keydown'].forEach(ev=>addEventListener(ev,()=>{deepLinkUntil=0},{once:true,passive:true}));
   setTimeout(showDeepLink,60);
-  setTimeout(()=>{const c=$('#todayMealsCard'); if(c)c.classList.remove('deeplink-hl')},5000);
+  setTimeout(()=>{const c=$('#todayMealsCard'); if(c)c.classList.remove('deeplink-hl'); const w=$('#todayMealsCard .wk-row'); if(w)w.classList.remove('push-hl');},5000);
 }
 
 // Δείχνει πότε ενημερώθηκε τελευταία φορά το πλάνο.
@@ -2274,6 +2282,9 @@ function viewHome(){
 
   // «πρόσθεσε στην αρχική οθόνη» — μόνο όταν πραγματικά διαθέσιμο, ποτέ μετά το πρώτο κλείσιμο
   const ib=installBanner(); if(ib)v.appendChild(ib);
+
+  // 🔔 «Θες να σου θυμίζω;» (js/plan-push.js) — μέχρι να ενεργοποιηθούν ή να πει «Όχι τώρα»
+  const pc=(typeof pushHomeCard==='function')?pushHomeCard(!!ib):null; if(pc)v.appendChild(pc);
 
   // «στείλε ένα μήνυμα» — πάντα ορατό εδώ, ξεχωριστό από την καταγραφή βάρους (έμεινε στην Πρόοδο)
   v.appendChild(messageComposer());
@@ -2783,6 +2794,9 @@ function viewPlan(){
   meta.style.cssText='display:flex;justify-content:space-between;font-size:12px;color:var(--muted);padding:0 2px';
   meta.innerHTML='<span>'+esc(dayHeader(curDay))+'</span><span>'+(day&&day.kcal?nfmt(day.kcal)+' kcal':'')+'</span>';
   v.appendChild(meta);
+
+  // 🔔 «Αύριο» / «Αύριο νηστεύεις» — μόνο όταν το άνοιξε η ειδοποίηση (js/plan-push.js)
+  const pb=(typeof pushPlanBanner==='function')?pushPlanBanner(curDay,day):null; if(pb)v.appendChild(pb);
 
   // 🥤 CHO γύρω από την προπόνηση — μόνο σε ημέρες με cho block
   const choC=choCard(day&&day.cho); if(choC)v.appendChild(choC);
@@ -3489,6 +3503,9 @@ function viewProg(){
 
   // ορόσημα σερί (7/14/30 μέρες) — καθαρά υπολογισμένο, δεν αποθηκεύει τίποτα δικό του
   const ms=milestoneCard(streak,streakSt.freezeAvailable); if(ms)v.appendChild(ms);
+
+  // 🔔 τελευταίες 30 μέρες (ορόσημο μήνα, js/plan-push.js) — από 4 εβδομάδες ιστορικού και μετά
+  const mc=(typeof pushMonthCard==='function')?pushMonthCard():null; if(mc)v.appendChild(mc);
 
   // καταγραφή βάρους από τον ίδιο τον πελάτη — το ελεύθερο μήνυμα μετακόμισε στην Αρχική
   // (messageComposer, viewHome), αυτή η κάρτα μένει καθαρά για βάρος. Ίδια ημερήσια εγγραφή

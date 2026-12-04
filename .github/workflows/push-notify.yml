@@ -1,0 +1,43 @@
+name: Client push notifications
+
+# 🔔 Ειδοποιήσεις στο κινητό των πελατών (scripts/push_notify.py) — από το link, όχι από WhatsApp.
+# Τρέχει κάθε 15′· το script αποφασίζει ανά πελάτη, στην τοπική του ώρα, αν ήρθε η ώρα για κάτι.
+# Χωρίς τα secrets SUPABASE_SERVICE_KEY + VAPID_PRIVATE_KEY βγαίνει «πράσινο» χωρίς να κάνει τίποτα.
+# «Run workflow» → dry_run = δείχνει τι θα έστελνε τώρα, χωρίς αποστολή.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Δοκιμή χωρίς αποστολή (1 = ναι)"
+        required: false
+        default: "1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: push-notify
+  cancel-in-progress: false
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: pip install --quiet "pywebpush==2.0.3"
+
+      - name: Send notifications
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          PUSH_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run || '' }}
+        run: python scripts/push_notify.py

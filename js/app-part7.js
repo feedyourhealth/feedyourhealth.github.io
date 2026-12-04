@@ -731,6 +731,17 @@
         var dayCats=altForbidCats.filter(function(cat){ return catEx.indexOf(cat)===-1; });
         return (foods||[]).some(function(f){ return foodEx.indexOf(f.n)===-1 && foodBlockedByDietCats(f.n,c.dietType,dayCats); });
       }
+      // 🔔 day.fast — ορθόδοξη νηστεία και ΚΑΜΙΑ εξαίρεση «πιάτου» (κρέας/ψάρι/αυγά/γαλακτοκομικά) τη μέρα d.
+      // Ίδια λίστα κατηγοριών με το DISH_LEVEL_EXC_CATS του genPlan (το λάδι μόνο δεν «σπάει» τη νηστεία).
+      var FAST_BREAK_CATS=['Κρέας','Ψάρια','Αυγά/Γαλακτ.','Γαλακτοκομικά'];
+      function isFastDay(d){
+        if(c.dietType!=='orthodox_fasting')return false;
+        var catEx=(c.dietExceptionDays&&(c.dietExceptionDays[d]||c.dietExceptionDays[String(d)]))||[];
+        var foodEx=(c.dietFoodExceptionDays&&(c.dietFoodExceptionDays[d]||c.dietFoodExceptionDays[String(d)]))||[];
+        if(catEx.some(function(cat){return FAST_BREAK_CATS.indexOf(cat)!==-1;}))return false;
+        if(foodEx.some(function(fn){var fd=(typeof FOODS!=='undefined')&&FOODS[fn];return fd&&FAST_BREAK_CATS.indexOf(fd.cat)!==-1;}))return false;
+        return true;
+      }
       // Δεξαμενή εναλλακτικών — χτίζεται ΜΙΑ φορά για όλη την εβδομάδα (βλ. buildAlternatesPool).
       var altPool=null, altWeekSeen={};   // altWeekSeen: τι έχει ήδη προταθεί αυτή την εβδομάδα (ποικιλία, 2026-11-17)
       if(typeof buildAlternatesPool==='function'){ try{ altPool=buildAlternatesPool(c, altFilterExcl); }catch(e){ console.error('[snapshot] alternates pool failed:',e); } }
@@ -937,6 +948,10 @@
           fiber:Math.round(dFi*10)/10,
           cho:buildDayCho(d),
           workouts:buildDayWorkouts(d),
+          // 🔔 μέρα νηστείας (ορθόδοξη νηστεία χωρίς εξαίρεση κρέατος/ψαριού/αυγών/γαλακτοκομικών εκείνη
+          // τη μέρα — ίδιος κανόνας με το genPlan). Τη διαβάζει το scripts/push_notify.py για την
+          // ειδοποίηση «Αύριο νηστεύεις» και το plan.html για την ετικέτα στο Πλάνο.
+          fast:isFastDay(d),
           meals:meals
         });
       }
@@ -985,7 +1000,7 @@
           days=days.map(function(dd,i){
             var mx=mixPart.days[i];
             return {label:dd.label,isTrain:dd.isTrain,isMatch:false,matchTime:dd.matchTime,kcal:mx.kcal,macros:mx.macros,
-              fiber:0,cho:dd.cho,workouts:dd.workouts,oilOk:mx.oilOk,meals:mx.meals};
+              fiber:0,cho:dd.cho,workouts:dd.workouts,fast:dd.fast,oilOk:mx.oilOk,meals:mx.meals};
           });
           shopping=[];
         }

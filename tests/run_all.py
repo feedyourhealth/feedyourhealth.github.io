@@ -24,6 +24,8 @@
   alt_preferences_test.py  ⭐ link alternates follow the client's «Αυτό έφαγα» picks (fresh log on publish, ≤2 favourites, exclusions win)
   alt_variety_test.py      link alternates vary: no same main food as the meal, rotate across the week, exclusions still win
   alt_reject_test.py       👎 «Όχι για μένα»: spares + instant swap + reasons + undo in the link, excluded on publish, Πρόοδος section
+  push_notify_test.py  🔔 push sender rules (reminders, useful, progress, caps, ignore→pause, texts, send)
+  push_link_test.py    🔔 link bell/opt-in/settings/deep-link screens/month card + snapshot fast flag + push-sw.js
   workout_log_test.py  🏃 client-link workout check-off (planned row, extra workout, sync, hydrate) + Πρόοδος «Γυμν.» column
   notifications_test.py  🔔 bell badge (only «needs you»), panel digest, «Το είδα», settings modes + mute, phone width
   notif_digest_test.py  📧 nightly email digest: Cyprus time/DST slot, same items as the panel, prefs, email off, not-configured
@@ -47,7 +49,7 @@ import subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-TESTS = ['version_check_test.py', 'smoke_test.py', 'smoke_html_test.py', 'sync_test.py', 'snapshot_storage_test.py', 'backup_restore_test.py', 'favorites_sync_test.py', 'allergen_test.py', 'allergy_ui_test.py', 'repro_test.py', 'clinical_test.py', 'household_test.py', 'food_diary_test.py', 'waiting_test.py', 'lifecycle_test.py', 'client_tabs_test.py', 'overview_test.py', 'plan_history_test.py', 'plan_history_athlete_test.py', 'progress_insights_test.py', 'alt_preferences_test.py', 'alt_variety_test.py', 'alt_reject_test.py', 'auto_portion_test.py', 'quick_measure_test.py', 'workout_log_test.py', 'notifications_test.py', 'notif_digest_test.py', 'usage_proposals_test.py', 'trainers_test.py', 'weighin_test.py', 'trainer_team_test.py', 'trainer_followups_test.py', 'trainer_workflow_test.py', 'mix_menu_test.py', 'mix_link_test.py', 'mix_progress_test.py', 'former_search_test.py', 'theme_toggle_test.py', 'client_errors_test.py']
+TESTS = ['version_check_test.py', 'smoke_test.py', 'smoke_html_test.py', 'sync_test.py', 'snapshot_storage_test.py', 'backup_restore_test.py', 'favorites_sync_test.py', 'allergen_test.py', 'allergy_ui_test.py', 'repro_test.py', 'clinical_test.py', 'household_test.py', 'food_diary_test.py', 'waiting_test.py', 'lifecycle_test.py', 'client_tabs_test.py', 'overview_test.py', 'plan_history_test.py', 'plan_history_athlete_test.py', 'progress_insights_test.py', 'alt_preferences_test.py', 'alt_variety_test.py', 'alt_reject_test.py', 'auto_portion_test.py', 'quick_measure_test.py', 'workout_log_test.py', 'notifications_test.py', 'notif_digest_test.py', 'usage_proposals_test.py', 'trainers_test.py', 'weighin_test.py', 'trainer_team_test.py', 'trainer_followups_test.py', 'trainer_workflow_test.py', 'mix_menu_test.py', 'mix_link_test.py', 'mix_progress_test.py', 'former_search_test.py', 'theme_toggle_test.py', 'client_errors_test.py', 'push_notify_test.py', 'push_link_test.py']
 
 failed = []
 for name in TESTS:
