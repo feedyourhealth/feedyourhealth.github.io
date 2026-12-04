@@ -81,6 +81,26 @@ check(d3['subject'].endswith('όλα ήσυχα') and 'Όλα χειρισμέν
 seen = dict(DATA); seen['clients'] = [dict(c) for c in DATA['clients']]; seen['clients'][2]['intakeNotifSeen'] = '2026-11-21T08:00:00Z'
 check(not any(a['k'] == 'intake' for a in nd.build_digest(seen, T, NOW)['alert']), 'intakeNotifSeen (other ISO format) hides the intake')
 
+print('3b. ⚠️ τεχνικά προβλήματα')
+iso = lambda h: (NOW - dt.timedelta(hours=h)).isoformat()
+ERR = [{'created_at': iso(1), 'token': 'tokA', 'page': 'plan', 'message': 'boom <x>', 'source': 'plan.html:10:2', 'ua': 'iPhone OS 17 Safari/604.1'},
+       {'created_at': iso(3), 'token': 'tokB', 'page': 'plan', 'message': 'boom <x>', 'source': 'plan.html:10:2', 'ua': 'Linux; Android 14 Chrome/120'},
+       {'created_at': iso(5), 'token': None, 'page': 'app', 'message': 'save failed', 'source': '', 'ua': 'Windows NT Chrome/120'},
+       {'created_at': iso(30), 'token': 'tokA', 'page': 'plan', 'message': 'old one', 'source': '', 'ua': ''}]
+TE = dict(T, client_errors=ERR)
+de = nd.build_digest(DATA, TE, NOW)
+check(len(de['day']['errors']) == 2, f"2 groups, older than 24h dropped ({len(de['day']['errors'])})")
+check(de['subject'] == '🔔 Σύνοψη ημέρας — 5 χρειάζονται εσένα', f"errors count in subject ({de['subject']})")
+eh = de['html']
+check('ΤΕΧΝΙΚΑ ΠΡΟΒΛΗΜΑΤΑ · 2' in eh and '2 φορές' in eh and 'Μαρία Κωνσταντίνου, Γιώργος Παππάς' in eh, 'html: grouped card with names')
+check('iPhone Safari · Android Chrome' in eh and 'Εφαρμογή (εσύ)' in eh, 'html: devices + app label')
+check('boom &lt;x&gt;' in eh and 'old one' not in eh, 'html: escaped, old excluded')
+dd = nd.build_digest(dict(DATA, notifPrefs={'err': 'digest'}), TE, NOW)
+check(dd['subject'] == d['subject'] and 'ΤΕΧΝΙΚΑ ΠΡΟΒΛΗΜΑΤΑ' not in dd['html'] and '2</b> τεχνικά προβλήματα (3 φορές)' in dd['html'], 'err=digest → one row, no badge')
+do = nd.build_digest(dict(DATA, notifPrefs={'err': 'off'}), TE, NOW)
+check('τεχνικ' not in do['html'].lower() and do['subject'] == d['subject'], 'err=off → nothing')
+check('ΤΕΧΝΙΚΑ' not in d['html'], 'no rows → no section')
+
 print('4. email off')
 calls0 = []
 nd.send = lambda *a: calls0.append(a)
@@ -97,6 +117,6 @@ nd.main()
 check(len(calls) == 1 and calls[0][4] == 'a@example.com' and 'χρειάζονται εσένα' in calls[0][0], 'default → one email to GMAIL_USER')
 
 if os.environ.get('NOTIF_SHOTS'):
-    Path(os.environ['NOTIF_SHOTS'], 'digest.html').write_text(html, encoding='utf-8')
+    Path(os.environ['NOTIF_SHOTS'], 'digest.html').write_text(eh, encoding='utf-8')
 print(f"\n{'PASS' if not fails else 'FAIL'} — {len(fails)} failed checks")
 sys.exit(1 if fails else 0)

@@ -5,6 +5,8 @@
 και στέλνει στο Gmail του διαιτολόγου ό,τι δείχνει το πάνελ 🔔 της εφαρμογής (js/tabs/notifications.js):
   • «Χρειάζονται εσένα» — ❓ ερωτήσεις, χαμηλό feedback πλάνου, νέο ερωτηματολόγιο (+ σχόλια αν το ζητήσει)
   • «Η μέρα σου με μια ματιά» — check-ins, προπονήσεις, βάρη, ημερολόγιο, σχόλια, σερί, «σταμάτησαν».
+  • «⚠️ Τεχνικά προβλήματα» (2026-12-04) — σφάλματα του τελευταίου 24ώρου από τα links/την εφαρμογή
+    (πίνακας client_errors, γράφει το js/error-reporter.js), ομαδοποιημένα όπως στο 🔔.
 Σέβεται τις ίδιες ρυθμίσεις «Τι να μου λέει» (data.notifPrefs) και τη σίγαση (c.notifMuted)· αν ο
 διαιτολόγος κλείσει το «📧 Βραδινό email» στο app (notifPrefs.email === False), δεν στέλνει τίποτα.
 
@@ -41,7 +43,13 @@ PROGRESS_NUDGE_MIN_GAP, PROGRESS_NUDGE_RECONTACT_DAYS = 3, 7   # js/tabs/progres
 WK_TYPES = {'weights': 'Βάρη', 'run': 'Τρέξιμο', 'walk': 'Περπάτημα', 'bike': 'Ποδήλατο', 'swim': 'Κολύμπι', 'team': 'Ομαδικό άθλημα', 'other': 'Άλλο'}
 TYPES = {'q': ('alert', True), 'fb': ('alert', True), 'intake': ('alert', True), 'comment': ('digest', True),
          'day': ('digest', False), 'workout': ('digest', False), 'weight': ('digest', False),
-         'diary': ('digest', False), 'streak': ('digest', False), 'nudge': ('digest', False), 'trainer': ('digest', False)}
+         'diary': ('digest', False), 'streak': ('digest', False), 'nudge': ('digest', False), 'trainer': ('digest', False),
+         'err': ('alert', True)}
+ERR_HOURS = 24                     # το email δείχνει ό,τι καινούργιο από το προηγούμενο βράδυ
+ERR_PAGES = {'plan': 'Πλάνο (link)', 'stoxoi': 'Στόχοι (link)', 'imerologio': 'Ημερολόγιο (link)', 'kouzina': 'Κουζίνα (link)',
+             'gymnastis': 'Γυμναστής (link)', 'metriseis': 'Μετρήσεις (link)', 'intake': 'Ερωτηματολόγιο (link)',
+             'syntonismos': 'Συντονισμός', 'app': 'Εφαρμογή (εσύ)'}
+ERR_TOKEN_KEYS = ('shareToken', 'intakeToken', 'diaryToken', 'trainerToken', 'lipoToken', 'kitchenToken', 'targetsToken')
 
 
 # ── Ώρα Κύπρου (EU: θερινή από τελευταία Κυριακή Μαρτίου 01:00 UTC ως τελευταία Κυριακή Οκτωβρίου) ──
@@ -117,6 +125,43 @@ def parse_ts(s):
     if not s: return None
     try: return dt.datetime.fromisoformat(str(s).replace('Z', '+00:00'))
     except ValueError: return None
+
+def err_device(ua):
+    """Ίδιο με notifErrDevice (js/tabs/notifications.js)."""
+    import re
+    ua = str(ua or '')
+    os_ = 'iPhone' if re.search(r'iPhone|iPad|iPod', ua) else 'Android' if 'Android' in ua else 'Windows' if 'Windows' in ua else 'Mac' if 'Mac OS X' in ua else ''
+    br = ('Edge' if re.search(r'EdgA?/', ua) else 'Samsung' if 'SamsungBrowser' in ua else 'Chrome' if re.search(r'CriOS|Chrome/', ua)
+          else 'Firefox' if re.search(r'FxiOS|Firefox/', ua) else 'Safari' if 'Safari/' in ua else '')
+    if re.search(r'FBAN|FBAV|Instagram', ua): br = 'Facebook/Instagram'
+    elif re.search(r'WhatsApp', ua, re.I): br = 'WhatsApp'
+    return ' '.join(x for x in (os_, br) if x) or 'άγνωστη συσκευή'
+
+def err_groups(rows, data, now_utc):
+    """Σφάλματα τελευταίου 24ώρου, ομαδοποιημένα ανά σελίδα + μήνυμα + πηγή (όπως notifErrGroups)."""
+    tm = {}
+    for c in data.get('clients') or []:
+        if not c or c.get('deleted'): continue
+        for k in ERR_TOKEN_KEYS:
+            if c.get(k): tm.setdefault(c[k], c.get('name') or 'Πελάτης')
+        for t in c.get('prevShareTokens') or []:
+            if t: tm.setdefault(t, c.get('name') or 'Πελάτης')
+    for t in data.get('trainers') or []:
+        if isinstance(t, dict) and t.get('hubToken'): tm.setdefault(t['hubToken'], '🏋️ ' + (t.get('name') or 'Γυμναστής'))
+    since = now_utc - dt.timedelta(hours=ERR_HOURS)
+    groups = {}
+    for r in sorted(rows or [], key=lambda r: r.get('created_at') or '', reverse=True):
+        ts = parse_ts(r.get('created_at'))
+        if not ts or ts < since: continue
+        key = (r.get('page') or '?', r.get('message') or '', r.get('source') or '')
+        g = groups.get(key)
+        if not g: g = groups[key] = {'page': key[0], 'message': key[1], 'source': key[2], 'n': 0, 'who': [], 'devices': [], 'last': ts}
+        g['n'] += 1
+        who = 'εσύ' if r.get('page') == 'app' else (tm.get(r.get('token')) or ('άγνωστο link' if r.get('token') else '—'))
+        if who not in g['who']: g['who'].append(who)
+        dev = err_device(r.get('ua'))
+        if dev not in g['devices']: g['devices'].append(dev)
+    return list(groups.values())
 
 def days_ago_text(key, today):
     n = (today - dt.date.fromisoformat(key)).days
@@ -233,9 +278,13 @@ def build_digest(data, tables, now_utc=None):
                 recently = cd is not None and cd < gap and cd < PROGRESS_NUDGE_RECONTACT_DAYS
                 if not muted and c.get('weekPlan') and gap >= PROGRESS_NUDGE_MIN_GAP and not recently: g['nudge'] += 1
 
-    n = len(alert)
+    errs = [] if mode_of(prefs, 'err') == 'off' else err_groups(tables.get('client_errors'), data, now_utc)
+    err_alert = mode_of(prefs, 'err') == 'alert'
+    g['errors'] = errs
+
+    n = len(alert) + (len(errs) if err_alert else 0)
     subject = (f'🔔 Σύνοψη ημέρας — {n} ' + ('χρειάζεται' if n == 1 else 'χρειάζονται') + ' εσένα') if n else '🔔 Σύνοψη ημέρας — όλα ήσυχα'
-    return {'alert': alert, 'quiet': quiet, 'day': g, 'today': today, 'subject': subject, 'html': render_html(alert, g, today)}
+    return {'alert': alert, 'quiet': quiet, 'day': g, 'today': today, 'subject': subject, 'html': render_html(alert, g, today, errs if err_alert else [])}
 
 
 # ── Email (απλό HTML με inline styles — έτσι το δείχνει σωστά το Gmail) ─────────────────────
@@ -247,7 +296,18 @@ def _row(icon, main, sub=''):
             f'<td style="padding:9px 0;border-bottom:1px solid #f0f0f0;font-size:14px;color:#1a1a1a">{main}'
             + (f'<div style="font-size:12.5px;color:#6b6b6b;margin-top:2px">{sub}</div>' if sub else '') + '</td></tr>')
 
-def render_html(alert, g, today):
+def _err_card(e, today):
+    who = ', '.join(esc(w) for w in e['who'][:4]) + (f' +{len(e["who"]) - 4}' if len(e['who']) > 4 else '')
+    when = (e['last'] + dt.timedelta(hours=cyprus_offset_hours(e['last']))).strftime('%H:%M')
+    return (f'<div style="margin:0 0 8px;padding:11px 12px;border-radius:8px;background:#fffbea;border:1px solid #f0dc9a">'
+            f'<div style="font-size:12.5px;font-weight:bold;color:#7a5b00">⚠️ {esc(ERR_PAGES.get(e["page"], e["page"]))}'
+            f'<span style="float:right;font-weight:normal;font-size:12px;color:#6b6b6b">τελευταία {when}</span></div>'
+            f'<div style="font-size:13.5px;font-weight:bold;color:#1a1a1a;margin:4px 0;overflow-wrap:anywhere">{esc(clip(e["message"], 200))}</div>'
+            f'<div style="font-size:12.5px;color:#555">{e["n"]} {"φορά" if e["n"] == 1 else "φορές"} · {who}</div>'
+            f'<div style="font-size:12px;color:#6b6b6b;margin-top:2px">📱 {esc(" · ".join(e["devices"]))}'
+            + (f' · 📄 {esc(e["source"])}' if e['source'] else '') + '</div></div>')
+
+def render_html(alert, g, today, err_alert=None):
     days = ['Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο', 'Κυριακή']
     months = ['Ιανουαρίου', 'Φεβρουαρίου', 'Μαρτίου', 'Απριλίου', 'Μαΐου', 'Ιουνίου', 'Ιουλίου', 'Αυγούστου', 'Σεπτεμβρίου', 'Οκτωβρίου', 'Νοεμβρίου', 'Δεκεμβρίου']
     h = ['<div style="background:#f5f5f5;padding:20px 10px;font-family:Arial,Helvetica,sans-serif">'
@@ -266,6 +326,10 @@ def render_html(alert, g, today):
                  f'<span style="float:right;font-weight:normal;font-size:12px;color:#6b6b6b">{days_ago_text(a["date"], today)}</span></div>'
                  f'<div style="font-size:12.5px;font-weight:bold;color:{RED};margin:3px 0">{KIND[a["k"]]}</div>'
                  f'<div style="font-size:13.5px;color:#333;line-height:1.4">{body}</div></div>')
+    if err_alert:
+        h.append(f'<div style="margin:18px 0 8px;font-size:12px;font-weight:bold;letter-spacing:.5px;color:{RED}">⚠️ ΤΕΧΝΙΚΑ ΠΡΟΒΛΗΜΑΤΑ · {len(err_alert)}</div>')
+        h.extend(_err_card(e, today) for e in err_alert)
+        h.append('<div style="font-size:12px;color:#6b6b6b">Στο 🔔 της εφαρμογής: «📋 Αντιγραφή» για λεπτομέρειες προς διόρθωση.</div>')
     h.append(f'<div style="margin:22px 0 4px;font-size:12px;font-weight:bold;letter-spacing:.5px;color:{TEAL}">ΣΗΜΕΡΑ ΜΕ ΜΙΑ ΜΑΤΙΑ</div><table style="width:100%;border-collapse:collapse">')
     rows = []
     if g['day']: rows.append(_row('✅', f'<b>{len(g["day"])} {"πελάτης" if len(g["day"]) == 1 else "πελάτες"}</b> συμπλήρωσαν τη μέρα τους', name_list(g['day'])))
@@ -286,6 +350,10 @@ def render_html(alert, g, today):
         n = len(g['trainer'])
         sub = ' · '.join(esc(short_name(c)) + ' → ' + esc(str(t.get('name') or '').split(' ')[0]) for c, t in g['trainer'][:3]) + (f' · +{n - 3}' if n > 3 else '')
         rows.append(_row('📤', f'<b>{n}</b> ' + ('αναφορά σε γυμναστή δεν στάλθηκε' if n == 1 else 'αναφορές σε γυμναστές δεν στάλθηκαν'), sub))
+    if g.get('errors') and not err_alert:
+        tot = sum(e['n'] for e in g['errors'])
+        rows.append(_row('⚠️', f'<b>{len(g["errors"])}</b> ' + ('τεχνικό πρόβλημα' if len(g['errors']) == 1 else 'τεχνικά προβλήματα') + f' ({tot} {"φορά" if tot == 1 else "φορές"})',
+                         ' · '.join(esc(ERR_PAGES.get(e['page'], e['page'])) + ': ' + esc(clip(e['message'], 60)) for e in g['errors'][:3])))
     h.extend(rows or [_row('🌙', 'Τίποτα από τους πελάτες σήμερα.')])
     h.append('</table>'
              f'<div style="text-align:center;margin:22px 0 4px"><a href="{APP_URL}" style="display:inline-block;background:{TEAL};color:#fff;text-decoration:none;'
@@ -321,6 +389,7 @@ def fetch(rest, user_id, today):
     else: rows = rest.get('user_data', {'select': 'user_id,data'})
     if len(rows) != 1: raise SystemExit(f'Βρέθηκαν {len(rows)} λογαριασμοί στο user_data — όρισε το DIGEST_USER_ID.')
     data = rows[0].get('data') or {}
+    uid = rows[0].get('user_id')
     cs = [c for c in data.get('clients') or [] if c and not c.get('deleted') and not c.get('archived')]
     share = sorted({t for c in cs for t in tokens_for(c)})
     since = lambda d: 'gte.' + (today - dt.timedelta(days=d)).isoformat()
@@ -332,6 +401,16 @@ def fetch(rest, user_id, today):
         'client_intake': rest.by_tokens('client_intake', 'token,status,submitted_at', [c.get('intakeToken') for c in cs]),
         'food_diary': rest.by_tokens('food_diary', 'token,last_entry_at', [c.get('diaryToken') for c in cs]),
     }
+    # ⚠️ σφάλματα: ανά διαιτολόγο (ο service key παρακάμπτει το RLS → φιλτράρουμε ρητά). Χωρίς το
+    # sql/2026-12-04_client_errors.sql ο πίνακας δεν υπάρχει → απλά καμία ενότητα, το email φεύγει κανονικά.
+    try:
+        since_ts = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=ERR_HOURS + 1)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        t['client_errors'] = rest.get('client_errors', {'select': 'created_at,token,page,message,source,ua',
+                                                        'dietitian_id': 'eq.' + str(uid), 'created_at': 'gte.' + since_ts,
+                                                        'order': 'created_at.desc', 'limit': '300'}) if uid else []
+    except Exception as e:
+        print('client_errors: δεν διαβάστηκε (' + str(e)[:120] + ') — συνεχίζω χωρίς.')
+        t['client_errors'] = []
     return data, t
 
 def send(subject, html, user, pw, to):
