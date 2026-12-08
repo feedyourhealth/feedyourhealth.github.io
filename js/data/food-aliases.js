@@ -313,6 +313,13 @@ var FOOD_ALIASES={
   'Philadelphia Light Cream Cheese':'Philadelphia Light τυρί κρέμα',
   'Τυρί κρέμα light':'Philadelphia Light τυρί κρέμα',
   'Philadelphia αλειφόμενο τυρί χαμηλό σε λιπαρά':'Philadelphia Light τυρί κρέμα',
+  // K3 Greek Pita Bread 360g (4 τεμ.) — added 2026-12-08
+  'K3 4 Ελληνικές Πίττες 360 g':'Ελληνική πίτα (K3)',
+  'K3 Ελληνικές Πίττες':'Ελληνική πίτα (K3)',
+  'Πίτα K3':'Ελληνική πίτα (K3)',
+  'K3 πίτα':'Ελληνική πίτα (K3)',
+  'Ελληνική πίτα':'Ελληνική πίτα (K3)',
+  'Greek Pita Bread (K3)':'Ελληνική πίτα (K3)',
   // Ryvita Multigrain 250g — added 2026-12-08
   'Ryvita Κράκερ Ολικής Άλεσης με Σπόρους':'Multigrain Crispbread (Ryvita)',
   'Ryvita Κράκερ Ολικής Άλεσης με Σπόρους 250 g':'Multigrain Crispbread (Ryvita)',

@@ -126,6 +126,8 @@ var FOODS={
 'Ψωμάκι Brioche':{k:321,p:10.5,c:49.2,f:7.5,fi:2.7,cat:'Δημητριακά',en:'Brioche Bun',ru:'Булочка бриошь',tr:'Brioş'},
 'Ψωμάκι Μπιφτεκιού':{k:284,p:9.86,c:49.01,f:4.55,fi:3.86,cat:'Δημητριακά',en:'Burger Bun',ru:'Булочка для бургера',tr:'Hamburger Ekmeği'},
 'Πίτα αραβική':{k:266,p:9,c:54,f:1.2,fi:1.7,cat:'Δημητριακά',en:'Pita Bread',ru:'Питта (арабская лепёшка)',tr:'Pide Ekmeği'},
+// K3 4 Ελληνικές Πίττες 360g (Alphamega 841989) — ετικέτα ανά 100g, 4 τεμ. × 90g, προστέθηκε 2026-12-08
+'Ελληνική πίτα (K3)':{k:289,p:8.1,c:50.2,f:5.7,fi:2.3,cat:'Δημητριακά',en:'Greek Pita Bread (K3)',ru:'Греческая питта (K3)',tr:'Yunan Pide Ekmeği (K3)'},
 'Κυπριακή πίτα':{k:270,p:8,c:55,f:2,fi:2.0,cat:'Δημητριακά',en:'Cypriot Pita',ru:'Кипрская питта',tr:'Kıbrıs Pidesi'},
 'Τορτίλια (large)':{k:310,p:8,c:52,f:8,fi:3.0,cat:'Δημητριακά',en:'Tortilla (large)',ru:'Тортилья (большая)',tr:'Tortilla (büyük)'},
 'Τορτίλια ολικής άλεσης (Alphamega)':{k:309,p:7.6,c:50,f:7.7,fi:4.7,cat:'Δημητριακά',en:'Whole Wheat Tortilla (Alphamega)',ru:'Тортилья цельнозерновая (Alphamega)',tr:'Tam Buğday Tortilla (Alphamega)'},

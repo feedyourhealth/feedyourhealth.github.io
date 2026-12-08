@@ -174,6 +174,7 @@ var MICRONUTRIENTS={
   'Noodles αυγού (M&S)':{Fe:1.3,Zn:0.5,Mg:20,Ca:12,B1:0.15,B2:0.06,B3:1.5,B6:0.03,B12:0.1,Folate:30,Omega3:0.03,Omega6:0.3,Iodine:5,Choline:20,DHA:0},
   'Ψωμάκι Brioche':{Fe:1.8,Zn:0.6,Mg:15,Ca:60,B1:0.2,B2:0.15,B3:2.5,B6:0.05,B12:0.1,Folate:40,Omega3:0.05,Omega6:1.5,Iodine:8,Choline:20,DHA:0},
   'Ψωμάκι Μπιφτεκιού':{Fe:1.7,Zn:0.6,Mg:20,Ca:80,B1:0.25,B2:0.15,B3:2.8,B6:0.04,B12:0,Folate:50,Omega3:0.02,Omega6:0.6,Iodine:10,Choline:15,DHA:0},
+  'Ελληνική πίτα (K3)':{Fe:1.5,Zn:0.6,Mg:24,Ca:80,B1:0.3,B2:0.18,B3:2.7,B6:0.04,B12:0,Folate:42,Omega3:0.05,Omega6:1.0,Iodine:5,Choline:10,DHA:0}, // εκτίμηση όπως Κυπριακή πίτα — ετικέτα μόνο μακρο
   'Κυπριακή πίτα':{Fe:1.5,Zn:0.6,Mg:24,Ca:80,B1:0.3,B2:0.18,B3:2.7,B6:0.04,B12:0,Folate:42,Omega3:0.02,Omega6:0.5,Iodine:5,Choline:10,DHA:0},
   'Τορτίλια (large)':{Fe:1.9,Zn:0.5,Mg:20,Ca:120,B1:0.25,B2:0.15,B3:2.0,B6:0.05,B12:0,Folate:60,Omega3:0.02,Omega6:1.5,Iodine:5,Choline:12,DHA:0},
   'Τορτίλια ολικής άλεσης (Alphamega)':{Fe:2.3,Zn:0.7,Mg:35,Ca:100,B1:0.3,B2:0.18,B3:2.8,B6:0.08,B12:0,Folate:45,Omega3:0.05,Omega6:2.0,Iodine:5,Choline:14,DHA:0},
