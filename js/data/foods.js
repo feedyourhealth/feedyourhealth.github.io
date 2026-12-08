@@ -72,6 +72,8 @@ var FOODS={
 'Χαραλαμπίδης Κρίστης Γιαούρτι Πρωτεΐνης Μούρα':{k:88,p:11,c:9.6,f:0.5,fi:0.4,cat:'Αυγά/Γαλακτ.',en:'Charalambides Christis Protein Yogurt Berries (lactose-free)',ru:'Charalambides Christis протеиновый йогурт с ягодами (без лактозы)',tr:'Charalambides Christis Proteinli Yoğurt Orman Meyveli (laktozsuz)'},
 'Cottage cheese':{k:98,p:11,c:3.4,f:4.3,fi:0,cat:'Αυγά/Γαλακτ.',en:'Cottage Cheese',ru:'Творог (Cottage cheese)',tr:'Lor Peyniri (Cottage cheese)'},
 'Cream cheese':{k:342,p:5.9,c:4.1,f:34,fi:0,cat:'Αυγά/Γαλακτ.',en:'Cream Cheese',ru:'Сливочный сыр',tr:'Krem Peynir'},
+// Philadelphia Light 200g (Alphamega) — ετικέτα ανά 100g, προστέθηκε 2026-12-08
+'Philadelphia Light τυρί κρέμα':{k:150,p:7.2,c:5.2,f:11,fi:0.4,cat:'Αυγά/Γαλακτ.',en:'Philadelphia Light Cream Cheese',ru:'Сливочный сыр Philadelphia Light',tr:'Philadelphia Light Krem Peynir'},
 'Τυρί φέτα':{k:264,p:14,c:4,f:21,fi:0,cat:'Αυγά/Γαλακτ.',en:'Feta Cheese',ru:'Сыр фета',tr:'Feta Peyniri'},
 'Μοτσαρέλα':{k:300,p:22,c:2.2,f:22,fi:0,cat:'Αυγά/Γαλακτ.',en:'Mozzarella',ru:'Моцарелла',tr:'Mozzarella'},
 'Γάλα πλήρες':{k:61,p:3.3,c:4.8,f:3.3,fi:0,cat:'Αυγά/Γαλακτ.',en:'Whole Milk',ru:'Цельное молоко',tr:'Tam Yağlı Süt'},

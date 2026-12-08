@@ -143,6 +143,7 @@ var MICRONUTRIENTS={
   'Κοκκινόψαρο (ψητό)':{Fe:0.7,Zn:0.5,Mg:33,Ca:117,B1:0.11,B2:0.11,B3:2.0,B6:0.23,B12:1.0,Folate:9,Omega3:0.5,Omega6:0.03,Iodine:50,Choline:65,DHA:250,VitD:2},
   // Eggs / Dairy
   'Cream cheese':{Fe:0.15,Zn:0.15,Mg:5,Ca:98,B1:0.02,B2:0.14,B3:0.05,B6:0.02,B12:0.2,Folate:9,Omega3:0.05,Omega6:0.7,Iodine:5,Choline:20,DHA:0},
+  'Philadelphia Light τυρί κρέμα':{Fe:0.1,Zn:0.5,Mg:9,Ca:110,B1:0.03,B2:0.2,B3:0.1,B6:0.05,B12:0.3,Folate:12,Omega3:0.03,Omega6:0.25,Iodine:8,Choline:18,DHA:0}, // εκτίμηση: light cream cheese (USDA-τύπου) — ετικέτα μόνο μακρο
   'Μοτσαρέλα':{Fe:0.15,Zn:2.9,Mg:20,Ca:505,B1:0.02,B2:0.28,B3:0.1,B6:0.06,B12:1.2,Folate:7,Omega3:0.1,Omega6:0.5,Iodine:20,Choline:15,DHA:0},
   'Γάλα αμυγδάλου':{Fe:0.3,Zn:0.1,Mg:6,Ca:186,B1:0.01,B2:0.15,B3:0.2,B6:0.01,B12:0,Folate:0,Omega3:0.01,Omega6:0.2,Iodine:0,Choline:5,DHA:0},
   'Πρωτεΐνη σκόνη (whey)':{Fe:0.5,Zn:2.0,Mg:20,Ca:150,B1:0.05,B2:0.6,B3:1.0,B6:0.1,B12:1.0,Folate:10,Omega3:0.05,Omega6:0.3,Iodine:5,Choline:30,DHA:0},

@@ -41,7 +41,7 @@ var QUICK_EXCL={
   // a dietitian clicking this one button to exclude dairy would have unknowingly also excluded the
   // almond/soy/oat milk alternatives their client might actually want. Same root confusion already
   // fixed for the lactose-intolerance protocol's own avoidFoods list (see MEDICAL_PROTOCOLS.lactose).
-  '🥛 Γαλακτοκομικά':['Γιαούρτι 2%','Cottage cheese','Cream cheese','Τυρί φέτα','Μοτσαρέλα','Γάλα πλήρες','Πρωτεΐνη σκόνη (whey)','Στραγγιστό γιαούρτι 0%','Γιαούρτι πλήρες 5%','Ανθότυρο','Μυζήθρα','Γάλα φρέσκο 1.5% Λιπαρά','Γραβιέρα','Κασέρι','Κεφαλοτύρι','Παρμεζάνα','Quark (0%)','Ricotta','Edam light','Σαγανάκι (τηγανητό)','PhD Smart Bar Σοκολάτα Brownie','PhD Smart Bar Φράουλα & Κρέμα','PhD Smart Bar Μαύρη Σοκολάτα Μόκα','PhD Smart Bar Μαύρη Σοκολάτα & Βατόμουρο','PhD Smart Bar Σοκολάτα Φυστικοβούτυρο','PhD Smart Bar Σοκολάτα Γάλακτος Φουντούκι','PhD Smart Bar Λευκή Σοκολάτα Blondie','PhD Smart Bar Cookies & Cream','PhD Smart Bar Birthday Cake','PhD Smart Bar Μαύρη Σοκολάτα Matcha','Grenade Bar Cookie Dough','Grenade Bar Oreo','Protein Cream of Rice Σοκολάτα (GymBeam)','Τραχανάς Στάτου (ξηρός)'],
+  '🥛 Γαλακτοκομικά':['Γιαούρτι 2%','Cottage cheese','Cream cheese','Philadelphia Light τυρί κρέμα','Τυρί φέτα','Μοτσαρέλα','Γάλα πλήρες','Πρωτεΐνη σκόνη (whey)','Στραγγιστό γιαούρτι 0%','Γιαούρτι πλήρες 5%','Ανθότυρο','Μυζήθρα','Γάλα φρέσκο 1.5% Λιπαρά','Γραβιέρα','Κασέρι','Κεφαλοτύρι','Παρμεζάνα','Quark (0%)','Ricotta','Edam light','Σαγανάκι (τηγανητό)','PhD Smart Bar Σοκολάτα Brownie','PhD Smart Bar Φράουλα & Κρέμα','PhD Smart Bar Μαύρη Σοκολάτα Μόκα','PhD Smart Bar Μαύρη Σοκολάτα & Βατόμουρο','PhD Smart Bar Σοκολάτα Φυστικοβούτυρο','PhD Smart Bar Σοκολάτα Γάλακτος Φουντούκι','PhD Smart Bar Λευκή Σοκολάτα Blondie','PhD Smart Bar Cookies & Cream','PhD Smart Bar Birthday Cake','PhD Smart Bar Μαύρη Σοκολάτα Matcha','Grenade Bar Cookie Dough','Grenade Bar Oreo','Protein Cream of Rice Σοκολάτα (GymBeam)','Τραχανάς Στάτου (ξηρός)'],
   // ✅ 2026-08-01: added 'Βρώμη (ωμή)' — plain/non-certified oats are botanically gluten-free but
   // carry a real cross-contamination risk (Celiac Disease Foundation, the celiac protocol's own
   // cited source, explicitly warns regular oats need a "certified gluten-free" label). Confirmed
@@ -633,6 +633,7 @@ var PORTIONS={
 // ════ FINAL ADDITIONS — Remaining 20 foods for 100% coverage ════
 // Dairy - Cream cheese
 'Cream cheese':[{n:'1 κ.σ.',g:15},{n:'2 κ.σ.',g:30},{n:'50g',g:50},{n:'100g',g:100}],
+'Philadelphia Light τυρί κρέμα':[{n:'1 κ.σ.',g:15},{n:'2 κ.σ.',g:30},{n:'50g',g:50},{n:'100g',g:100},{n:'1 συσκ. 200g',g:200}],
 // Vegetables - Those I removed earlier to avoid duplicates
 'Αγκινάρες (βρ.)':[{n:'1 αγκινάρα',g:100},{n:'½ φλ.',g:70},{n:'1 φλ.',g:140}],
 'Αγκινάρες καρδιές (κονσ.)':[{n:'½ φλ.',g:90},{n:'1 φλ.',g:180}],

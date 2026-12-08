@@ -306,6 +306,13 @@ var FOOD_ALIASES={
   'Cream of Rice - Natural (OstroVit)':'Cream of Rice (OstroVit)',
   'Κρέμα ρυζιού OstroVit':'Cream of Rice (OstroVit)',
   'Κρέμα ρυζιού':'Cream of Rice (OstroVit)',
+  // Philadelphia Light 200g — added 2026-12-08
+  'Philadelphia Light':'Philadelphia Light τυρί κρέμα',
+  'Philadelphia light':'Philadelphia Light τυρί κρέμα',
+  'Philadelphia Light 200g':'Philadelphia Light τυρί κρέμα',
+  'Philadelphia Light Cream Cheese':'Philadelphia Light τυρί κρέμα',
+  'Τυρί κρέμα light':'Philadelphia Light τυρί κρέμα',
+  'Philadelphia αλειφόμενο τυρί χαμηλό σε λιπαρά':'Philadelphia Light τυρί κρέμα',
   // Ryvita Multigrain 250g — added 2026-12-08
   'Ryvita Κράκερ Ολικής Άλεσης με Σπόρους':'Multigrain Crispbread (Ryvita)',
   'Ryvita Κράκερ Ολικής Άλεσης με Σπόρους 250 g':'Multigrain Crispbread (Ryvita)',
