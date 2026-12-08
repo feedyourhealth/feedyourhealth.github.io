@@ -306,6 +306,13 @@ var FOOD_ALIASES={
   'Cream of Rice - Natural (OstroVit)':'Cream of Rice (OstroVit)',
   'Κρέμα ρυζιού OstroVit':'Cream of Rice (OstroVit)',
   'Κρέμα ρυζιού':'Cream of Rice (OstroVit)',
+  // Ryvita Multigrain 250g — added 2026-12-08
+  'Ryvita Κράκερ Ολικής Άλεσης με Σπόρους':'Multigrain Crispbread (Ryvita)',
+  'Ryvita Κράκερ Ολικής Άλεσης με Σπόρους 250 g':'Multigrain Crispbread (Ryvita)',
+  'Ryvita Multigrain':'Multigrain Crispbread (Ryvita)',
+  'Ryvita Multigrain Crispbread':'Multigrain Crispbread (Ryvita)',
+  'Ryvita με σπόρους':'Multigrain Crispbread (Ryvita)',
+  'Κράκερ σίκαλης με σπόρους':'Multigrain Crispbread (Ryvita)',
   // TBJP Cream of Rice Caramel Biscuit 2kg — added 2026-11-17
   'TBJP Cream of Rice':'Cream of Rice Caramel Biscuit (TBJP)',
   'Cream of Rice (TBJP)':'Cream of Rice Caramel Biscuit (TBJP)',

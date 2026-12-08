@@ -149,6 +149,8 @@ var FOODS={
 'Φρυγανιές':{k:385,p:9.5,c:74,f:4,fi:3.5,cat:'Δημητριακά',en:'Rusks',ru:'Сухарики',tr:'Peksimet'},
 'Wasa Φρυγανιές Σίκαλης':{k:336,p:9,c:62,f:1.5,fi:19,cat:'Δημητριακά',en:'Wasa Rye Crispbread',ru:'Wasa ржаные хлебцы',tr:'Wasa Çavdar Gevrek Ekmeği'},
 'Dark Rye Crispbread (Ryvita)':{k:349,p:10.6,c:67.5,f:0.9,fi:14.3,cat:'Δημητριακά',en:'Dark Rye Crispbread (Ryvita)',ru:'Ryvita тёмные ржаные хлебцы',tr:'Ryvita Koyu Çavdar Gevrek Ekmeği'},
+// Ryvita Κράκερ Ολικής Άλεσης με Σπόρους 250g (Alphamega 760822) — ετικέτα ανά 100g, προστέθηκε 2026-12-08
+'Multigrain Crispbread (Ryvita)':{k:354,p:12.8,c:55.7,f:5.1,fi:17.2,cat:'Δημητριακά',en:'Multigrain Crispbread (Ryvita)',ru:'Ryvita мультизлаковые хлебцы с семенами',tr:'Ryvita Tahıllı Tohumlu Gevrek Ekmek'},
 'Κράκερ ολικής':{k:431,p:10,c:68,f:13,fi:8.5,cat:'Δημητριακά',en:'Whole Wheat Crackers',ru:'Цельнозерновые крекеры',tr:'Tam Buğday Kraker'},
 'Popcorn (αέρας)':{k:387,p:12.9,c:77.8,f:4.5,fi:14.5,cat:'Δημητριακά',en:'Popcorn (air-popped)',ru:'Попкорн (без масла)',tr:'Patlamış Mısır (havada patlatılmış)'},
 /* Όσπρια (βρασμένα) — εξαιρετικές πηγές φυτικών ινών */

@@ -606,7 +606,7 @@ var MEDICAL_PROTOCOLS = {
         {max: 30, names: ['Ψωμί λευκό', 'Ψωμί ολικής άλεσης', 'Ψωμί ολικής άλεσης (φρυγανισμένο)'], note: '1 φέτα'},
         {max: 75, names: ['Μακαρόνια (βρ.)', 'Σπαγγέτι ολικής (βρ.)', 'Κριθαράκι (βρ.)']}, {max: 45, names: ['Πλιγούρι (βρ.)']},
         {max: 40, names: ['Πίτα αραβική', 'Κυπριακή πίτα', 'Τορτίλια (large)', 'Τορτίλια ολικής άλεσης (Alphamega)']},
-        {max: 20, names: ['Wasa Φρυγανιές Σίκαλης', 'Dark Rye Crispbread (Ryvita)']},
+        {max: 20, names: ['Wasa Φρυγανιές Σίκαλης', 'Dark Rye Crispbread (Ryvita)', 'Multigrain Crispbread (Ryvita)']},
         {max: 40, names: ['Ρόδι']}, {max: 80, names: ['Γκρέιπφρούτ']}, {max: 13, names: ['Cranberries αποξηραμένα']},
         {max: 15, names: ['Μπανάνα αποξηραμένη']}, {max: 100, names: ['Γάλα βρώμης', 'Γάλα βρώμης (χωρίς ζάχαρη)']},
         {max: 125, names: ['Πορτοκαλάδα φρέσκια']},
