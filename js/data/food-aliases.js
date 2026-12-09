@@ -320,6 +320,13 @@ var FOOD_ALIASES={
   'K3 πίτα':'Ελληνική πίτα (K3)',
   'Ελληνική πίτα':'Ελληνική πίτα (K3)',
   'Greek Pita Bread (K3)':'Ελληνική πίτα (K3)',
+  // Frou Frou Diet Wheatmeal 200g — added 2026-12-09
+  'Frou Frou Diet Wheatmeal Crackers':'Frou Frou Diet Wheatmeal',
+  'Frou Frou Diet Wheatmeal Crackers 200 g':'Frou Frou Diet Wheatmeal',
+  'Frou Frou Diet':'Frou Frou Diet Wheatmeal',
+  'Frou Frou Wheatmeal':'Frou Frou Diet Wheatmeal',
+  'Φρου Φρου Diet':'Frou Frou Diet Wheatmeal',
+  'Κράκερ Frou Frou':'Frou Frou Diet Wheatmeal',
   // Ryvita Multigrain 250g — added 2026-12-08
   'Ryvita Κράκερ Ολικής Άλεσης με Σπόρους':'Multigrain Crispbread (Ryvita)',
   'Ryvita Κράκερ Ολικής Άλεσης με Σπόρους 250 g':'Multigrain Crispbread (Ryvita)',

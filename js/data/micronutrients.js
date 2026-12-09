@@ -197,6 +197,7 @@ var MICRONUTRIENTS={
   'Wasa Φρυγανιές Σίκαλης':{Fe:3.5,Zn:1.8,Mg:90,Ca:30,B1:0.25,B2:0.1,B3:2.5,B6:0.25,B12:0,Folate:30,Omega3:0.1,Omega6:0.5,Iodine:0,Choline:15,DHA:0},
   'Dark Rye Crispbread (Ryvita)':{Fe:3.0,Zn:1.6,Mg:85,Ca:28,B1:0.24,B2:0.1,B3:2.4,B6:0.24,B12:0,Folate:28,Omega3:0.1,Omega6:0.4,Iodine:0,Choline:14,DHA:0},
   'Multigrain Crispbread (Ryvita)':{Fe:3.2,Zn:2.2,Mg:95,Ca:60,B1:0.3,B2:0.12,B3:2.6,B6:0.25,B12:0,Folate:35,Omega3:0.6,Omega6:2.0,Iodine:0,Choline:16,DHA:0}, // εκτίμηση: σίκαλη ολικής (όπως Dark Rye) + σπόροι — ετικέτα μόνο μακρο
+  'Frou Frou Diet Wheatmeal':{Fe:2.0,Zn:0.9,Mg:40,Ca:30,B1:0.18,B2:0.08,B3:2.2,B6:0.12,B12:0,Folate:20,Omega3:0.05,Omega6:0.6,Iodine:0,Choline:12,DHA:0}, // εκτίμηση: σίτος ολικής/μικτός — ετικέτα μόνο μακρο
   'Κράκερ ολικής':{Fe:2.5,Zn:1.2,Mg:60,Ca:30,B1:0.2,B2:0.1,B3:2.5,B6:0.15,B12:0,Folate:25,Omega3:0.1,Omega6:2.0,Iodine:0,Choline:15,DHA:0},
   'Popcorn (αέρας)':{Fe:1.0,Zn:0.9,Mg:44,Ca:6,B1:0.14,B2:0.07,B3:1.8,B6:0.14,B12:0,Folate:9,Omega3:0.05,Omega6:1.8,Iodine:0,Choline:20,DHA:0},
   'Βρώμη (βρ.)':{Fe:1.2,Zn:0.9,Mg:35,Ca:13,B1:0.19,B2:0.03,B3:0.24,B6:0.03,B12:0,Folate:14,Omega3:0.1,Omega6:1.4,Iodine:1,Choline:10,DHA:0},
