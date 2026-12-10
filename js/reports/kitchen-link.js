@@ -201,6 +201,12 @@ function openKitchenLinkModal(opts){
     +((nShared||!sameHtml)?'<div style="font-size:13px;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:'+(nShared?'#E2EEE5;color:#014545':'#fff4e5;color:#8a5200')+'">'
     +(nShared?('✓ '+nShared+(nShared===1?' κοινό γεύμα':' κοινά γεύματα')+' αυτή την εβδομάδα')
       :'⚠️ Δεν υπάρχουν ακόμη κοινά γεύματα. Στο πλάνο, από το ⋮ ενός γεύματος: «↔️ Εφαρμογή σε…». Η λίστα αγορών λειτουργεί ήδη.')+'</div>':'')
+    +(function(){ var dl=(typeof hhDriftList==='function')?hhDriftList(c):[]; if(!dl.length) return '';
+      return '<div class="kit-drift-warn" style="font-size:13px;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:#fff4e5;color:#6b3f00">⚠️ '
+        +(dl.length===1?'1 κοινό γεύμα δεν έχει':dl.length+' κοινά γεύματα δεν έχουν')+' πια τα ίδια τρόφιμα σε όλους ('
+        +esc(dl.slice(0,3).map(function(r){ return DAYS[r.d]+' '+r.slot; }).join(', ')+(dl.length>3?'…':''))
+        +'). Στο link θα φαίνονται και τα δύο στο «μαγειρέψτε συνολικά».'
+        +'<div style="margin-top:6px"><button class="btn" style="padding:4px 10px;font-size:12px" onclick="openHouseholdWeek()">📅 Δες την εβδομάδα του σπιτιού</button></div></div>'; })()
     +sameHtml
     +(noPlan.length?'<div style="font-size:12px;color:#e08a00;margin-bottom:10px">Χωρίς πλάνο (δεν θα εμφανιστούν): '+esc(noPlan.join(', '))+'</div>':'')
     +'<div id="kitchen-link-body"><button class="btn" style="width:100%;background:#025857;color:#fff;border:1px solid #025857" onclick="createKitchenLink()">🔗 '+(c.kitchenToken?'Ενημέρωση συνδέσμου':'Δημιουργία συνδέσμου')+'</button></div>'
