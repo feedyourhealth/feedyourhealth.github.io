@@ -326,6 +326,15 @@
   .note-coach{background:linear-gradient(135deg,var(--tint2),var(--card));border:.5px solid var(--bord);border-left:3px solid var(--teal);border-radius:14px;padding:12px 14px}
   .note-coach .nh{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--teal-d);margin-bottom:5px}
   .note-coach .nb{font-size:13.5px;color:var(--ink);line-height:1.55;white-space:pre-wrap}
+  /* 📣 ευχή / ανακοίνωση του διαιτολόγου (get_announcements, 2026-12-10) */
+  .ann-card{position:relative;display:flex;gap:11px;align-items:flex-start;background:#fdf6ec;border:.5px solid #e9c98f;border-radius:14px;padding:12px 36px 12px 12px}
+  .ann-card .ai{width:38px;height:38px;border-radius:50%;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:21px}
+  .ann-card .at{font-size:14.5px;font-weight:700;color:#6b4a12;line-height:1.3}
+  .ann-card .ab{font-size:13.5px;color:#5d4a2b;line-height:1.5;margin-top:3px;white-space:pre-wrap}
+  .ann-card .as{font-size:12px;color:#8a7350;margin-top:6px;font-style:italic}
+  .ann-card .ax{position:absolute;top:6px;right:6px;width:32px;height:32px;border:0;background:none;color:#9a7a45;font-size:16px;cursor:pointer;border-radius:8px}
+  @media (prefers-color-scheme: dark){:where(:root:not([data-theme="light"])) .ann-card{background:#2a2416;border-color:#5a4a26}:where(:root:not([data-theme="light"])) .ann-card .at{color:#f0d49a}:where(:root:not([data-theme="light"])) .ann-card .ab{color:#e2cfa8}:where(:root:not([data-theme="light"])) .ann-card .as,:where(:root:not([data-theme="light"])) .ann-card .ax{color:#bba57b}}
+  :root[data-theme="dark"] .ann-card{background:#2a2416;border-color:#5a4a26}:root[data-theme="dark"] .ann-card .at{color:#f0d49a}:root[data-theme="dark"] .ann-card .ab{color:#e2cfa8}:root[data-theme="dark"] .ann-card .as,:root[data-theme="dark"] .ann-card .ax{color:#bba57b}
 
   /* small legend line */
   .legend{font-size:11px;color:var(--faint);padding:2px 2px 0;line-height:1.4}
@@ -1361,6 +1370,48 @@ async function hydrateAltRejects(){
     return changed;
   }catch(e){console.error('[FYH portal] hydrateAltRejects failed:',e);return false;}
 }
+// 📣 Ευχές / ανακοινώσεις του διαιτολόγου (sql/2026-12-10_announcements.sql, js/tabs/announcements.js
+// στην εφαρμογή). Κάρτα πάνω-πάνω στην Αρχική όσο ισχύει (από–έως), μέχρι να πατήσει ✕ (ανά συσκευή).
+// «Την είδε» γράφεται μία φορά — όχι από τη συσκευή του γονιού (&g=1).
+let ANNS=[];
+const _annSeenSent={};
+async function hydrateAnnouncements(){
+  const tok=token(); if(!tok||!sb)return false;
+  try{
+    const {data,error}=await sb.rpc('get_announcements',{p_token:tok,p_today:todayKey()});
+    if(error||!Array.isArray(data))return false;
+    const before=JSON.stringify(ANNS);
+    ANNS=data;
+    return JSON.stringify(ANNS)!==before && annVisible().length>0;
+  }catch(e){return false}
+}
+function annDismissed(id){try{return localStorage.getItem(lk('annx_'+id))==='1'}catch(e){return false}}
+function annVisible(){return (ANNS||[]).filter(a=>a&&a.id&&!annDismissed(a.id))}
+function annFillName(s,name){
+  s=String(s||'');
+  if(!name)return s.replace(/,\s*\{name\}/g,'').replace(/\s*\{name\}/g,'');
+  return s.split('{name}').join(name);
+}
+function annCards(){
+  const out=[], parent=isParentView(), tok=token();
+  annVisible().forEach(a=>{
+    const tx=a.texts||{}, pick=l=>(tx[l]&&(tx[l].t||tx[l].b))?tx[l]:null;
+    const t=pick(LANG)||pick(a.lang)||pick('en')||pick('el'); if(!t)return;
+    const sig=(a.sig&&(a.sig[LANG]||a.sig.el))||'';
+    const nm=parent?'':(a.name||'');   // 👪 ο γονιός δεν παίρνει την ευχή «στο όνομα» του παιδιού
+    const c=el('div','ann-card');
+    c.setAttribute('role','note');
+    c.innerHTML='<div class="ai"><i class="ti ti-'+esc(String(a.icon||'speakerphone').replace(/[^a-z-]/g,''))+'"></i></div><div style="min-width:0">'
+      +(t.t?'<div class="at">'+esc(annFillName(t.t,nm))+'</div>':'')
+      +(t.b?'<div class="ab">'+esc(annFillName(t.b,nm))+'</div>':'')
+      +(sig?'<div class="as">— '+esc(sig)+'</div>':'')+'</div>'
+      +'<button type="button" class="ax" aria-label="'+esc(({el:'Κλείσιμο',en:'Close',ru:'Закрыть',tr:'Kapat'})[LANG]||'Close')+'"><i class="ti ti-x"></i></button>';
+    c.querySelector('.ax').onclick=()=>{try{localStorage.setItem(lk('annx_'+a.id),'1')}catch(e){} c.remove();};
+    out.push(c);
+    if(!parent&&tok&&sb&&!_annSeenSent[a.id]){_annSeenSent[a.id]=1; sb.rpc('announcement_seen',{p_token:tok,p_id:a.id}).then(null,()=>{});}
+  });
+  return out;
+}
 // supplement adherence: { 'YYYY-MM-DD': { '<supp name>': true } }
 function getSuppLog(){try{return JSON.parse(localStorage.getItem(lk('supps'))||'{}')}catch(e){return {}}}
 function setSuppLog(o){try{localStorage.setItem(lk('supps'),JSON.stringify(o))}catch(e){}}
@@ -2094,7 +2145,7 @@ async function boot(){
     render();
     // Fire-and-forget — δεν καθυστερεί το πρώτο paint· αν φέρει κάτι που άλλαξε το τοπικό
     // cache (π.χ. check-off χαμένο από τον browser), ξανασχεδιάζει το τρέχον tab.
-    Promise.all([hydrateMealCheckins(),hydrateWaterCheckins(),hydrateSuppCheckins(),hydrateShopState(),hydrateWorkoutCheckins(),hydrateAltRejects()])
+    Promise.all([hydrateMealCheckins(),hydrateWaterCheckins(),hydrateSuppCheckins(),hydrateShopState(),hydrateWorkoutCheckins(),hydrateAltRejects(),hydrateAnnouncements()])
       .then(results=>{
         const shopReset=checkShoppingListFreshness();
         if(results.some(Boolean)||shopReset)go(curTab());
@@ -2626,6 +2677,7 @@ function teenTipsCard(){
 function viewParentHome(){
   const s=SNAP, v=el('div','view active');
   const di=defaultDay(), d=s.days&&s.days[di], meals=(d&&d.meals)||[], eaten=getMeals();
+  annCards().forEach(c=>v.appendChild(c));
   const fname=((s.name||'').trim().split(/\s+/)[0])||'';
   const h=s.hydration||{}, mi=matchInfoFor(di);
   const goalMl=(mi.isMatch&&h.matchMl)?h.matchMl:(d&&d.isTrain&&h.trainMl)?h.trainMl:(h.baseMl||2000);
@@ -2666,6 +2718,8 @@ function viewHome(){
   const h=s.hydration||{};
 
   // στιγμή δέσμευσης στόχου — δείχνεται μία φορά συνολικά, στο πρώτο άνοιγμα του link
+  // 📣 ευχή / ανακοίνωση του διαιτολόγου — πάνω απ' όλα, όσο ισχύει
+  annCards().forEach(c=>v.appendChild(c));
   const teen=isTeen();
   const gh=teen?null:goalHero(); if(gh)v.appendChild(gh);
 

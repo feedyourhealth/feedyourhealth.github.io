@@ -29,6 +29,14 @@
       if(this.op==='delete'&&this.f.token) delete S.shared[this.f.token];
     }
     if(this.t==='food_diary') return fdExec(this,S);
+    // 📣 Πίνακες που γράφει κι ο διαιτολόγος (announcements): insert/update/delete πάνω στο S.tables[name].
+    if(S.tables && S.tables[this.t] && S.writable && S.writable.indexOf(this.t)>=0 && this.op!=='select'){
+      var tb=S.tables[this.t];
+      if(this.op==='insert'){ var ins=Object.assign({id:'id'+(tb.length+1)+'-'+Date.now(), created_at:new Date().toISOString()},clone(this.p)); tb.unshift(ins); return {data:[clone(ins)],error:null}; }
+      var hits=tb.filter(function(r){ return fdMatch(self0,r); });
+      if(this.op==='update'){ hits.forEach(function(r){ Object.assign(r,clone(self0.p)); }); return {data:hits.map(clone),error:null}; }
+      if(this.op==='delete'){ S.tables[this.t]=tb.filter(function(r){ return hits.indexOf(r)<0; }); return {data:null,error:null}; }
+    }
     // Πίνακες που διαβάζει μόνο ο διαιτολόγος (client_meal_log, client_supp_log, …): S.tables[name] = [rows].
     if(this.op==='select' && S.tables && S.tables[this.t]){
       var tr=S.tables[this.t].filter(function(r){ return fdMatch(self0,r); }).map(clone);

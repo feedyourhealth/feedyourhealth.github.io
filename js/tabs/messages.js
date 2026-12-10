@@ -216,6 +216,8 @@ function msgRefresh(btn){
   ]).then(restore).catch(restore);
 }
 var _msgFilter='unread';
+var _msgMode='notes';   // 'notes' | 'ann' (📣 Ανακοινώσεις)
+function msgSetMode(m){ _msgMode=m; renderMessages(); }
 var _msgGroupBy=false;
 var _msgSearch='';
 // Ενημερώνει ΜΟΝΟ το #msg-results (όχι όλο το #main) — έτσι το ίδιο το search input δεν
@@ -250,6 +252,14 @@ function renderMessages(filter){
 
   var html='<div class="hm-wrap">';
   html+='<div class="hm-title">💬 Μηνύματα</div>';
+  // 📣 Ανακοινώσεις (js/tabs/announcements.js): δεύτερη όψη της ίδιας καρτέλας — ευχές/μηνύματα ΠΡΟΣ
+  // τα links (κάρτα + push), δίπλα στα μηνύματα ΑΠΟ τους πελάτες.
+  var annOn=_msgMode==='ann' && typeof annSectionHtml==='function';
+  html+='<div class="msg-mode-sw" role="tablist">'
+    +'<button type="button" role="tab" aria-selected="'+(!annOn)+'" class="msg-mode-btn'+(annOn?'':' on')+'" onclick="msgSetMode(\'notes\')">💬 Από πελάτες</button>'
+    +'<button type="button" role="tab" aria-selected="'+annOn+'" class="msg-mode-btn'+(annOn?' on':'')+'" onclick="msgSetMode(\'ann\')">📣 Ανακοινώσεις</button>'
+    +'</div>';
+  if(annOn){ html+=annSectionHtml()+'</div>'; main.innerHTML=html; return; }
   // ✅ Ring απαντημένων — ίδιος ορισμός με το "handled" που ήδη μετράει το unreadCount/nav badge
   // (replied ΚΑΙ seen μετράνε ως χειρισμένα, βλ. msgRowHtml). Μόνο όταν υπάρχει έστω 1 μήνυμα.
   if(all.length){

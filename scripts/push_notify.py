@@ -20,6 +20,10 @@
     month       Κυρ. 20:00  1ος/3ος/6ος μήνας, αν η συνέπεια ≥60% ή ανεβαίνει
     weekly      Κυρ. 20:00  «Η εβδομάδα σου: X από 7»
 
+  Ευχές / ανακοινώσεις του διαιτολόγου (📣, sql/2026-12-10_announcements.sql)
+    ann         την ώρα που όρισε ο διαιτολόγος (μέσα στις ώρες ησυχίας), μία φορά ανά ανακοίνωση.
+                Εκείνη τη μέρα ΔΕΝ φεύγει καμία υπενθύμιση («Καλά Χριστούγεννα» και μετά «δεν σημείωσες…» = όχι).
+
 Ο πελάτης κλείνει όποιο θέλει (prefs.off) και ορίζει ώρες ησυχίας (prefs.from/to) από το link.
 Τίποτα δεν περνά από WhatsApp ή από τον διαιτολόγο.
 
@@ -47,6 +51,7 @@ IGNORE_LIMIT = 3
 RULE1_COOLDOWN_DAYS = 3
 STREAK_AT = (3, 6, 13, 29)
 MONTH_AT = (30, 90, 180)
+ANN_WINDOW_MIN = 180    # μια ευχή μπορεί να φύγει έως 3 ώρες μετά την ώρα της (αν το cron άργησε / ήταν ώρες ησυχίας)
 
 REMINDERS = ('supps', 'meals', 'trainCheck', 'evening')
 PROGRESS = ('streak', 'month', 'weekly')
@@ -262,9 +267,61 @@ def workout_name(day, lang):
     return ' + '.join(parts) if parts else msg(lang, 'training')
 
 
+# ── 📣 Ευχές / ανακοινώσεις ──────────────────────────────────────────────────────────────────
+def ann_target(ann, token):
+    t = (ann.get('targets') or {}).get(token)
+    return t if isinstance(t, dict) else None
+
+def ann_push_day(ann, token):
+    t = ann_target(ann, token)
+    p = (t or {}).get('push') or ''
+    return p[:10] if len(p) >= 16 else None
+
+def ann_fill(s, name):
+    import re
+    s = str(s or '')
+    if not name: return re.sub(r'\s*\{name\}', '', re.sub(r',\s*\{name\}', '', s))
+    return s.replace('{name}', name)
+
+def ann_text(ann, lang):
+    tx = ann.get('texts') or {}
+    for l in (lang, 'en', 'el'):
+        x = tx.get(l) or {}
+        if x.get('t') or x.get('b'): return x
+    return {}
+
+def ann_items(sub, anns, snap, now_local):
+    """Οι ευχές που πρέπει να φύγουν ΤΩΡΑ σε αυτή τη συσκευή (σέβονται τις ώρες ησυχίας)."""
+    prefs = sub.get('prefs') or {}
+    sent = sub.get('sent') or {}
+    token = sub.get('token')
+    today = now_local.date().isoformat()
+    now_min = now_local.hour * 60 + now_local.minute
+    frm, to = hm(prefs.get('from') or '08:00'), hm(prefs.get('to') or '21:30')
+    out = []
+    for a in anns or []:
+        t = ann_target(a, token)
+        if not t or ann_push_day(a, token) != today: continue
+        mark = 'ann:' + str(a.get('id'))
+        if sent.get(mark): continue
+        try: slot = hm(t['push'][11:16])
+        except (KeyError, ValueError): continue
+        slot = min(max(slot, frm), to)
+        if not (slot <= now_min < slot + ANN_WINDOW_MIN and now_min < to + GRACE_MIN): continue
+        lang = t.get('l') or snap.get('lang') or 'el'
+        x = ann_text(a, lang)
+        name = t.get('n') or ''
+        title = clip(ann_fill(x.get('t'), name), 80) or clip(ann_fill(x.get('b'), name), 80)
+        body = clip(ann_fill(x.get('b'), name), 180) if x.get('t') else ''
+        if not title: continue
+        out.append({'kind': 'ann', 'title': title, 'body': body, 'go': 'ann', 'mark': mark, 'ann_id': a.get('id')})
+    return out
+
+
 # ── Απόφαση (καθαρή συνάρτηση — δοκιμάζεται χωρίς δίκτυο) ──────────────────────────────────────
-def decide(sub, snap, logs, now_local):
-    """Επιστρέφει λίστα από {kind, title, body, go} που πρέπει να φύγουν ΤΩΡΑ σε αυτή τη συσκευή."""
+def decide(sub, snap, logs, now_local, anns=None):
+    """Επιστρέφει λίστα από {kind, title, body, go} που πρέπει να φύγουν ΤΩΡΑ σε αυτή τη συσκευή.
+    anns: οι ανακοινώσεις του διαιτολόγου — όποια μέρα φεύγει ευχή σε αυτό το token, καμία υπενθύμιση."""
     prefs = sub.get('prefs') or {}
     off = prefs.get('off') or {}
     sent = sub.get('sent') or {}
@@ -281,7 +338,8 @@ def decide(sub, snap, logs, now_local):
     reminder_sent = any(k in sent_today for k in REMINDERS)
     progress_sent = any(k in sent_today for k in PROGRESS)
     paused = bool(sub.get('paused_at'))
-    out = []
+    greeting_day = any(ann_push_day(a, sub.get('token')) == tk for a in anns or [])
+    out = ann_items(sub, anns, snap, now_local)
 
     def ok(kind):
         return not off.get(kind) and kind not in sent_today and due(kind, prefs, now_min)
@@ -293,7 +351,7 @@ def decide(sub, snap, logs, now_local):
 
     for kind in ORDER:
         if not ok(kind): continue
-        if kind in REMINDERS and (reminder_sent or paused): continue
+        if kind in REMINDERS and (reminder_sent or paused or greeting_day): continue
         if kind in PROGRESS and progress_sent: continue
         item = None
         if kind == 'trainDay' and is_train(tday):
@@ -413,6 +471,9 @@ class Rest:
         self._req('PATCH', 'push_subs?endpoint=eq.' + urllib.parse.quote(endpoint, safe=''), patch, {'Prefer': 'return=minimal'})
     def delete_sub(self, endpoint):
         self._req('DELETE', 'push_subs?endpoint=eq.' + urllib.parse.quote(endpoint, safe=''), None, {'Prefer': 'return=minimal'})
+    def ann_pushed(self, ann_id, token, when):
+        self._req('POST', 'announcement_views?on_conflict=ann_id,token', {'ann_id': ann_id, 'token': token, 'pushed_at': when},
+                  {'Prefer': 'resolution=merge-duplicates,return=minimal'})
     def log(self, endpoint, token, kind):
         r = self._req('POST', 'push_log', {'endpoint': endpoint, 'token': token, 'kind': kind}, {'Prefer': 'return=representation'})
         return (r or [{}])[0].get('id')
@@ -430,6 +491,15 @@ def fetch(rest, today):
         'client_workout_log': rest.by_tokens('client_workout_log', 'token,date,data,updated_at', tokens, {'date': since}),
     }
     return subs, plans, t
+
+def fetch_announcements(rest):
+    """Οι ανακοινώσεις με τουλάχιστον ένα push (λίγες γραμμές — όλες μαζί). Χωρίς τον πίνακα → []."""
+    try:
+        rows = rest.get('announcements', {'select': 'id,kind,icon,texts,signature,targets'})
+    except urllib.error.HTTPError as e:
+        if e.code == 404: return []
+        raise
+    return [r for r in rows if any(isinstance(t, dict) and t.get('push') for t in (r.get('targets') or {}).values())]
 
 def send_push(sub, payload, vapid_key):
     from pywebpush import webpush, WebPushException
@@ -466,6 +536,7 @@ def main():
             print('Ο πίνακας push_subs δεν υπάρχει ακόμα (τρέξε το sql/2026-12-04_push_notifications.sql).'); return 0
         raise
     now_iso = now_utc.strftime('%Y-%m-%dT%H:%M:%S+00:00')
+    anns = fetch_announcements(rest)
     sent_n = 0
     for sub in subs:
         plan = plans.get(sub.get('token'))
@@ -475,7 +546,7 @@ def main():
         now_local = local_now(sub.get('tz'), now_utc)
         patch = unpause_patch(sub, logs)
         sub.update(patch)
-        items = decide(sub, snap, logs, now_local)
+        items = decide(sub, snap, logs, now_local, anns)
         if not items:
             if patch and not dry: rest.patch_sub(sub['endpoint'], patch)
             continue
@@ -491,7 +562,7 @@ def main():
             log_id = None
             try: log_id = rest.log(sub['endpoint'], sub['token'], it['kind'])
             except Exception as e: print('    push_log:', str(e)[:120])
-            res = send_push(sub, {'title': it['title'], 'body': it['body'], 'url': push_url(sub['token'], it, log_id), 'tag': it['kind']}, vapid)
+            res = send_push(sub, {'title': it['title'], 'body': it['body'], 'url': push_url(sub['token'], it, log_id), 'tag': it.get('mark') or it['kind']}, vapid)
             if res == 'gone':
                 print('    η συσκευή δεν δέχεται πια ειδοποιήσεις — διαγράφεται'); rest.delete_sub(sub['endpoint']); patch = None; break
             if res != 'ok': print('    αποτυχία:', res); continue
@@ -499,6 +570,9 @@ def main():
             sent[it['kind']] = now_local.date().isoformat()
             if it.get('mark'): sent[it['mark']] = now_local.date().isoformat()
             if it['kind'] in REMINDERS: patch['last_reminder_at'] = now_iso
+            if it.get('ann_id'):
+                try: rest.ann_pushed(it['ann_id'], sub['token'], now_iso)
+                except Exception as e: print('    announcement_views:', str(e)[:120])
         if dry or patch is None: continue
         patch['sent'] = sent
         rest.patch_sub(sub['endpoint'], patch)

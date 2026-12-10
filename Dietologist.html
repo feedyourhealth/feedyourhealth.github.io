@@ -11,7 +11,7 @@
      and Chromium logs a console error for it, which trips tests/smoke_test.py. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://vqmzrmotdqqoswlgfgrn.supabase.co wss://vqmzrmotdqqoswlgfgrn.supabase.co; object-src 'none'; base-uri 'none'">
 <!-- 🔄 Έκδοση: τα ?v=… και το fyh-build τα γράφει το scripts/stamp-version.py (τρέξ' το πριν από κάθε commit). -->
-<meta name="fyh-build" content="76ebfb023444">
+<meta name="fyh-build" content="c6d85a223f4b">
 <script src="js/version-check.js?v=4b664cc38a"></script>
 <!-- ☁️ CLOUD (Supabase) — αποθήκευση στο cloud + login -->
 <!-- Self-hosted (vendor/) — pinned @supabase/supabase-js 2.113.0, no CDN / no SRI needed -->
@@ -21,7 +21,7 @@
   window.SUPABASE_URL = 'https://vqmzrmotdqqoswlgfgrn.supabase.co';
   window.SUPABASE_KEY = 'sb_publishable_qnxqf2mg_yxMitIjQ5iaAA__Obnd_z1';
 </script>
-<link rel="stylesheet" href="css/styles.css?v=f0f270760f">
+<link rel="stylesheet" href="css/styles.css?v=49d479986c">
 <!-- JSZip 3.10.1 (vendor/, self-hosted) φορτώνεται ΚΑΤ' ΑΠΑΙΤΗΣΗ από το exportGoogleDocs()
      μέσω ensureJSZip() (js/reports/exports.js). Έμενε ~95KB στο boot path που η εφαρμογή
      δεν χρειάζεται μέχρι να ζητηθεί μαζική εξαγωγή .docx/zip. -->
@@ -402,7 +402,7 @@ setTimeout(function(){
 <script defer src="js/client-editor/tracker-results.js?v=87cdd456e0"></script>
 <script defer src="js/client-editor/day-targets.js?v=336711f8bc"></script>
 <script defer src="js/client-editor/form-controls.js?v=29ccf01146"></script>
-<script defer src="js/client-editor/render-main.js?v=c876a7801f"></script>
+<script defer src="js/client-editor/render-main.js?v=9d4ffeb206"></script>
 <!-- client-editor/overview — the "📇 Επισκόπηση" client sub-tab: read-only status
      header + chronological history feed + right rail, all recomputed from c.* and the
      window.Cloud portal caches on each open. selectClient() lands here. -->
@@ -467,8 +467,9 @@ setTimeout(function(){
 <script defer src="js/tracking/tracking.js?v=38523ec145"></script>
 <!-- tabs/* — the standalone nav tabs (Αρχική / Διατροφές / Μηνύματα / Συνταγές / Tips).
      Pure fn declarations, no load-time code. -->
-<script defer src="js/tabs/home-diets.js?v=ac163d0392"></script>
-<script defer src="js/tabs/messages.js?v=5588553b9f"></script>
+<script defer src="js/tabs/home-diets.js?v=f3780e595e"></script>
+<script defer src="js/tabs/messages.js?v=8091f31bcc"></script>
+<script defer src="js/tabs/announcements.js?v=91513ccad6"></script>
 <script defer src="js/tabs/progress.js?v=2bea35e9df"></script>
 <script defer src="js/tabs/notifications.js?v=f2cb0f8c00"></script>
 <script defer src="js/tabs/progress-insights.js?v=1ff478b2c4"></script>

@@ -7,6 +7,7 @@
 4. Πρόοδος: σερί μαζί με σήμερα, εβδομάδα (Κυριακή), μήνας (κερδίζει την εβδομάδα).
 5. 3 αγνοημένες → παύση· νέα καταγραφή → ξαναξεκινούν.
 6. Κείμενα el/en/ru (πληθυντικός), url με &src=push&pl=.
+8. 📣 Ευχές: ώρα, ώρες ησυχίας, ru στις 7/1, καμία υπενθύμιση τη μέρα της ευχής.
 7. Αποστολή (αν υπάρχει το pywebpush): σωστά headers, κρυπτογραφημένο σώμα, 410 = «gone».
 """
 import datetime as dt, io, json, sys
@@ -139,6 +140,33 @@ u = pn.push_url('tokA', {'go': 'catchup', 'k': 'supps'}, 42)
 check(u == 'https://feedyourhealth.github.io/plan.html?t=tokA&go=catchup&src=push&k=supps&pl=42', 'url: ' + u)
 check(pn.local_now('Asia/Nicosia', dt.datetime(2026, 7, 1, 16, 0, tzinfo=dt.timezone.utc)).hour == 19, 'ζώνη ώρας Κύπρου (θερινή UTC+3)')
 check(pn.local_now('Not/AZone', dt.datetime(2026, 12, 1, 16, 0, tzinfo=dt.timezone.utc)).hour == 18, 'άγνωστη ζώνη → Κύπρος')
+
+print('8. 📣 Ευχές του διαιτολόγου (announcements)')
+XM = dt.date(2026, 12, 25)
+ANN = {'id': 'a1', 'kind': 'xmas', 'icon': 'christmas-tree',
+       'texts': {'el': {'t': 'Καλά Χριστούγεννα, {name}!', 'b': 'Χρόνια πολλά, {name}.'}, 'ru': {'t': 'С Рождеством, {name}!', 'b': 'Б'}},
+       'targets': {'TK': {'n': 'Μαρία', 'l': 'el', 'from': '2026-12-24', 'to': '2026-12-27', 'push': '2026-12-25T10:00'},
+                   'RU': {'n': 'Ольга', 'l': 'ru', 'from': '2027-01-06', 'to': '2027-01-08', 'push': '2027-01-07T10:00'},
+                   'NP': {'n': 'Νίκο', 'l': 'el', 'from': '2026-12-24', 'to': '2026-12-27'}}}
+L = logs(meals=[dk(XM, 3)], supps=[dk(XM, 3)])            # 2 μέρες χωρίς γεύματα → κανονικά υπενθύμιση στις 19:00
+o = pn.decide(sub(token='TK'), SNAP, L, at(XM, 10, 5), [ANN])
+check(kinds(o) == ['ann'] and o[0]['title'] == 'Καλά Χριστούγεννα, Μαρία!', 'ώρα της ευχής → push με το όνομα')
+check(o and o[0]['mark'] == 'ann:a1' and o[0]['go'] == 'ann' and o[0]['body'] == 'Χρόνια πολλά, Μαρία.', '…σημάδι ann:a1, ανοίγει την Αρχική')
+check(pn.decide(sub(token='TK'), SNAP, L, at(XM, 9, 50), [ANN]) == [], 'πριν την ώρα → τίποτα')
+check(kinds(pn.decide(sub(token='TK'), SNAP, L, at(XM, 12, 30), [ANN])) == ['ann'], 'το cron άργησε 2,5 ώρες → φεύγει ακόμα')
+check(pn.decide(sub(token='TK', sent={'ann:a1': '2026-12-25'}), SNAP, L, at(XM, 10, 20), [ANN]) == [], 'στάλθηκε ήδη → όχι ξανά')
+check(kinds(pn.decide(sub(token='TK'), SNAP, L, at(XM, 19, 5))) == ['meals'], 'χωρίς ευχή: στις 19:00 υπενθύμιση γευμάτων')
+check(pn.decide(sub(token='TK', sent={'ann:a1': '2026-12-25'}), SNAP, L, at(XM, 19, 5), [ANN]) == [], 'μέρα ευχής → ΚΑΜΙΑ υπενθύμιση')
+check(kinds(pn.decide(sub(token='TK'), SNAP, L, at(XM + dt.timedelta(days=1), 19, 5), [ANN])) == ['meals'], 'την επόμενη μέρα οι υπενθυμίσεις ξαναξεκινούν')
+check(pn.decide(sub(token='XX'), SNAP, L, at(XM, 10, 5), [ANN]) == [], 'άλλος πελάτης → τίποτα')
+check(pn.decide(sub(token='NP'), SNAP, L, at(XM, 10, 5), [ANN]) == [], 'παραλήπτης χωρίς push → μόνο κάρτα')
+check(pn.decide(sub(token='RU'), SNAP, L, at(XM, 10, 5), [ANN]) == [], 'ρωσόφωνος: όχι στις 25/12…')
+o = pn.decide(sub(token='RU'), dict(SNAP, lang='ru'), L, at(dt.date(2027, 1, 7), 10, 5), [ANN])
+check(kinds(o) == ['ann'] and o[0]['title'] == 'С Рождеством, Ольга!', '…αλλά στις 7/1, στα ρωσικά')
+EARLY = dict(ANN, targets={'TK': dict(ANN['targets']['TK'], push='2026-12-25T07:00')})
+check(pn.decide(sub(token='TK'), SNAP, L, at(XM, 7, 5), [EARLY]) == [], 'ώρα ευχής μέσα στις ώρες ησυχίας → περιμένει')
+check(kinds(pn.decide(sub(token='TK'), SNAP, L, at(XM, 8, 5), [EARLY])) == ['ann'], '…και φεύγει στις 08:00')
+check(pn.ann_fill('Καλή χρονιά, {name}!', '') == 'Καλή χρονιά!', 'χωρίς όνομα → «Καλή χρονιά!»')
 
 print('7. Αποστολή')
 try:

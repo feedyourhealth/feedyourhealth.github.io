@@ -1397,6 +1397,9 @@ function renderHome(){
     +'</div>'
     +'</div></div>';
   clustersHtml+='</div>';
+  // 📣 «Σε N μέρες Χριστούγεννα — στείλε ευχή;» (js/tabs/announcements.js) — γεμίζει μόνο του όταν
+  // φορτώσουν οι ανακοινώσεις· άδειο τον υπόλοιπο χρόνο.
+  html+='<div id="ann-home-slot">'+(typeof annHomeCardHtml==='function'?annHomeCardHtml():'')+'</div>';
   html+=homeSectionHtml('stats','📊 Αριθμοί',clustersHtml,null,false);
 
   var groupBreakdown=homeGroupBreakdown(buckets);
