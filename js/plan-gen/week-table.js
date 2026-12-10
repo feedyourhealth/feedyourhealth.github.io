@@ -656,5 +656,7 @@ function renderWeekTable(){
     });
   });
   refreshActiveMealIndicator();
+  // 🏠 άλλαξαν τρόφιμα σε κοινό γεύμα; → ερώτηση «και στους άλλους;» (plan-gen/household.js)
+  if(typeof hhAfterWeekRender==='function') hhAfterWeekRender(c);
 }
 

@@ -134,7 +134,7 @@ function buildHouseholdSectionHtml(c){
   }
   if(members.length){
     h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'
-      +'<button type="button" class="btn" style="padding:6px 10px;font-size:12px;background:#E2EEE5;color:#014545;border:1px solid #c5ddd8" onclick="openKitchenLinkModal()">🏠 Link κουζίνας</button>'
+      +'<button type="button" class="btn" style="padding:6px 10px;font-size:12px;background:#E2EEE5;color:#014545;border:1px solid #c5ddd8" onclick="openKitchenLinkModal()">🏠 Link κουζίνας'+((typeof kitchenStaleBadge==='function')?kitchenStaleBadge(c):'')+'</button>'
       +'<button type="button" class="btn" style="padding:6px 10px;font-size:12px;background:#E2EEE5;color:#014545;border:1px solid #c5ddd8" onclick="openHouseholdWeek()">📅 Εβδομάδα νοικοκυριού</button></div>'
       +'<div style="font-size:12px;color:#9fb5b0;margin-top:6px;line-height:1.4">Κάθε μέλος έχει το δικό του πλάνο. Στο πλάνο, από το ⋮ ενός γεύματος ή μιας ημέρας: «↔️ Εφαρμογή σε…».</div>';
   }
@@ -149,6 +149,7 @@ function buildHouseholdPlanBar(c){
     +'<span>🏠 <b>'+esc(c.householdName||'Νοικοκυριό')+'</b> · τρώει μαζί με:</span>'
     +others.map(function(x){ return '<a href="#" style="color:inherit;font-weight:600" onclick="event.preventDefault();selectClient(\''+escJsAttr(x.id)+'\')">'+esc(hhFirstName(x))+'</a>'; }).join(' · ')
     +'<button type="button" class="btn" style="padding:3px 9px;font-size:12px;background:var(--card-bg,#fff);color:#014545;border:1px solid #c5ddd8" onclick="openHouseholdWeek()">📅 Εβδομάδα νοικοκυριού</button>'
+    +(c.kitchenToken?'<button type="button" class="btn hh-bar-kitchen" style="padding:3px 9px;font-size:12px;background:var(--card-bg,#fff);color:#014545;border:1px solid #c5ddd8;display:inline-flex;align-items:center;gap:6px" onclick="openKitchenLinkModal()">🏠 Link κουζίνας'+((typeof kitchenStaleBadge==='function')?kitchenStaleBadge(c):'')+'</button>':'')
     +(function(){ var n=hhDriftList(c).length; return n?'<span style="color:#b36b00;font-weight:600" title="Κοινά γεύματα που δεν έχουν πια τα ίδια τρόφιμα σε όλους">⚠️ '+n+(n===1?' κοινό διαφέρει':' κοινά διαφέρουν')+'</span>':''; })()
     +'<span style="opacity:.7">— «↔️ Εφαρμογή σε…» στο ⋮ γεύματος/ημέρας</span></div>';
 }
@@ -399,6 +400,126 @@ function hhRealignMeal(d, mi){
     if(document.getElementById('week-con')&&typeof renderWeekTable==='function') renderWeekTable();
     hhShowUndoToast(c.id, srcBefore, before, ok.length, targets, skipped);
   }, {title:'🔄 Ευθυγράμμιση κοινού γεύματος', okLabel:'Ευθυγράμμιση'});
+}
+
+// ── ❓ Αλλαγή τροφίμου σε κοινό γεύμα → ερώτηση ────────────────────────────────────────
+// Τα τρόφιμα αλλάζουν από πολλά σημεία (επιλογή, διαγραφή, σύρσιμο, εναλλακτικές, βιβλιοθήκη…),
+// όλα όμως τελειώνουν σε renderWeekTable(). Εκεί κρατάμε την «υπογραφή» (σύνολο τροφίμων) κάθε
+// κοινού γεύματος του ανοιχτού πελάτη· αν ΕΝΑ κοινό γεύμα άλλαξε τρόφιμα ενώ πριν ήταν ίδιο με των
+// άλλων, ρωτάμε αν η αλλαγή πάει και σε αυτούς. Μόνο γραμμάρια = καμία ερώτηση (η μερίδα είναι ατομική).
+// Μαζικές αλλαγές (αναδημιουργία, αποκλεισμοί, Μεσογειακή) αλλάζουν πολλά μαζί → καμία ερώτηση,
+// απλώς γίνονται «⚠️ διαφέρει».
+var _hhSigCache={};   // clientId → {'d|hhKey': {sig, kcal}}
+function _hhSig(meal){ return _hhMealNames(meal).slice().sort().join('|'); }
+
+function hhAfterWeekRender(c){
+  if(!c||!c.householdId||!c.weekPlan) return;
+  if(!hhOthers(c).length){ delete _hhSigCache[c.id]; return; }
+  var prev=_hhSigCache[c.id], now={}, changed=[];
+  for(var d=0; d<7; d++){
+    (c.weekPlan[d]||[]).forEach(function(meal, mi){
+      if(!meal||!meal.hhKey) return;
+      var k=d+'|'+meal.hhKey; if(k in now) return;
+      var peers=hhSharedPeers(c, meal, d); if(!peers.length) return;
+      var e={sig:_hhSig(meal), kcal:hhMealKcal(meal)};
+      now[k]=e;
+      var p=prev&&prev[k];
+      if(p && p.sig!==e.sig){
+        var inSync=peers.filter(function(q){ return _hhSig(q.meal)===p.sig; });
+        if(inSync.length) changed.push({d:d, mi:mi, key:meal.hhKey, old:p, peers:inSync});
+      }
+    });
+  }
+  _hhSigCache[c.id]=now;
+  if(changed.length===1 && !document.getElementById('hh-edit-overlay')){
+    var ch=changed[0], cid=c.id;
+    setTimeout(function(){ openHouseholdEditPrompt(cid, ch); }, 0);
+  }
+}
+
+// Τα τρόφιμα του γεύματος του άλλου μετά την αλλαγή: ίδια σειρά με το δικό μας γεύμα· όσα είχε ήδη
+// κρατούν τα ΔΙΚΑ του γραμμάρια (π.χ. μετά από ⚖️), τα καινούρια μπαίνουν κλιμακωμένα με r.
+function _hhEditedFoods(meal, peerMeal, r){
+  var have={};
+  (peerMeal.foods||[]).forEach(function(f){ if(f&&f.n&&!(f.n in have)) have[f.n]=f; });
+  return (meal.foods||[]).map(function(f){
+    if(f.n in have) return deepClone(have[f.n]);
+    var o=deepClone(f); if(f.n!==FREE_MEAL_MARKER) o.g=scaledG(f.n,f.g,r); return o;
+  });
+}
+var _hhEditCtx=null;
+function openHouseholdEditPrompt(cid, ch){
+  var c=getC(); if(!c||c.id!==cid) return;
+  var meal=c.weekPlan[ch.d]&&c.weekPlan[ch.d][ch.mi];
+  if(!meal||meal.hhKey!==ch.key) return;
+  var nowNames=_hhMealNames(meal), oldNames=ch.old.sig?ch.old.sig.split('|'):[];
+  var added=nowNames.filter(function(n){ return oldNames.indexOf(n)<0; });
+  var removed=oldNames.filter(function(n){ return nowNames.indexOf(n)<0; });
+  var chTxt=(added.length===1&&removed.length===1)
+    ?(_hhShort(removed[0])+' → '+_hhShort(added[0]))
+    :[added.length?('προστέθηκε '+added.map(_hhShort).join(', ')):'', removed.length?('αφαιρέθηκε '+removed.map(_hhShort).join(', ')):''].filter(Boolean).join(' · ');
+  var addedFoods=(meal.foods||[]).filter(function(f){ return added.indexOf(f.n)>=0; });
+  var rows=[];
+  ch.peers.forEach(function(p){
+    var x=clients.find(function(y){ return y.id===p.x.id; }); if(!x) return;
+    var pm=x.weekPlan&&x.weekPlan[ch.d]&&x.weekPlan[ch.d][p.mi]; if(!pm||pm.hhKey!==ch.key) return;
+    var pk=hhMealKcal(pm), r=(pk>0&&ch.old.kcal>0)?Math.max(0.4,Math.min(2.5,pk/ch.old.kcal)):1;
+    rows.push({x:x, mi:p.mi, r:r, conf:hhConflicts(x, addedFoods),
+      preview:addedFoods.map(function(f){ return _hhShort(f.n)+' '+Math.round(scaledG(f.n,f.g,r))+' γρ.'; }).join(', ')});
+  });
+  if(!rows.length) return;
+  _hhEditCtx={cid:cid, d:ch.d, mi:ch.mi, key:ch.key, rows:rows};
+  var who=[hhFirstName(c)].concat(rows.map(function(o){ return hhFirstName(o.x); })).join(', ');
+  var list=rows.map(function(o,i){
+    var note=o.conf.length?'<span style="display:block;font-size:12px;color:#b36b00">⚠️ Δεν τρώει: '+esc(o.conf.join(', '))+'</span>'
+      :'<span style="display:block;font-size:12px;color:#5a8a82">'+(o.preview?esc(o.preview)+' (στη δική του/της μερίδα)':'Τα υπόλοιπα τρόφιμα μένουν με τις δικές του/της ποσότητες')+'</span>';
+    return '<label style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid #eef4f2;cursor:pointer">'
+      +'<input type="checkbox" class="hh-edit-cb" value="'+i+'"'+(o.conf.length?'':' checked')+' style="margin-top:3px">'
+      +'<span><b>'+esc(o.x.name||'—')+'</b>'+note+'</span></label>';
+  }).join('');
+  var ov=document.createElement('div');
+  ov.id='hh-edit-overlay';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100000;display:flex;align-items:center;justify-content:center;padding:18px';
+  ov.onclick=function(e){ if(e.target===ov) hhEditOnlyHere(); };
+  ov.onkeydown=function(e){ if(e.key==='Escape') hhEditOnlyHere(); };
+  ov.innerHTML='<div role="dialog" aria-modal="true" aria-label="Κοινό γεύμα" style="background:var(--card-bg,#fff);border-radius:16px;max-width:460px;width:100%;padding:22px;box-shadow:0 10px 40px rgba(0,0,0,.25);max-height:90vh;overflow-y:auto">'
+    +'<div style="font-size:17px;font-weight:700;color:#014545;margin-bottom:6px">🏠 Αυτό το γεύμα είναι κοινό</div>'
+    +'<div style="font-size:14px;color:#3d5c57;line-height:1.45;margin-bottom:8px">Το «'+esc(meal.name||'γεύμα')+'» της '+esc(DAYS[ch.d])+' το τρώνε μαζί <b>'+esc(who)+'</b>. Η αλλαγή <b>'+esc(chTxt)+'</b> να γίνει και στους άλλους;</div>'
+    +'<div style="border-top:1px solid #eef4f2">'+list+'</div>'
+    +'<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px">'
+    +'<button type="button" class="btn" id="hh-edit-only" onclick="hhEditOnlyHere()">Μόνο '+(c.sex==='F'?'στην ':'στον ')+esc(hhFirstName(c))+'</button>'
+    +'<button type="button" class="btn" id="hh-edit-apply" style="background:#025857;color:#fff;border:1px solid #025857" onclick="hhEditApply()">Και στους επιλεγμένους</button></div></div>';
+  document.body.appendChild(ov);
+  var b=document.getElementById('hh-edit-apply'); if(b) b.focus();
+}
+// «Μόνο εδώ» / ✕ / Esc: η αλλαγή μένει μόνο σε αυτόν → το γεύμα γίνεται «⚠️ διαφέρει».
+function hhEditOnlyHere(){
+  var ov=document.getElementById('hh-edit-overlay'); if(ov) ov.remove();
+  _hhEditCtx=null;
+  if(document.getElementById('week-con')&&typeof renderWeekTable==='function') renderWeekTable();
+}
+function hhEditApply(){
+  var ctx=_hhEditCtx, ov=document.getElementById('hh-edit-overlay');
+  var picked=[].slice.call(document.querySelectorAll('.hh-edit-cb:checked')).map(function(cb){ return ctx&&ctx.rows[+cb.value]; }).filter(Boolean);
+  if(ov) ov.remove();
+  _hhEditCtx=null;
+  var c=getC();
+  if(!ctx||!c||c.id!==ctx.cid) return;
+  var meal=c.weekPlan[ctx.d]&&c.weekPlan[ctx.d][ctx.mi];
+  if(!meal||!picked.length){ hhEditOnlyHere(); return; }
+  var before={}, targets=[];
+  picked.forEach(function(o){ before[o.x.id]=deepClone(o.x.weekPlan); targets.push(o.x); });
+  picked.forEach(function(o){
+    var dm=o.x.weekPlan[ctx.d], pm=dm&&dm[ctx.mi];
+    if(!pm||pm.hhKey!==ctx.key) return;
+    var m=deepClone(pm);
+    m.foods=_hhEditedFoods(meal, pm, o.r);
+    if(meal.dishLabels&&meal.dishLabels.length) m.dishLabels=deepClone(meal.dishLabels); else delete m.dishLabels;
+    dm[ctx.mi]=m;
+  });
+  save();
+  if(document.getElementById('week-con')&&typeof renderWeekTable==='function') renderWeekTable();
+  hhShowUndoToast(c.id, deepClone(c.weekPlan), before, picked.length, targets, []);
 }
 
 // ── 📅 Εβδομάδα νοικοκυριού ─────────────────────────────────────────────────────────────

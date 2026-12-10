@@ -309,6 +309,68 @@ try:
         J('hhUnshareMeal(4,1)'); pg.wait_for_timeout(200)
         check(J('hhDriftList(getC()).length') == 0 and 'Κοινό — διαφέρει' not in ensure_week(), '«Όχι πια κοινό» also clears the warning')
 
+        print('10γ. Αλλαγή τροφίμου σε κοινό γεύμα → ερώτηση')
+        def share(d, mi):
+            J(f'openHouseholdApply("meal",{d},{mi})'); J(f'confirmHouseholdApply("meal",{d},{mi})'); pg.wait_for_timeout(150)
+            J('document.getElementById("hh-undo-toast") && document.getElementById("hh-undo-toast").remove()')
+        def set_food(cid, d, mi, old, new):
+            J(f'(()=>{{ const m=clients.find(x=>x.id==="{cid}").weekPlan[{d}][{mi}]; m.foods.forEach(f=>{{ if(f.n==={json.dumps(old)}) f.n={json.dumps(new)}; }}); save(); }})()')
+        prompt_open = lambda: bool(J('document.getElementById("hh-edit-overlay")'))
+        share(5, 1); ensure_week(); pg.wait_for_timeout(100)
+        check(not prompt_open(), 'sharing itself never asks')
+        el_chicken = C('el')['weekPlan']['5'][1]['foods'][0]['g']
+        set_food('ni', 5, 1, 'Ρύζι άσπρο (βρ.)', 'Πατάτες (βρ.)'); ensure_week(); pg.wait_for_timeout(150)
+        txt = pg.inner_text('#hh-edit-overlay') if prompt_open() else ''
+        cbs = J('[...document.querySelectorAll(".hh-edit-cb")].map(c=>c.checked)')
+        check('Αυτό το γεύμα είναι κοινό' in txt and 'Ρύζι άσπρο → Πατάτες' in txt and cbs == [True, True], f'swap in Νίκος\'s shared Saturday lunch → prompt, both others checked ({cbs})')
+        J('hhEditApply()'); pg.wait_for_timeout(300)
+        e, g = C('el')['weekPlan']['5'][1], C('gi')['weekPlan']['5'][1]
+        check([f['n'] for f in e['foods']] == [f['n'] for f in g['foods']] == ['Κοτόπουλο στήθος (ψητό)', 'Πατάτες (βρ.)'], 'Ελένη + Γιώργος got Πατάτες')
+        check(e['foods'][0]['g'] == el_chicken, f'Ελένη kept HER chicken grams ({e["foods"][0]["g"]} = {el_chicken})')
+        check(e['foods'][1]['g'] < C('ni')['weekPlan']['5'][1]['foods'][1]['g'], 'Ελένη\'s new food scaled to her portion')
+        check(J('hhDriftList(getC()).length') == 0 and not prompt_open() and bool(J('document.getElementById("hh-undo-toast")')), 'still shared, no drift, undo toast')
+        J('document.getElementById("hh-undo-toast").remove()')
+        J('getC().weekPlan[5][1].foods[0].g += 30; save();'); ensure_week(); pg.wait_for_timeout(150)
+        check(not prompt_open(), 'grams-only change → no question')
+        set_food('ni', 5, 1, 'Πατάτες (βρ.)', 'Ρύζι άσπρο (βρ.)'); ensure_week(); pg.wait_for_timeout(150)
+        check(prompt_open(), 'second swap asks again')
+        J('document.getElementById("hh-edit-only").click()'); pg.wait_for_timeout(200)
+        check(not prompt_open() and J('hhDriftList(getC()).length') == 1 and 'Κοινό — διαφέρει' in ensure_week(), '«Μόνο στον Νίκο» → only here, meal turns «⚠️ διαφέρει»')
+        pg.wait_for_timeout(100)
+        check(not prompt_open(), 'no repeated question after «Μόνο εδώ»')
+        J('hhUnshareMeal(5,1)')
+        # αλλεργία: νέο τρόφιμο που η Ελένη δεν τρώει → εκείνη ξετσεκαρισμένη
+        share(6, 3); ensure_week()
+        J('getC().weekPlan[6][3].foods.push({n:"Αμύγδαλα",g:20}); save();'); ensure_week(); pg.wait_for_timeout(150)
+        txt = pg.inner_text('#hh-edit-overlay') if prompt_open() else ''
+        rows = J('[...document.querySelectorAll(".hh-edit-cb")].map(c=>({on:c.checked, t:c.closest("label").textContent}))')
+        el_row = [r for r in rows if 'Ελένη' in r['t']]
+        check('προστέθηκε Αμύγδαλα' in txt and el_row and not el_row[0]['on'] and 'Δεν τρώει' in el_row[0]['t'], f'added almonds → Ελένη flagged + unchecked ({rows})')
+        J('hhEditApply()'); pg.wait_for_timeout(300)
+        check('Αμύγδαλα' in [f['n'] for f in C('gi')['weekPlan']['6'][3]['foods']] and 'Αμύγδαλα' not in [f['n'] for f in C('el')['weekPlan']['6'][3]['foods']], 'Γιώργος got the almonds, Ελένη did not')
+        J('document.getElementById("hh-undo-toast") && document.getElementById("hh-undo-toast").remove()')
+        J('hhUnshareMeal(6,3)')
+        # μαζική αλλαγή (2 κοινά γεύματα μαζί) → καμία ερώτηση
+        share(6, 0); share(6, 1); ensure_week()
+        set_food('ni', 6, 0, 'Μπανάνα', 'Μήλο'); set_food('ni', 6, 1, 'Ρύζι άσπρο (βρ.)', 'Πατάτες (βρ.)'); ensure_week(); pg.wait_for_timeout(150)
+        check(not prompt_open() and J('hhDriftList(getC()).length') == 2, 'bulk change of 2 shared meals → no question, both just turn orange')
+        J('hhUnshareMeal(6,0); hhUnshareMeal(6,1);')
+
+        print('10δ. Link κουζίνας: «⟳ έχει αλλαγές»')
+        J('openKitchenLinkModal(); createKitchenLink()'); pg.wait_for_timeout(800)
+        J('document.getElementById("kitchen-overlay").remove()')
+        check(J('kitchenStaleInfo(getC()).changes.length') == 0 and 'έχει αλλαγές' not in ensure_week(), 'right after publishing: no «έχει αλλαγές»')
+        J('clients.find(x=>x.id==="el").weekPlan[1][0].foods[0].g += 25; save();')
+        wk = ensure_week()
+        check('έχει αλλαγές' in wk, 'Ελένη\'s Tuesday changed → badge on «🏠 Link κουζίνας» in Νίκος\'s plan bar')
+        J('openKitchenLinkModal()'); pg.wait_for_timeout(200)
+        st = J('(document.getElementById("kit-stale")||{}).textContent||""')
+        check('Ελένη: Τρίτη' in st and 'Νίκος' not in st, f'kitchen modal lists what changed ({st[:90]})')
+        J('createKitchenLink()'); pg.wait_for_timeout(800)
+        check(not J('document.getElementById("kit-stale")') and J('kitchenStaleInfo(getC()).changes.length') == 0, '«Ενημέρωση συνδέσμου» clears it')
+        J('document.getElementById("kitchen-overlay").remove()')
+        check('έχει αλλαγές' not in ensure_week(), 'badge gone after update')
+
         print('11. Διαγραφή μέλους (κάδος)')
         J('openKitchenLinkModal(); createKitchenLink()'); pg.wait_for_timeout(800)
         J('document.getElementById("kitchen-overlay").remove()')

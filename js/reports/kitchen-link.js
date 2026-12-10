@@ -98,6 +98,7 @@ function publishKitchenLink(c){
           if(/row-level security/i.test(res2.error.message||'')&&!isRetry){ var nt=genSecureToken(); setTok(nt); return doWrite(nt,true); }
           throw new Error('Απέτυχε η δημιουργία του συνδέσμου. Δοκίμασε ξανά.'+(res2.error.message?' ['+res2.error.message+']':''));
         }
+        kitchenStampPublished(members);
         try{ save(); }catch(e){}
         return {url:KITCHEN_BASE+'?t='+tok, expiresAt:expiresAt, snap:snap};
       });
@@ -107,6 +108,59 @@ function publishKitchenLink(c){
     setTok(tok);
     return doWrite(tok,false);
   });
+}
+
+// ── ⟳ «Έχει αλλαγές»: τι άλλαξε στα πλάνα από την τελευταία δημοσίευση ─────────────────
+// Σε κάθε δημοσίευση κάθε μέλος κρατά x.kitchenPub = {at, days:[7 hashes]} (hash ανά ημέρα:
+// γεύματα, τρόφιμα, γραμμάρια, κοινά). Διαφορά = το link δείχνει παλιά έκδοση. Μόνο ένδειξη —
+// η ενημέρωση γίνεται όταν τη ζητήσει ο διαιτολόγος (ο γονιός δεν βλέπει μισοτελειωμένες αλλαγές).
+function _kitHash(s){ var h=5381; for(var i=0;i<s.length;i++){ h=((h<<5)+h+s.charCodeAt(i))|0; } return (h>>>0).toString(36); }
+function _kitDayHashes(x){
+  var out=[];
+  for(var d=0; d<7; d++){
+    out.push(_kitHash(JSON.stringify((x.weekPlan&&x.weekPlan[d]||[]).map(function(m){
+      return m?[m.name||'', m.hhKey||'', (m.foods||[]).map(function(f){ return [f.n, Math.round(f.g||0)]; })]:0;
+    }))));
+  }
+  return out;
+}
+function kitchenStampPublished(members){
+  var at=Date.now();
+  (members||[]).forEach(function(x){ x.kitchenPub={at:at, days:_kitDayHashes(x)}; });
+}
+// null = κανένα στοιχείο (link πριν από αυτή τη λειτουργία ή χωρίς link) · {at, changes:[{who, days|null}]}
+function kitchenStaleInfo(c){
+  if(!c||!c.kitchenToken||!c.householdId) return null;
+  var members=hhMembers(c);
+  if(members.length<2) return null;
+  var stamped=members.filter(function(x){ return x.kitchenPub&&x.kitchenPub.days; });
+  if(!stamped.length) return null;
+  var at=Math.max.apply(null, stamped.map(function(x){ return x.kitchenPub.at||0; }));
+  var changes=[];
+  members.forEach(function(x){
+    if(!x.kitchenPub||!x.kitchenPub.days){ changes.push({who:hhFirstName(x), days:null}); return; }
+    var h=_kitDayHashes(x), days=[];
+    for(var d=0; d<7; d++) if(h[d]!==x.kitchenPub.days[d]) days.push(d);
+    if(days.length) changes.push({who:hhFirstName(x), days:days});
+  });
+  return {at:at, changes:changes};
+}
+function kitchenStaleBadge(c){
+  var s=kitchenStaleInfo(c);
+  if(!s||!s.changes.length) return '';
+  return '<span class="kit-stale-badge" style="background:#f0a030;color:#3b2200;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:700;margin-left:4px" title="Τα πλάνα άλλαξαν μετά την τελευταία ενημέρωση του link κουζίνας">⟳ έχει αλλαγές</span>';
+}
+function _kitStaleBoxHtml(c){
+  var s=kitchenStaleInfo(c);
+  if(!s||!s.changes.length) return '';
+  var when=new Date(s.at).toLocaleString('el-GR',{weekday:'long',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+  return '<div id="kit-stale" style="font-size:13px;margin-bottom:10px;padding:10px 12px;border-radius:10px;background:#fff4e5;color:#6b3f00;line-height:1.5">'
+    +'<b>⟳ Ο σύνδεσμος δείχνει την έκδοση της '+esc(when)+'.</b><br>Από τότε άλλαξαν:'
+    +'<ul style="margin:4px 0 0;padding-left:18px">'
+    +s.changes.map(function(ch){
+      return '<li>'+esc(ch.who)+': '+(ch.days?esc(ch.days.map(function(d){ return DAYS[d]; }).join(', ')):'νέο μέλος στο νοικοκυριό')+'</li>';
+    }).join('')
+    +'</ul><div style="margin-top:4px">Πάτα «Ενημέρωση συνδέσμου» όταν είσαι έτοιμος — ο ίδιος σύνδεσμος.</div></div>';
 }
 
 // Όταν αλλάζει η σύνθεση (αποχώρηση μέλους): αν μένουν ≥2, ξαναδημοσιεύεται χωρίς αυτόν·
@@ -201,6 +255,7 @@ function openKitchenLinkModal(opts){
     +((nShared||!sameHtml)?'<div style="font-size:13px;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:'+(nShared?'#E2EEE5;color:#014545':'#fff4e5;color:#8a5200')+'">'
     +(nShared?('✓ '+nShared+(nShared===1?' κοινό γεύμα':' κοινά γεύματα')+' αυτή την εβδομάδα')
       :'⚠️ Δεν υπάρχουν ακόμη κοινά γεύματα. Στο πλάνο, από το ⋮ ενός γεύματος: «↔️ Εφαρμογή σε…». Η λίστα αγορών λειτουργεί ήδη.')+'</div>':'')
+    +(c.kitchenToken?_kitStaleBoxHtml(c):'')
     +(function(){ var dl=(typeof hhDriftList==='function')?hhDriftList(c):[]; if(!dl.length) return '';
       return '<div class="kit-drift-warn" style="font-size:13px;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:#fff4e5;color:#6b3f00">⚠️ '
         +(dl.length===1?'1 κοινό γεύμα δεν έχει':dl.length+' κοινά γεύματα δεν έχουν')+' πια τα ίδια τρόφιμα σε όλους ('
@@ -220,6 +275,8 @@ function createKitchenLink(){
   if(!c||!body) return;
   body.innerHTML='<div style="font-size:13px;color:#5a8a82;text-align:center;padding:10px 0">Δημιουργία συνδέσμου…</div>';
   publishKitchenLink(c).then(function(res){
+    var st=document.getElementById('kit-stale'); if(st) st.remove();
+    if(document.getElementById('week-con')&&typeof renderWeekTable==='function') renderWeekTable();
     var b=document.getElementById('kitchen-link-body'); if(!b) return;
     var url=res.url;
     var msg='Γεια σας! Εδώ είναι ο σύνδεσμος κουζίνας για το σπίτι: τα κοινά γεύματα της εβδομάδας με τη μερίδα του καθενός, και η λίστα για τα ψώνια.\n\n'+url;
