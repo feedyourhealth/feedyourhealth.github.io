@@ -227,7 +227,11 @@ function pushSupported() {
 }
 // iPhone σε Safari (όχι από την οθόνη Αφετηρίας): οι ειδοποιήσεις γίνονται, αλλά μόνο αφού προστεθεί.
 function pushNeedsInstall() { return typeof isIOS === 'function' && isIOS() && !isStandalone() && !pushSupported(); }
-function pushAvailable() { return pushSupported() || pushNeedsInstall(); }
+// 👪 Link γονιού (&g=1): καμία ειδοποίηση — οι υπενθυμίσεις είναι για το παιδί, όχι για τη συσκευή του γονιού.
+function pushAvailable() {
+  if (typeof isParentView === 'function' && isParentView()) return false;
+  return pushSupported() || pushNeedsInstall();
+}
 function pushKindVisible(k) {
   var s = SNAP || {}, days = s.days || [];
   var mix = typeof isMix === 'function' && isMix();
