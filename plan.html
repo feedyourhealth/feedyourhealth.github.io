@@ -2006,12 +2006,39 @@ function retryPlanFeedbackSync(){
   syncPlanFeedback(weekKey,e);
 }
 
+// Το supabase-js ΔΕΝ πετάει σε αποτυχία δικτύου — επιστρέφει error χωρίς code με μήνυμα
+// «TypeError: Failed to fetch» (Chrome) / «NetworkError…» (Firefox) / «Load failed» (Safari).
+// Αυτό ΔΕΝ σημαίνει «το πλάνο δεν υπάρχει», άρα δεν πρέπει να δείχνουμε «μπορεί να έληξε».
+function isNetworkError(err){
+  if(!err)return false;
+  if(err.code)return false; // πραγματική απάντηση από Postgres/PostgREST (π.χ. PGRST116 = δεν βρέθηκε)
+  const s=String(err.message||'')+' '+String(err.details||'');
+  return /failed to fetch|networkerror|load failed|network request failed|fetch failed/i.test(s);
+}
+// Φορτώνει το πλάνο με έως 2 σιωπηλές επαναλήψεις σε σφάλμα δικτύου (στιγμιαία πτώση σήματος,
+// αλλαγή Wi-Fi↔δεδομένα, Chrome που ξυπνάει από background). Μόνο αν αποτύχουν όλες φτάνει στο 🔔.
+async function fetchSharedPlan(t){
+  const waits=[1000,2500];
+  let res;
+  for(let i=0;;i++){
+    res=await sb.rpc('get_shared_plan',{p_token:t}).single();
+    if(!isNetworkError(res.error)||i>=waits.length)return res;
+    console.warn('[FYH portal] get_shared_plan network error, retry',i+1,res.error);
+    await new Promise(r=>setTimeout(r,waits[i]));
+  }
+}
+
 async function boot(){
   const t=token();
   if(!t){return fail('Λείπει ο σύνδεσμος του πλάνου.','Ζήτησε από τον διαιτολόγο σου το σωστό link.','Plan link is missing.','Ask your dietitian for the correct link.')}
   try{
-    sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-    const {data,error}=await sb.rpc('get_shared_plan',{p_token:t}).single();
+    if(!sb)sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+    const {data,error}=await fetchSharedPlan(t);
+    if(isNetworkError(error)){
+      console.error('[FYH portal] get_shared_plan (network):',error);
+      if(window.fyhReportError)fyhReportError(error,{where:'get_shared_plan',retries:2});
+      return fail('Πρόβλημα σύνδεσης.','Έλεγξε τη σύνδεσή σου στο ίντερνετ και δοκίμασε ξανά. Το πλάνο σου είναι εκεί.','Connection problem.','Check your internet connection and try again. Your plan is still there.',true);
+    }
     if(error||!data){console.error('[FYH portal] get_shared_plan:',error); if(error&&window.fyhReportError)fyhReportError(error,{where:'get_shared_plan'}); return fail('Το πλάνο δεν βρέθηκε.','Μπορεί να έληξε ή να αποσύρθηκε. Ζήτησε νέο link από τον διαιτολόγο σου. Αν μόλις σου το έστειλε, δοκίμασε ξανά.','Plan not found.','It may have expired or been withdrawn. Ask your dietitian for a new link. If they just sent it, try again.',true)}
     if(data.expires_at && new Date(data.expires_at)<new Date()){return fail('Ο σύνδεσμος έληξε.','Ζήτησε από τον διαιτολόγο σου να στείλει νέο link.','This link has expired.','Ask your dietitian to send you a new link.')}
     SNAP=data.snapshot; SNAP._updated=data.updated_at;
