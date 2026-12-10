@@ -594,6 +594,53 @@
   .mx-idea .tx{flex:1}.mx-idea.on{outline:2px solid var(--teal)}
   @media (prefers-color-scheme: dark){:where(:root:not([data-theme="light"])) .mx-tag{background:#1b2a3d;color:#8ab4f8}:where(:root:not([data-theme="light"])) .mx-tag-post,:where(:root:not([data-theme="light"])) .mx-tag-mid{background:var(--tint2);color:var(--ok)}:where(:root:not([data-theme="light"])) .mx-sp{color:#8ab4f8}:where(:root:not([data-theme="light"])) .mx-tile small.w,:where(:root:not([data-theme="light"])) .mx-warnline{color:#f0b35a}}
   :where(:root[data-theme="dark"]) .mx-tag{background:#1b2a3d;color:#8ab4f8} :where(:root[data-theme="dark"]) .mx-tag-post,:where(:root[data-theme="dark"]) .mx-tag-mid{background:var(--tint2);color:var(--ok)} :where(:root[data-theme="dark"]) .mx-sp{color:#8ab4f8} :where(:root[data-theme="dark"]) .mx-tile small.w,:where(:root[data-theme="dark"]) .mx-warnline{color:#f0b35a}
+  /* 🧒 Έφηβοι (<17) & 👪 link γονιού — βλ. «TEEN» στο script. Σκούρο teal hero + ένα κίτρινο «ενέργεια» accent,
+     ίδια σε φωτεινό/σκοτεινό (σταθερά χρώματα πάνω σε σταθερό φόντο)· τα υπόλοιπα από τις μεταβλητές του θέματος. */
+  .tn-next{background:#014545;color:#fff;border-radius:16px;padding:14px 15px;display:flex;flex-direction:column;gap:10px}
+  .tn-next .tn-row{display:flex;align-items:center;gap:12px}
+  .tn-next .tn-ic{width:44px;height:44px;border-radius:13px;background:#F2B533;color:#3a2a00;display:flex;align-items:center;justify-content:center;font-size:23px;flex-shrink:0}
+  .tn-next .tn-k{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#F2B533}
+  .tn-next .tn-t{font-size:17px;font-weight:700;line-height:1.25}
+  .tn-next .tn-cd{margin-left:auto;text-align:right;flex-shrink:0}
+  .tn-next .tn-cd b{display:block;font-size:19px;font-weight:800;line-height:1.1}
+  .tn-next .tn-cd small{font-size:11px;opacity:.75}
+  .tn-next .tn-sub{background:rgba(255,255,255,.09);border-radius:11px;padding:9px 11px;font-size:13px;line-height:1.4}
+  .tn-fuel{display:grid;gap:5px;margin:2px 0 6px}
+  .tn-fuel span{height:11px;border-radius:6px;background:var(--tint2)}
+  .tn-fuel span.on{background:#F2B533}
+  .tn-role{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:9px;background:#FCEFC9;color:#6b4a00;margin-bottom:3px}
+  .tn-role.post{background:var(--tint);color:var(--teal-d)}
+  .tn-plate{margin-top:8px;padding-top:8px;border-top:.5px solid var(--bord-l)}
+  .tn-plate .bar{display:flex;height:9px;border-radius:5px;overflow:hidden}
+  .tn-plate .lg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:11px;color:var(--muted)}
+  .tn-plate .lg i{display:inline-block;width:8px;height:8px;border-radius:4px;margin-right:4px;vertical-align:0}
+  .tn-plate .hand{font-size:12px;color:var(--teal-d);margin-top:6px}
+  .tn-tl{display:flex;gap:11px}
+  .tn-tl .rail{display:flex;flex-direction:column;align-items:center;width:26px;flex-shrink:0}
+  .tn-tl .dot{width:26px;height:26px;border-radius:13px;border:2px solid var(--teal);box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;background:var(--card)}
+  .tn-tl .dot.on{background:var(--teal);border-color:var(--teal)}
+  .tn-tl .dot.match{background:#F2B533;border-color:#F2B533;color:#3a2a00}
+  .tn-tl .line{flex:1;width:2px;background:var(--bord);min-height:10px}
+  .tn-tl .bd{flex:1;padding-bottom:13px;min-width:0}
+  .tn-tl .w{font-size:11px;font-weight:700;color:var(--muted)}
+  .tn-tl .h{font-size:15px;font-weight:600;color:var(--ink)}
+  .tn-tl .s{font-size:12px;color:var(--muted)}
+  .tn-badges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+  .tn-badge .c{width:52px;height:52px;border-radius:26px;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;font-size:24px;border:2px dashed var(--bord);color:var(--faint)}
+  .tn-badge.on .c{background:var(--teal);border:2px solid var(--teal);color:#fff}
+  .tn-badge .n{font-size:12px;font-weight:600;color:var(--ink)}
+  .tn-badge .x{font-size:11px;color:var(--muted)}
+  .tn-feel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .tn-feel button{min-height:46px;border-radius:12px;border:1px solid var(--bord);background:var(--card);color:var(--ink);font:inherit;font-size:13px;cursor:pointer;padding:4px}
+  .tn-feel button.on{border:2px solid var(--teal);background:var(--tint);color:var(--teal-d);font-weight:700}
+  .tn-bag label{display:flex;align-items:center;gap:10px;font-size:14px;min-height:36px;color:var(--ink);cursor:pointer}
+  .tn-bag input{width:20px;height:20px;accent-color:#025857}
+  .pr-stat3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+  .pr-stat3 div{background:var(--tint);border-radius:12px;padding:9px 4px}
+  .pr-stat3 b{display:block;font-size:19px;color:var(--teal-d)}
+  .pr-stat3 small{font-size:11px;color:var(--muted)}
+  @media (prefers-color-scheme: dark){:where(:root:not([data-theme="light"])) .tn-role:not(.post){background:#3a2f12;color:#f0c860}}
+  :where(:root[data-theme="dark"]) .tn-role:not(.post){background:#3a2f12;color:#f0c860}
 </style>
 <link rel="stylesheet" href="vendor/tabler-icons/tabler-icons.min.css">
 </head>
@@ -2051,7 +2098,7 @@ async function boot(){
       .then(results=>{
         const shopReset=checkShoppingListFreshness();
         if(results.some(Boolean)||shopReset)go(curTab());
-        backfillCheckins();
+        if(!isParentView())backfillCheckins();   // 👪 η συσκευή του γονιού δεν στέλνει check-ins
       });
   }catch(e){
     // Δεν ξέρουμε ακόμη τη γλώσσα του πελάτη εδώ (το SNAP με το c.lang δεν πρόλαβε να φορτώσει,
@@ -2115,7 +2162,7 @@ function render(){
     '<div class="hdr-top"><div class="brand"><span class="brand-logo">FY</span>Feed Your Health</div>'
     +'<div style="display:flex;gap:6px">'+(typeof pushBellHtml==='function'?pushBellHtml():'')+fyhThemeBtn('hdr-btn')+'<button class="hdr-btn" id="refresh-btn" onclick="refreshPlan()" title="'+T('refreshTip')+'"><i class="ti ti-refresh"></i></button>'
     +(isMix()?'':'<button class="hdr-btn" onclick="doPrint()" title="'+T('pdfTip')+'"><i class="ti ti-printer"></i>'+T('pdfBtn')+'</button>')+'</div></div>'
-    +'<h1>'+T('greeting')+', '+esc((s.name||'').split(' ')[0]||'')+'</h1>'
+    +(isParentView()?'<h1>'+esc(TT('pFor'))+'</h1>':'<h1>'+T('greeting')+', '+esc(greetName())+'</h1>')
     +'<div class="sub" id="hdr-sub"></div>'
     +'<div id="upd-badge">'+updatedBadge()+'</div>';
   app.appendChild(hdr);
@@ -2130,8 +2177,8 @@ function render(){
   // 🧩 Μενού επιλογών: «Μενού» στη θέση του «Πλάνο», χωρίς «Ψώνια» (απόφαση 23/11)
   nav.innerHTML=tabBtn('home','ti-home',T('nav_home'))
     +(isMix()?tabBtn('plan','ti-layout-grid',MT('nav_menu')):tabBtn('plan','ti-calendar-week',T('nav_plan'))+tabBtn('shop','ti-shopping-cart',T('nav_shop')))
-    +tabBtn('supps','ti-pill',T('nav_supps'))
-    +tabBtn('prog','ti-chart-line',T('nav_prog'));
+    +((s.supps&&s.supps.length&&!isParentView())?tabBtn('supps','ti-pill',T('nav_supps')):'')
+    +(isParentView()?'':tabBtn('prog','ti-chart-line',T('nav_prog')));
   app.appendChild(nav);
 
   // Το FAB εμφανίζεται μόνο αν υπάρχει ΠΡΑΓΜΑΤΙΚΟΣ τρόπος επικοινωνίας (WhatsApp/τηλέφωνο/email).
@@ -2146,6 +2193,7 @@ function render(){
   injectManifest();
   go('home');
   applyDeepLink();
+  if(isParentView())return;   // 👪 ο γονιός δεν χρειάζεται tour ούτε ειδοποιήσεις «στο όνομα» του παιδιού
   showOnboarding();
   // 🔔 ειδοποιήσεις (js/plan-push.js) — ασύγχρονα, δεν καθυστερεί το πρώτο paint
   if(typeof pushInit==='function')pushInit();
@@ -2276,7 +2324,7 @@ function go(tab){
   if(tab==='home' && Date.now()<deepLinkUntil)showDeepLink();
   const sub=$('#hdr-sub');
   if(sub){
-    const labels={home:dayHeader(defaultDay(),false),plan:isMix()?MT('subMenu'):T('subPlan'),prog:T('subProg'),shop:T('subShop'),water:T('subWater'),supps:T('subSupps'),spices:T('subSpices'),fruits:T('subFruits')};
+    const labels={home:isParentView()?TT('pSub',{n:((SNAP.name||'').trim().split(/\s+/)[0]||'')}):dayHeader(defaultDay(),false),plan:isMix()?MT('subMenu'):T('subPlan'),prog:T('subProg'),shop:T('subShop'),water:T('subWater'),supps:T('subSupps'),spices:T('subSpices'),fruits:T('subFruits')};
     sub.textContent=labels[tab]||'';
   }
 }
@@ -2290,15 +2338,336 @@ function dayHeader(i,withMatch){
   return (d.label||'')+(d.isTrain?' — '+T('trainDaySuffix'):'')+((withMatch!==false&&mi.isMatch)?' — '+T('matchDaySuffix')+' ('+matchTimeLabel(mi.time)+')':'');
 }
 
+// ── 🧒 ΕΦΗΒΟΙ (<17) & 👪 LINK ΓΟΝΙΟΥ (2026-12-10) ───────────────────────────────
+// Ίδιο link, ίδια δεδομένα· αλλάζει μόνο η παρουσίαση όταν SNAP.age<17: χωρίς ζυγαριά/kg/θερμίδες
+// στην οθόνη, μερίδες με χέρι/πιάτο, «επόμενο» προπόνηση/αγώνας, tips για εφήβους. Οι ενήλικες δεν
+// βλέπουν καμία αλλαγή. Το «&g=1» (link γονιού) ανοίγει την ίδια σελίδα σε προβολή γονιού: τι τρώει
+// σήμερα με γραμμάρια, ψώνια, τι έχει τσεκάρει το παιδί — χωρίς να μπορεί να τσεκάρει ο ίδιος.
+function isParentView(){try{return new URLSearchParams(location.search).get('g')==='1'}catch(e){return false}}
+function isMinorClient(){return !!(SNAP&&SNAP.age>0&&SNAP.age<18)}
+function isTeen(){return !!(SNAP&&SNAP.age>0&&SNAP.age<17&&!isParentView())}
+// Κλητική μικρού ονόματος (ίδιος κανόνας με greekVocative στο js/tabs/home-diets.js)
+function greekVocativePlan(name){
+  if(!name)return name;
+  if(/[αηάή]ς$/.test(name))return name.slice(0,-1);
+  if(/ος$/.test(name)){
+    const m=name.match(/[άέήίόύώΐΰ][^άέήίόύώΐΰ]*$/);
+    if(!m)return name.slice(0,-2)+'ο';
+    const groups=(m[0].match(/(ου|αι|ει|οι|αυ|ευ|[αεηιουωάέήίόύώΐΰϊϋ])/g)||[]).length;
+    return name.slice(0,-2)+(groups>=3?'ε':'ο');
+  }
+  return name;
+}
+function greetName(){const f=((SNAP&&SNAP.name)||'').trim().split(/\s+/)[0]||'';return LANG==='el'?greekVocativePlan(f):f}
+const TEEN_I18N={
+  el:{next:'Επόμενο',left:'ακόμη',now:'τώρα',hm:'{h}ω {m}′',mOnly:'{m}′',train:'Προπόνηση {t}',match:'Αγώνας {t}',meal:'{m} · {t}',
+    fuelBefore:'Καύσιμο πριν',fuelHdr:'Καύσιμα σήμερα',fuelSub:'Χωρίς θερμίδες — απλά τσέκαρε ό,τι τρως.',ofN:'{d} από {t}',
+    roleP:'Καύσιμο πριν την προπόνηση',roleR:'Αποκατάσταση μετά την προπόνηση',roleMP:'Καύσιμο πριν τον αγώνα',roleMR:'Αποκατάσταση μετά τον αγώνα',
+    plateP:'Πρωτεΐνη · μύες',plateC:'Υδατάνθρακας · ενέργεια',plateF:'Λιπαρά',hand:'✋ Χωρίς ζυγαριά: {p} παλάμη πρωτεΐνη · {c} γροθιά υδατάνθρακα',
+    matchDay:'Ημέρα αγώνα',matchHdr:'Ο αγώνας σου, βήμα βήμα',matchSlot:'Αγώνας',matchSlotSub:'Στο ημίχρονο: λίγες γουλιές νερό',
+    hBefore:'{h} ώρ. πριν',hBefore1:'1 ώρα πριν',lastBefore:'λίγο πριν',after:'μετά τον αγώνα',bagHdr:'Τσάντα αγώνα',bag1:'Παγούρι με νερό',bag2:'Φρούτο για μετά',bag3:'Σνακ αν αργήσει το φαγητό',
+    badgesHdr:'Σήματα εβδομάδας',bBreak:'Πρωινό',bWater:'Νερό',bMeals:'Όλα τα γεύματα',
+    feelHdr:'Πώς ένιωσες στην προπόνηση;',feelHdrY:'Πώς ένιωσες στη χθεσινή προπόνηση;',feel1:'Κουρασμένος',feel1F:'Κουρασμένη',feel2:'Κανονικά',feel3:'Γεμάτος ενέργεια',feel3F:'Γεμάτη ενέργεια',
+    feelSub:'Το βλέπει ο διαιτολόγος σου — αν κουράζεσαι συχνά, προσαρμόζει τα καύσιμα.',feelThanks:'Ευχαριστώ — το είδε ο διαιτολόγος σου.',
+    meas:'Οι μετρήσεις γίνονται στο ραντεβού με τον διαιτολόγο σου — δεν χρειάζεται ζυγαριά στο σπίτι.',tipsHdr:'Γρήγορες απαντήσεις',
+    pFor:'Για τον γονιό',pSub:'{n} · κουζίνα & ψώνια',pToday:'Σήμερα: {n}',pMeals:'γεύματα',pWater:'ποτήρια νερό',pTrain:'προπόνηση',pMatch:'αγώνας',pRest:'ξεκούραση',
+    pEat:'Τι τρώει σήμερα',pEaten:'το έφαγε',pShop:'Λίστα ψωνιών εβδομάδας',pPlan:'Όλη η εβδομάδα',pPlanSub:'Γεύματα ανά μέρα, με γραμμάρια',
+    pNote:'Τα γεύματα και το νερό τα τσεκάρει το παιδί στο δικό του link — εδώ βλέπεις τι έχει σημειώσει.'},
+  en:{next:'Next',left:'to go',now:'now',hm:'{h}h {m}m',mOnly:'{m}m',train:'Training {t}',match:'Match {t}',meal:'{m} · {t}',
+    fuelBefore:'Fuel before',fuelHdr:'Fuel today',fuelSub:'No calories — just tick what you eat.',ofN:'{d} of {t}',
+    roleP:'Fuel before training',roleR:'Recovery after training',roleMP:'Fuel before the match',roleMR:'Recovery after the match',
+    plateP:'Protein · muscles',plateC:'Carbs · energy',plateF:'Fats',hand:'✋ No scale: {p} palm protein · {c} fist carbs',
+    matchDay:'Match day',matchHdr:'Your match, step by step',matchSlot:'Match',matchSlotSub:'At half-time: a few sips of water',
+    hBefore:'{h} h before',hBefore1:'1 hour before',lastBefore:'just before',after:'after the match',bagHdr:'Match bag',bag1:'Water bottle',bag2:'Fruit for after',bag3:'Snack in case food is late',
+    badgesHdr:'Badges this week',bBreak:'Breakfast',bWater:'Water',bMeals:'All meals',
+    feelHdr:'How did training feel?',feelHdrY:'How did yesterday\'s training feel?',feel1:'Tired',feel1F:'Tired',feel2:'Normal',feel3:'Full of energy',feel3F:'Full of energy',
+    feelSub:'Your dietitian sees this — if you are often tired, they adjust your fuel.',feelThanks:'Thanks — your dietitian can see it.',
+    meas:'Measurements happen at your appointment with your dietitian — no scale needed at home.',tipsHdr:'Quick answers',
+    pFor:'For the parent',pSub:'{n} · kitchen & shopping',pToday:'Today: {n}',pMeals:'meals',pWater:'glasses of water',pTrain:'training',pMatch:'match',pRest:'rest day',
+    pEat:'What they eat today',pEaten:'eaten',pShop:'Shopping list for the week',pPlan:'The whole week',pPlanSub:'Meals per day, with grams',
+    pNote:'Your child ticks meals and water in their own link — here you see what they have logged.'},
+  ru:{next:'Дальше',left:'осталось',now:'сейчас',hm:'{h}ч {m}м',mOnly:'{m}м',train:'Тренировка {t}',match:'Матч {t}',meal:'{m} · {t}',
+    fuelBefore:'Топливо до',fuelHdr:'Топливо сегодня',fuelSub:'Без калорий — просто отмечай, что съел.',ofN:'{d} из {t}',
+    roleP:'Топливо перед тренировкой',roleR:'Восстановление после тренировки',roleMP:'Топливо перед матчем',roleMR:'Восстановление после матча',
+    plateP:'Белок · мышцы',plateC:'Углеводы · энергия',plateF:'Жиры',hand:'✋ Без весов: {p} ладонь белка · {c} кулак углеводов',
+    matchDay:'День матча',matchHdr:'Твой матч, шаг за шагом',matchSlot:'Матч',matchSlotSub:'В перерыве: несколько глотков воды',
+    hBefore:'за {h} ч',hBefore1:'за 1 час',lastBefore:'незадолго до',after:'после матча',bagHdr:'Сумка на матч',bag1:'Бутылка воды',bag2:'Фрукт на потом',bag3:'Перекус, если еда задержится',
+    badgesHdr:'Значки недели',bBreak:'Завтрак',bWater:'Вода',bMeals:'Все приёмы пищи',
+    feelHdr:'Как прошла тренировка?',feelHdrY:'Как прошла вчерашняя тренировка?',feel1:'Устал',feel1F:'Устала',feel2:'Нормально',feel3:'Полон сил',feel3F:'Полна сил',
+    feelSub:'Это видит твой диетолог — если ты часто устаёшь, он поправит питание.',feelThanks:'Спасибо — диетолог это видит.',
+    meas:'Измерения делаются на приёме у диетолога — дома весы не нужны.',tipsHdr:'Быстрые ответы',
+    pFor:'Для родителя',pSub:'{n} · кухня и покупки',pToday:'Сегодня: {n}',pMeals:'приёмы пищи',pWater:'стаканов воды',pTrain:'тренировка',pMatch:'матч',pRest:'отдых',
+    pEat:'Что ест сегодня',pEaten:'съел(а)',pShop:'Список покупок на неделю',pPlan:'Вся неделя',pPlanSub:'Приёмы пищи по дням, в граммах',
+    pNote:'Ребёнок отмечает еду и воду в своей ссылке — здесь вы видите, что он отметил.'},
+  tr:{next:'Sıradaki',left:'kaldı',now:'şimdi',hm:'{h}sa {m}dk',mOnly:'{m}dk',train:'Antrenman {t}',match:'Maç {t}',meal:'{m} · {t}',
+    fuelBefore:'Önce yakıt',fuelHdr:'Bugünkü yakıt',fuelSub:'Kalori yok — yediğini işaretle yeter.',ofN:'{t} öğünden {d}',
+    roleP:'Antrenman öncesi yakıt',roleR:'Antrenman sonrası toparlanma',roleMP:'Maç öncesi yakıt',roleMR:'Maç sonrası toparlanma',
+    plateP:'Protein · kaslar',plateC:'Karbonhidrat · enerji',plateF:'Yağlar',hand:'✋ Tartısız: {p} avuç içi protein · {c} yumruk karbonhidrat',
+    matchDay:'Maç günü',matchHdr:'Maçın, adım adım',matchSlot:'Maç',matchSlotSub:'Devre arasında: birkaç yudum su',
+    hBefore:'{h} saat önce',hBefore1:'1 saat önce',lastBefore:'hemen önce',after:'maçtan sonra',bagHdr:'Maç çantası',bag1:'Su matarası',bag2:'Sonrası için meyve',bag3:'Yemek gecikirse atıştırmalık',
+    badgesHdr:'Haftanın rozetleri',bBreak:'Kahvaltı',bWater:'Su',bMeals:'Tüm öğünler',
+    feelHdr:'Antrenman nasıl geçti?',feelHdrY:'Dünkü antrenman nasıl geçti?',feel1:'Yorgun',feel1F:'Yorgun',feel2:'Normal',feel3:'Enerji dolu',feel3F:'Enerji dolu',
+    feelSub:'Diyetisyenin bunu görür — sık yoruluyorsan yakıtını ayarlar.',feelThanks:'Teşekkürler — diyetisyenin görebiliyor.',
+    meas:'Ölçümler diyetisyeninle randevuda yapılır — evde tartıya gerek yok.',tipsHdr:'Hızlı cevaplar',
+    pFor:'Ebeveyn için',pSub:'{n} · mutfak ve alışveriş',pToday:'Bugün: {n}',pMeals:'öğün',pWater:'bardak su',pTrain:'antrenman',pMatch:'maç',pRest:'dinlenme',
+    pEat:'Bugün ne yiyor',pEaten:'yedi',pShop:'Haftalık alışveriş listesi',pPlan:'Bütün hafta',pPlanSub:'Günlere göre öğünler, gramlarıyla',
+    pNote:'Çocuğun öğünleri ve suyu kendi linkinde işaretler — burada neleri işaretlediğini görürsün.'}
+};
+function TT(key,vars){
+  let s=(TEEN_I18N[LANG]&&TEEN_I18N[LANG][key])!=null?TEEN_I18N[LANG][key]:(TEEN_I18N.el[key]!=null?TEEN_I18N.el[key]:key);
+  if(vars)Object.keys(vars).forEach(k=>{s=s.split('{'+k+'}').join(vars[k]);});
+  return s;
+}
+function hmToMin(t){const m=String(t||'').match(/^(\d{1,2}):(\d{2})/);return m?(+m[1])*60+(+m[2]):null}
+function nowMin(){const d=new Date();return d.getHours()*60+d.getMinutes()}
+function fmtLeft(mins){const h=Math.floor(mins/60),m=mins%60;return h?TT('hm',{h:h,m:String(m).padStart(2,'0')}):TT('mOnly',{m:m})}
+// Ώρα έναρξης/λήξης της (πρώτης) προπόνησης ή του αγώνα μιας μέρας, σε λεπτά από τα μεσάνυχτα.
+function sessionOf(dayIdx){
+  const d=SNAP.days&&SNAP.days[dayIdx]; if(!d)return null;
+  const mi=matchInfoFor(dayIdx);
+  if(mi.isMatch){const st=(MATCH_TIME_H[mi.time]||17)*60;return {kind:'match',start:st,end:st+105};}
+  if(d.isTrain){const w=(d.workouts&&d.workouts[0])||{};const st=hmToMin(w.t);if(st==null)return null;return {kind:'train',start:st,end:st+(w.m||60)};}
+  return null;
+}
+// Ρόλος γεύματος γύρω από την προπόνηση/αγώνα: το τελευταίο γεύμα 30′–3½ω πριν = «καύσιμο»,
+// το πρώτο γεύμα ως 2½ω μετά τη λήξη = «αποκατάσταση». Μόνο ετικέτα — δεν αλλάζει το περιεχόμενο.
+function mealRoles(dayIdx){
+  const d=SNAP.days&&SNAP.days[dayIdx], ses=sessionOf(dayIdx), out={};
+  if(!d||!ses)return out;
+  let pre=-1, post=-1;
+  (d.meals||[]).forEach((m,i)=>{
+    const t=hmToMin(m.time); if(t==null)return;
+    if(t<=ses.start-30&&t>=ses.start-210)pre=i;
+    if(post<0&&t>=ses.end-15&&t<=ses.end+150)post=i;
+  });
+  if(pre>-1)out[pre]=ses.kind==='match'?'MP':'P';
+  if(post>-1)out[post]=ses.kind==='match'?'MR':'R';
+  return out;
+}
+function roleChip(r){return r?'<span class="tn-role'+(r==='R'||r==='MR'?' post':'')+'">'+esc(TT('role'+r))+'</span>':''}
+function mealShort(m){return m.title||mealFoodsLine(m)||m.label||''}
+// «Επόμενο»: προπόνηση/αγώνας σήμερα με αντίστροφη μέτρηση + το γεύμα-καύσιμο, αλλιώς το επόμενο γεύμα.
+function teenNextCard(){
+  const di=defaultDay(), d=SNAP.days&&SNAP.days[di]; if(!d)return null;
+  const now=nowMin(), ses=sessionOf(di), eaten=getMeals(), meals=d.meals||[];
+  let icon, key, title, sub='', cd=null;
+  if(ses&&ses.start>now){
+    icon=ses.kind==='match'?'ti-ball-football':'ti-run';
+    title=ses.kind==='match'?TT('match',{t:String(Math.floor(ses.start/60)).padStart(2,'0')+':00'}):TT('train',{t:esc((d.workouts&&d.workouts[0]&&d.workouts[0].t)||'')});
+    cd=ses.start-now;
+    const roles=mealRoles(di); const pi=Object.keys(roles).find(i=>roles[i]==='P'||roles[i]==='MP');
+    if(pi!=null&&meals[pi]&&!eaten[pi])sub=TT('fuelBefore')+': <b>'+esc(mealShort(meals[pi]))+'</b> · '+esc(meals[pi].time||'');
+  }else{
+    const ni=meals.findIndex((m,i)=>!eaten[i]&&(hmToMin(m.time)==null||hmToMin(m.time)>=now-45));
+    if(ni<0)return null;
+    const m=meals[ni];
+    icon=SLOT_ICON[m.label]||'ti-tools-kitchen-2';
+    title=TT('meal',{m:esc(m.label||''),t:esc(m.time||'')});
+    sub=esc(mealShort(m));
+    const t=hmToMin(m.time); if(t!=null&&t>now)cd=t-now;
+  }
+  const c=el('div','tn-next');
+  c.innerHTML='<div class="tn-row"><div class="tn-ic"><i class="ti '+icon+'"></i></div><div style="min-width:0"><div class="tn-k">'+esc(TT('next'))+'</div><div class="tn-t">'+title+'</div></div>'
+    +(cd!=null?'<div class="tn-cd"><b>'+esc(fmtLeft(cd))+'</b><small>'+esc(TT('left'))+'</small></div>':'')+'</div>'
+    +(sub?'<div class="tn-sub">'+sub+'</div>':'');
+  return c;
+}
+// «Καύσιμα σήμερα»: ένα κομμάτι ανά γεύμα, αντί για kcal/πρωτεΐνη/υδατ/λιπαρά.
+function teenFuelCard(meals,done){
+  if(!meals.length)return null;
+  const c=el('div','card'), cp=el('div','card-pad');
+  cp.innerHTML='<div class="card-hdr" style="margin-bottom:8px"><i class="ti ti-bolt"></i>'+esc(TT('fuelHdr'))+'<span style="margin-left:auto;font-size:12px;color:var(--teal-l);font-weight:400">'+esc(TT('ofN',{d:done,t:meals.length}))+'</span></div>'
+    +'<div class="tn-fuel" style="grid-template-columns:repeat('+meals.length+',minmax(0,1fr))">'+meals.map((m,i)=>'<span'+(i<done?' class="on"':'')+'></span>').join('')+'</div>'
+    +'<div style="font-size:12px;color:var(--muted)">'+esc(TT('fuelSub'))+'</div>';
+  c.appendChild(cp); return c;
+}
+// Ημέρα αγώνα: χρονολόγιο με τα ΗΔΗ υπάρχοντα γεύματα + τον αγώνα στη θέση του + τσάντα αγώνα.
+function teenMatchCard(){
+  const di=defaultDay(), d=SNAP.days&&SNAP.days[di], ses=sessionOf(di);
+  if(!d||!ses||ses.kind!=='match')return null;
+  const meals=d.meals||[], eaten=getMeals();
+  const rows=meals.map((m,i)=>({i,t:hmToMin(m.time)})).filter(r=>r.t!=null);
+  rows.push({match:true,t:ses.start}); rows.sort((a,b)=>a.t-b.t);
+  const c=el('div','card'), cp=el('div','card-pad');
+  cp.innerHTML='<div class="card-hdr"><i class="ti ti-ball-football"></i>'+esc(TT('matchHdr'))+'<span class="tn-role" style="margin:0 0 0 auto">'+esc(TT('matchDay'))+'</span></div>';
+  rows.forEach((r,k)=>{
+    const last=k===rows.length-1, row=el('div','tn-tl');
+    if(r.match){
+      row.innerHTML='<div class="rail"><div class="dot match"><i class="ti ti-ball-football"></i></div>'+(last?'':'<div class="line"></div>')+'</div>'
+        +'<div class="bd"><div class="w">'+String(Math.floor(r.t/60)).padStart(2,'0')+':00</div><div class="h">'+esc(TT('matchSlot'))+'</div><div class="s">'+esc(TT('matchSlotSub'))+'</div></div>';
+    }else{
+      const m=meals[r.i], on=!!eaten[r.i], diff=ses.start-r.t;
+      const when=r.t>=ses.end-15?TT('after'):(diff>=90?TT('hBefore',{h:Math.round(diff/60)}):(diff>=50?TT('hBefore1'):TT('lastBefore')));
+      row.innerHTML='<div class="rail"><div class="dot'+(on?' on':'')+'">'+(on?'<i class="ti ti-check"></i>':'')+'</div>'+(last?'':'<div class="line"></div>')+'</div>'
+        +'<div class="bd"><div class="w">'+esc((m.time||'')+' · '+when)+'</div><div class="h">'+esc(m.label||'')+'</div><div class="s">'+esc(mealShort(m))+'</div></div>';
+      row.style.cursor='pointer';
+      row.onclick=()=>{const e=getMeals();e[r.i]=!e[r.i];setMeals(e);syncMealCheckin(todayKey());pushCheckin();go('home');};
+    }
+    cp.appendChild(row);
+  });
+  // τσάντα αγώνα — μόνο τοπικά (ανά ημερομηνία), δεν στέλνεται πουθενά
+  const bk=lk('matchbag'); let bag={}; try{bag=(JSON.parse(localStorage.getItem(bk)||'{}')[todayKey()])||{}}catch(e){}
+  const b=el('div','tn-bag'); b.style.cssText='margin-top:4px;padding-top:10px;border-top:.5px solid var(--bord-l)';
+  b.innerHTML='<div style="font-size:13px;font-weight:600;color:var(--teal-d);margin-bottom:2px">'+esc(TT('bagHdr'))+'</div>'
+    +['bag1','bag2','bag3'].map(k=>'<label><input type="checkbox" data-bag="'+k+'"'+(bag[k]?' checked':'')+'>'+esc(TT(k))+'</label>').join('');
+  b.querySelectorAll('input[data-bag]').forEach(inp=>inp.onchange=()=>{
+    try{const all=JSON.parse(localStorage.getItem(bk)||'{}');const t=all[todayKey()]||{};t[inp.dataset.bag]=inp.checked;all[todayKey()]=t;localStorage.setItem(bk,JSON.stringify(all));}catch(e){}
+  });
+  cp.appendChild(b);
+  c.appendChild(cp); return c;
+}
+// Μπάρα «πιάτου» (αναλογία ενέργειας πρωτεΐνη/υδατάνθρακας/λιπαρά) + μέτρο με το χέρι, αντί για Π/Υ/Λ γραμμάρια.
+function teenPlateHtml(mc){
+  if(!mc)return '';
+  const P=(mc.p||0)*4, C=(mc.c||0)*4, F=(mc.f||0)*9, tot=P+C+F; if(!tot)return '';
+  const seg=(v,col)=>v>0?'<span style="flex:'+v.toFixed(1)+';background:'+col+'"></span>':'';
+  return '<div class="tn-plate"><div class="bar">'+seg(P,'#C2410C')+seg(C,'#D99A0B')+seg(F,'#8aa39e')+'</div>'
+    +'<div class="lg"><span><i style="background:#C2410C"></i>'+esc(TT('plateP'))+'</span><span><i style="background:#D99A0B"></i>'+esc(TT('plateC'))+'</span><span><i style="background:#8aa39e"></i>'+esc(TT('plateF'))+'</span></div>'
+    +'<div class="hand">'+esc(TT('hand',{p:mxHalf(Math.max(.5,(mc.p||0)/25)),c:mxHalf(Math.max(.5,(mc.c||0)/25))}))+'</div></div>';
+}
+// Πρόοδος εφήβου: σήματα συνηθειών αντί για βάρος.
+function teenBadgesCard(){
+  const s=SNAP, h=s.hydration||{}, per=h.glassMl||250;
+  let mealsAll={},waterAll={}; try{mealsAll=JSON.parse(localStorage.getItem(lk('meals'))||'{}')}catch(e){} try{waterAll=JSON.parse(localStorage.getItem(lk('water'))||'{}')}catch(e){}
+  const today=new Date(); today.setHours(23,59,59,999);
+  let days=0,br=0,wa=0,al=0;
+  weekDatesOffset(0).forEach(d=>{
+    if(d>today)return; const pd=planForDate(d); if(!pd)return; days++;
+    const k=dKey(d), lg=mealsAll[k]||{}, n=(pd.meals||[]).length;
+    if(n&&lg[0])br++;
+    let e=0; for(let j=0;j<n;j++)if(lg[j])e++; if(n&&e>=n)al++;
+    const mi=matchInfoFor([6,0,1,2,3,4,5][d.getDay()],d);
+    const goalMl=(mi.isMatch&&h.matchMl)?h.matchMl:(pd.isTrain&&h.trainMl)?h.trainMl:(h.baseMl||2000);
+    if((waterAll[k]||0)>=Math.max(6,Math.round(goalMl/per)))wa++;
+  });
+  const need=Math.max(1,Math.ceil(days*0.7));
+  const b=(icon,lbl,x)=>'<div class="tn-badge'+(days&&x>=need?' on':'')+'"><div class="c"><i class="ti '+icon+'"></i></div><div class="n">'+esc(lbl)+'</div><div class="x">'+x+' / '+days+'</div></div>';
+  const c=el('div','card'), cp=el('div','card-pad');
+  cp.innerHTML='<div class="card-hdr"><i class="ti ti-award"></i>'+esc(TT('badgesHdr'))+'</div><div class="tn-badges">'
+    +b('ti-coffee',TT('bBreak'),br)+b('ti-droplet',TT('bWater'),wa)+b('ti-tools-kitchen-2',TT('bMeals'),al)+'</div>';
+  c.appendChild(cp); return c;
+}
+// «Πώς ένιωσες στην προπόνηση;» — 1 πάτημα, αποθηκεύεται στο ίδιο client_workout_log ({d:true,f:1|2|3}),
+// άρα ο διαιτολόγος το βλέπει στη Γυμναστική της Προόδου χωρίς νέο πίνακα/SQL.
+function teenFeelCard(){
+  const di=defaultDay(), now=nowMin();
+  let dayIdx=null, dateKey=null, yday=false;
+  const ses=sessionOf(di);
+  if(ses&&ses.kind==='train'&&now>=ses.start){dayIdx=di;dateKey=todayKey();}
+  else{
+    const y=new Date(); y.setDate(y.getDate()-1); const yi=[6,0,1,2,3,4,5][y.getDay()];
+    const yd=SNAP.days&&SNAP.days[yi]; const yk=dKey(y);
+    if(yd&&yd.isTrain&&!getWorkoutFor(yk).f){dayIdx=yi;dateKey=yk;yday=true;}
+  }
+  if(dateKey==null)return null;
+  const cur=getWorkoutFor(dateKey).f||0, F=SNAP.sex==='F';
+  const c=el('div','card'), cp=el('div','card-pad');
+  cp.innerHTML='<div class="card-hdr"><i class="ti ti-heart-rate-monitor"></i>'+esc(yday?TT('feelHdrY'):TT('feelHdr'))+'</div>'
+    +'<div class="tn-feel">'+[[1,F?'feel1F':'feel1'],[2,'feel2'],[3,F?'feel3F':'feel3']].map(([v,k])=>'<button type="button" data-f="'+v+'"'+(cur===v?' class="on"':'')+'>'+esc(TT(k))+'</button>').join('')+'</div>'
+    +'<div style="font-size:12px;color:var(--muted);margin-top:8px">'+esc(cur?TT('feelThanks'):TT('feelSub'))+'</div>';
+  cp.querySelectorAll('button[data-f]').forEach(btn=>btn.onclick=()=>{
+    const nv=Object.assign({},getWorkoutFor(dateKey)); nv.f=+btn.dataset.f; if(!nv.e)nv.d=true;
+    setWorkoutFor(dateKey,nv); go('prog');
+  });
+  c.appendChild(cp); return c;
+}
+// Tips για εφήβους (στη θέση του «Καφές, τσάι, αλκοόλ» κτλ) — πρώτα αυτά, μετά όσα tips του
+// διαιτολόγου ταιριάζουν σε ανήλικο (χωρίς αλκοόλ).
+const TEEN_TIPS={
+  el:[['⚡','Ενεργειακά ποτά — κάνουν για προπόνηση;','Όχι. Έχουν πολλή καφεΐνη και ζάχαρη για την ηλικία σου και δεν σε κάνουν πιο γρήγορο. Πριν την προπόνηση: νερό και ένα φρούτο.'],
+    ['🏫','Τι παίρνω από το κυλικείο;','Τοστ με τυρί ή γαλοπούλα, κουλούρι, φρούτο, γάλα ή αριάνι. Κρουασάν, πατατάκια και αναψυκτικά όχι κάθε μέρα.'],
+    ['🍕','Έξοδος με φίλους — πίτσα, σουβλάκι;','Είναι μέρος της ζωής, δεν «χαλάς» τίποτα. Προτίμησε σουβλάκι/πίτα με κοτόπουλο και νερό αντί για αναψυκτικό, και συνέχισε κανονικά από το επόμενο γεύμα.'],
+    ['⏰','Αργώ το πρωί — τι τρώω στα γρήγορα;','Γάλα ή γιαούρτι με μια μπανάνα, ή ένα τοστ στο χέρι. Μην πας σχολείο χωρίς τίποτα — θα πεινάσεις και θα κουραστείς στην προπόνηση.'],
+    ['💧','Πόσο νερό στο σχολείο;','Ένα παγούρι 500–750 ml. Ξαναγέμισέ το στο μεγάλο διάλειμμα. Τις μέρες προπόνησης πιες περισσότερο.'],
+    ['🍌','Πεινάω πολύ μετά την προπόνηση','Είναι φυσιολογικό — το επόμενο γεύμα σου είναι η αποκατάσταση. Αν αργεί, ένα φρούτο ή ένα γιαούρτι μέχρι τότε.'],
+    ['💊','Πρωτεΐνες, κρεατίνη — τα χρειάζομαι;','Στην ηλικία σου το φαγητό φτάνει για να δυναμώσεις. Μην πάρεις κανένα συμπλήρωμα χωρίς να ρωτήσεις πρώτα τον διαιτολόγο σου.'],
+    ['🙂','Ξέφυγα — τι κάνω;','Τίποτα δραματικό. Συνέχισε από το επόμενο γεύμα, χωρίς να «κόψεις» φαγητό για να το διορθώσεις.']],
+  en:[['⚡','Energy drinks — good for training?','No. They have too much caffeine and sugar for your age and do not make you faster. Before training: water and a piece of fruit.'],
+    ['🏫','What do I get from the school canteen?','A cheese or turkey toastie, a sesame bagel, fruit, milk or ayran. Croissants, crisps and fizzy drinks not every day.'],
+    ['🍕','Out with friends — pizza, souvlaki?','That is part of life, you do not ruin anything. Go for chicken souvlaki/pitta and water instead of a fizzy drink, then carry on as normal from your next meal.'],
+    ['⏰','Running late in the morning — quick breakfast?','Milk or yoghurt with a banana, or a toastie in your hand. Do not go to school with nothing — you will be hungry and tired at training.'],
+    ['💧','How much water at school?','One 500–750 ml bottle. Refill it at the long break. Drink more on training days.'],
+    ['🍌','I am very hungry after training','That is normal — your next meal is your recovery. If it is a while away, have a fruit or a yoghurt until then.'],
+    ['💊','Protein shakes, creatine — do I need them?','At your age food is enough to get stronger. Do not take any supplement without asking your dietitian first.'],
+    ['🙂','I went off the plan — now what?','Nothing dramatic. Carry on from your next meal, without skipping food to make up for it.']],
+  ru:[['⚡','Энергетики — помогают на тренировке?','Нет. В них слишком много кофеина и сахара для твоего возраста, и быстрее ты от них не станешь. Перед тренировкой: вода и фрукт.'],
+    ['🏫','Что взять в школьном буфете?','Тост с сыром или индейкой, бублик, фрукт, молоко или айран. Круассаны, чипсы и газировку — не каждый день.'],
+    ['🍕','С друзьями — пицца, сувлаки?','Это часть жизни, ты ничего не испортишь. Выбирай сувлаки/питу с курицей и воду вместо газировки, а дальше как обычно со следующего приёма пищи.'],
+    ['⏰','Опаздываю утром — что съесть быстро?','Молоко или йогурт с бананом, или тост в руку. Не ходи в школу голодным — будешь уставать на тренировке.'],
+    ['💧','Сколько воды в школе?','Одна бутылка 500–750 мл. Наполни её снова на большой перемене. В дни тренировок пей больше.'],
+    ['🍌','После тренировки очень хочется есть','Это нормально — следующий приём пищи и есть восстановление. Если он нескоро, съешь фрукт или йогурт.'],
+    ['💊','Протеин, креатин — они мне нужны?','В твоём возрасте еды достаточно, чтобы стать сильнее. Не принимай добавки, не спросив сначала диетолога.'],
+    ['🙂','Сорвался — что делать?','Ничего страшного. Продолжай со следующего приёма пищи и не пропускай еду, чтобы «исправить».']],
+  tr:[['⚡','Enerji içecekleri — antrenmana iyi gelir mi?','Hayır. Yaşın için çok fazla kafein ve şeker içerirler ve seni hızlandırmazlar. Antrenmandan önce: su ve bir meyve.'],
+    ['🏫','Kantinden ne alayım?','Peynirli ya da hindili tost, simit, meyve, süt ya da ayran. Kruvasan, cips ve gazlı içecek her gün değil.'],
+    ['🍕','Arkadaşlarla dışarıda — pizza, souvlaki?','Bu hayatın bir parçası, hiçbir şeyi bozmazsın. Tavuklu souvlaki/pita ve gazlı içecek yerine su seç, sonra bir sonraki öğünden normal devam et.'],
+    ['⏰','Sabah geç kaldım — hızlı ne yerim?','Muzlu süt ya da yoğurt, ya da elde bir tost. Okula hiçbir şey yemeden gitme — antrenmanda acıkır ve yorulursun.'],
+    ['💧','Okulda ne kadar su?','500–750 ml bir matara. Uzun teneffüste yeniden doldur. Antrenman günleri daha fazla iç.'],
+    ['🍌','Antrenmandan sonra çok acıkıyorum','Bu normal — bir sonraki öğünün toparlanmadır. Geç kalacaksa, o zamana kadar bir meyve ya da yoğurt.'],
+    ['💊','Protein tozu, kreatin — gerekli mi?','Senin yaşında güçlenmek için yemek yeterli. Diyetisyenine sormadan hiçbir takviye alma.'],
+    ['🙂','Plandan çıktım — ne yapayım?','Dramatik bir şey yok. Telafi için öğün atlamadan, bir sonraki öğünden devam et.']]
+};
+function minorSafeTips(tips){
+  return (tips||[]).filter(t=>!(t&&(t.id==='seed5'||/αλκοόλ|alcohol|алкогол|alkol/i.test((t.title||'')+' '+(t.body||'')))));
+}
+function teenTipsCard(){
+  const c=el('div','card'); const cp=el('div','card-pad');
+  cp.appendChild(el('div','card-hdr','<i class="ti ti-bulb"></i>'+esc(TT('tipsHdr'))));
+  (TEEN_TIPS[LANG]||TEEN_TIPS.el).forEach(([ic,q,a])=>{
+    const item=el('div','faq-item');
+    const btn=el('button','faq-q','<span>'+esc(ic+' '+q)+'</span><i class="ti ti-chevron-down"></i>');
+    const ans=el('div','faq-a',esc(a));
+    btn.onclick=()=>{btn.classList.toggle('open');ans.classList.toggle('open')};
+    item.appendChild(btn); item.appendChild(ans); cp.appendChild(item);
+  });
+  c.appendChild(cp); return c;
+}
+// 👪 Αρχική γονιού: τι έχει τσεκάρει το παιδί σήμερα (μόνο ανάγνωση) + τι τρώει με γραμμάρια + ψώνια.
+function viewParentHome(){
+  const s=SNAP, v=el('div','view active');
+  const di=defaultDay(), d=s.days&&s.days[di], meals=(d&&d.meals)||[], eaten=getMeals();
+  const fname=((s.name||'').trim().split(/\s+/)[0])||'';
+  const h=s.hydration||{}, mi=matchInfoFor(di);
+  const goalMl=(mi.isMatch&&h.matchMl)?h.matchMl:(d&&d.isTrain&&h.trainMl)?h.trainMl:(h.baseMl||2000);
+  const glasses=Math.max(6,Math.round(goalMl/(h.glassMl||250)));
+  const done=meals.filter((m,i)=>eaten[i]).length, ses=sessionOf(di);
+  const st=el('div','card'), sp=el('div','card-pad');
+  const third=ses?('<b>'+esc(ses.kind==='match'?String(Math.floor(ses.start/60)).padStart(2,'0')+':00':((d.workouts&&d.workouts[0]&&d.workouts[0].t)||'✓'))+'</b><small>'+esc(ses.kind==='match'?TT('pMatch'):TT('pTrain'))+'</small>')
+    :('<b>—</b><small>'+esc(TT('pRest'))+'</small>');
+  sp.innerHTML='<div class="card-hdr"><i class="ti ti-user"></i>'+esc(TT('pToday',{n:fname}))+'</div>'
+    +'<div class="pr-stat3"><div><b>'+done+'/'+meals.length+'</b><small>'+esc(TT('pMeals'))+'</small></div><div><b>'+getWater()+'/'+glasses+'</b><small>'+esc(TT('pWater'))+'</small></div><div>'+third+'</div></div>'
+    +'<div style="font-size:12px;color:var(--muted);margin-top:8px">'+esc(TT('pNote'))+'</div>';
+  st.appendChild(sp); v.appendChild(st);
+  const c=el('div','card'), cp=el('div','card-pad');
+  cp.innerHTML='<div class="card-hdr" style="margin-bottom:6px"><i class="ti ti-tools-kitchen-2"></i>'+esc(TT('pEat'))+'</div>';
+  if(meals.length){
+    meals.forEach((m,i)=>{
+      const pa=pickedAlt(m,eaten[i]);
+      const row=el('div','meal'+(eaten[i]?' eaten':''));
+      row.innerHTML='<span class="mc" style="cursor:default">'+(eaten[i]?'<i class="ti ti-check"></i>':'')+'</span><div class="t">'+esc(m.time||'')+'</div>'
+        +'<div style="flex:1"><div class="nm">'+esc(pa?pa.name:(mealFoodsLine(m)||m.label||''))+'</div><div class="mi">'+esc(m.label||'')+(eaten[i]?' · '+esc(TT('pEaten')):'')+'</div></div>';
+      cp.appendChild(row);
+    });
+  }else cp.appendChild(el('div','mi',T('noMealsToday')));
+  c.appendChild(cp); v.appendChild(c);
+  const q=el('div','quick');
+  q.appendChild(quickCard('plan','ti-calendar-week',TT('pPlan'),TT('pPlanSub')));
+  if(!isMix()&&(s.shopping||[]).length)q.appendChild(quickCard('shop','ti-shopping-cart',TT('pShop'),shopProgressText()));
+  v.appendChild(q);
+  return v;
+}
+
 // ── HOME ──────────────────────────────────────────────────────────────────
 function viewHome(){
+  if(isParentView())return viewParentHome();
   const s=SNAP, v=el('div','view active');
   const tg=s.targets||{};
   const day=s.days&&s.days[defaultDay()];
   const h=s.hydration||{};
 
   // στιγμή δέσμευσης στόχου — δείχνεται μία φορά συνολικά, στο πρώτο άνοιγμα του link
-  const gh=goalHero(); if(gh)v.appendChild(gh);
+  const teen=isTeen();
+  const gh=teen?null:goalHero(); if(gh)v.appendChild(gh);
 
   // personal note from the dietitian
   if(s.coachNote){
@@ -2323,6 +2692,8 @@ function viewHome(){
   // ρύθμιση ημέρας αγώνα — εμφανίζεται μόνο αν υπάρχει μόνιμος κανόνας ή override αυτής της εβδομάδας
   const mCard=matchCard(); if(mCard)v.appendChild(mCard);
   const mi=matchInfoFor(defaultDay());
+  // 🧒 έφηβος: σήμερα αγώνας → χρονολόγιο αγώνα· αλλιώς «Επόμενο» (προπόνηση/γεύμα με αντίστροφη μέτρηση)
+  if(teen){ const tc=teenMatchCard()||teenNextCard(); if(tc)v.appendChild(tc); }
 
   const unitG=({el:'γρ',en:'g',ru:'г',tr:'g'})[LANG]||'γρ';
 
@@ -2346,13 +2717,14 @@ function viewHome(){
   // ακόμα κι όταν ακολουθούσε ακριβώς το πλάνο (2026-10-16)· μένει μόνο ως fallback.
   const dm=(day&&day.macros)||{};
   const dayTg=(day&&day.kcal)?{kcal:day.kcal,p:dm.p,c:dm.c,f:dm.f}:tg;
+  if(teen){ const fc=teenFuelCard(meals,done); if(fc)v.appendChild(fc); }
   const stats=el('div','stats stats-4');
-  stats.innerHTML=
+  if(!teen)stats.innerHTML=
     homeStat(T('statGoal'),eatK,dayTg.kcal||0,'kcal')
     +homeStat(T('statProtein'),eatP,dayTg.p||tg.p||0,unitG,true)
     +homeStat(T('statCarbs'),eatC,dayTg.c||tg.c||0,unitG)
     +homeStat(T('statFat'),eatF,dayTg.f||tg.f||0,unitG);
-  v.appendChild(stats);
+  if(!teen)v.appendChild(stats);
 
   // 🥤 CHO γύρω από την προπόνηση — μόνο όταν το σήμερα είναι ημέρα προπόνησης με cho block
   const choHome=choCard(day&&day.cho); if(choHome)v.appendChild(choHome);
@@ -2374,7 +2746,7 @@ function viewHome(){
       mm.innerHTML='<span class="mc">'+(eaten[idx]?'<i class="ti ti-check"></i>':'')+'</span>'
         +'<div class="t">'+esc(m.time||'')+'</div>'
         +'<div style="flex:1"><div class="nm">'+(pickedAlt(m,eaten[idx])?(eaten[idx].mx?'':'<i class="ti ti-refresh" style="color:var(--teal);font-size:13px"></i> ')+esc(pickedAlt(m,eaten[idx]).name)
-          :(isMix()?'<span style="color:var(--teal);font-weight:600">'+esc(eaten[idx]?MT('similar'):(m.mix==='plate'?MT('tapBuild'):MT('tapIdea')))+'</span>':esc(mealFoodsLine(m)||m.label||T('mealFallback'))))+'</div><div class="mi">'+esc(m.label||'')+(m.kcal?' · '+nfmt(m.kcal)+' kcal':'')+(relTag?' · <span style="color:var(--teal-l)">'+esc(relTag)+'</span>':'')+'</div></div>';
+          :(isMix()?'<span style="color:var(--teal);font-weight:600">'+esc(eaten[idx]?MT('similar'):(m.mix==='plate'?MT('tapBuild'):MT('tapIdea')))+'</span>':esc((teen?mealShort(m):mealFoodsLine(m))||m.label||T('mealFallback'))))+'</div><div class="mi">'+esc(m.label||'')+(m.kcal&&!teen?' · '+nfmt(m.kcal)+' kcal':'')+(relTag?' · <span style="color:var(--teal-l)">'+esc(relTag)+'</span>':'')+'</div></div>';
       // 🧩 στο Μενού επιλογών το γεύμα «φτιάχνεται» στην καρτέλα Μενού (εκεί και το «Αυτό έφαγα»)
       mm.onclick=isMix()?()=>mixOpenMeal(idx):()=>{const e=getMeals();e[idx]=!e[idx];setMeals(e);syncMealCheckin(todayKey());pushCheckin();go('home');};
       cp.appendChild(mm);
@@ -2391,7 +2763,7 @@ function viewHome(){
   // quick links
   const q=el('div','quick');
   if(!isMix())q.appendChild(quickCard('shop','ti-shopping-cart',T('quickShop'),shopProgressText()));
-  q.appendChild(quickCard('supps','ti-pill',T('quickSupps'),suppsProgressText()));
+  if(s.supps&&s.supps.length)q.appendChild(quickCard('supps','ti-pill',T('quickSupps'),suppsProgressText()));
   q.appendChild(quickCard('spices','ti-leaf',T('quickSpices'),T('quickSpicesSub')));
   if(s.fruits && s.fruits.length)q.appendChild(quickCard('fruits','ti-apple',T('quickFruits'),T('quickFruitsSub')));
   v.appendChild(q);
@@ -2416,6 +2788,7 @@ function viewHome(){
   }
 
   // Συχνές ερωτήσεις — τελευταία στην Αρχική, ώστε να μη σπρώχνει κάτω το σημερινό πλάνο/νερό.
+  if(teen)v.appendChild(teenTipsCard());
   v.appendChild(faqCard());
   return v;
 }
@@ -2433,10 +2806,11 @@ function mealFoodsLine(m){
 // 2026-08-21) δεν έχουν SNAP.tips καθόλου, οπότε πέφτουμε στο στατικό FAQ μέχρι ο πελάτης να
 // ξαναπάρει link — καμία παλιά σελίδα δεν σπάει.
 function faqCard(){
-  if(SNAP.tips && SNAP.tips.length) return tipsCard(SNAP.tips);
+  if(SNAP.tips && SNAP.tips.length) return tipsCard(isMinorClient()?minorSafeTips(SNAP.tips):SNAP.tips);
   const c=el('div','card'); const cp=el('div','card-pad');
   cp.appendChild(el('div','card-hdr','<i class="ti ti-help-circle"></i>'+T('faqHdr')));
   for(let i=1;i<=6;i++){
+    if(i===5&&isMinorClient())continue;   // «Καφές, τσάι, αλκοόλ» — όχι σε ανήλικο
     const item=el('div','faq-item');
     const btn=el('button','faq-q','<span>'+esc(T('faqQ'+i))+'</span><i class="ti ti-chevron-down"></i>');
     const a=el('div','faq-a',esc(T('faqA'+i)));
@@ -2502,7 +2876,7 @@ function homeStat(l,cons,tgt,u,noOver){
     +'<div class="u">'+T('statOf',{t:nfmt(t)})+' '+u+'</div>'
     +'<div class="prog" style="margin-top:6px"><div style="width:'+pct+'%'+(over?';background:var(--danger)':'')+'"></div></div></div>';
 }
-function deltaU(p){if(p.start&&p.current){const d=Math.round((p.current-p.start)*10)/10;return (d<=0?'−':'+')+decSep(Math.abs(d).toString())+' kg'}return 'kg'}
+function deltaU(p){if(p.start&&p.current){const d=Math.round((p.current-p.start)*10)/10;return (d===0?'':d<0?'−':'+')+decSep(Math.abs(d).toString())+' kg'}return 'kg'}
 // Ποσοστό προόδου προς τον στόχο βάρους — ΙΔΙΟΣ τύπος με το goalPct της dietologist-side εφαρμογής
 // (js/app-part2.js, "Νέα κάρτα Στόχος βάρους"), ώστε το νούμερο που βλέπει ο πελάτης εδώ να ταιριάζει
 // πάντα με αυτό που βλέπει ο διαιτολόγος στο δικό του appt-summary. Δουλεύει και για αύξηση βάρους
@@ -2690,7 +3064,7 @@ function glanceCard(){
   const cur=pillarStats(weekDatesOffset(0),{upToToday:true});
   const score=cur.anyData?overallScore(cur):null;
   const streak=streakDays();
-  const hasWeight=!!(p.start&&p.current);
+  const hasWeight=!isTeen()&&!!(p.start&&p.current);
   if(!cur.anyData && !streak && !hasWeight)return null;
   const wDelta=hasWeight?deltaU(p).replace(' kg',''):null;
   const cell=(v,l)=>'<div style="flex:1;text-align:center"><div style="font-size:19px;font-weight:700;color:var(--teal-d)">'+v+'</div><div style="font-size:11px;color:var(--muted);margin-top:2px">'+l+'</div></div>';
@@ -2701,7 +3075,7 @@ function glanceCard(){
   cp.innerHTML=
     cell(score==null?'—':score+'%',T('glanceScore'))
     +div+cell(streak>0?streak+' 🔥':'0',T('glanceStreak'))
-    +div+cell(hasWeight?wDelta:'—',T('glanceWeight'));
+    +(isTeen()?'':div+cell(hasWeight?wDelta:'—',T('glanceWeight')));
   c.appendChild(cp); return c;
 }
 
@@ -2819,7 +3193,8 @@ function viewPlan(){
   const day=s.days&&s.days[curDay];
   const meta=el('div',null,'');
   meta.style.cssText='display:flex;justify-content:space-between;font-size:12px;color:var(--muted);padding:0 2px';
-  meta.innerHTML='<span>'+esc(dayHeader(curDay))+'</span><span>'+(day&&day.kcal?nfmt(day.kcal)+' kcal':'')+'</span>';
+  const teen=isTeen(), parent=isParentView();
+  meta.innerHTML='<span>'+esc(dayHeader(curDay))+'</span><span>'+(day&&day.kcal&&!teen?nfmt(day.kcal)+' kcal':'')+'</span>';
   v.appendChild(meta);
 
   // 🔔 «Αύριο» / «Αύριο νηστεύεις» — μόνο όταν το άνοιξε η ειδοποίηση (js/plan-push.js)
@@ -2832,8 +3207,10 @@ function viewPlan(){
   // πρέπει να το «αγκυρώσουμε» στην πραγματική ημερομηνία ΑΥΤΗΣ της εβδομάδας, όχι σε προηγούμενη/επόμενη.
   const planDate=weekDatesOffset(0)[curDay];
   const planDateKey=dKey(planDate);
-  const isFuture=planDateKey>todayKey();
+  // 👪 γονιός: μόνο ανάγνωση (τα τσεκ τα κάνει το παιδί) — ίδια συμπεριφορά με μελλοντική μέρα
+  const isFuture=planDateKey>todayKey()||parent;
   const eatenHere=getMealsFor(planDateKey);
+  const roles=teen?mealRoles(curDay):{};
 
   if(day&&day.meals){
     const grid=el('div','plan-grid');
@@ -2842,9 +3219,9 @@ function viewPlan(){
       const icon=SLOT_ICON[m.label]||'ti-tools-kitchen-2';
       const head=el('div',null);
       head.style.cssText='background:var(--tint2);padding:11px 14px;display:flex;align-items:center;justify-content:space-between';
-      head.innerHTML='<div style="display:flex;align-items:center;gap:8px"><i class="ti '+icon+'" style="color:var(--teal);font-size:18px"></i><div><div style="font-size:11px;color:var(--teal-l)">'+esc((m.time?m.time+' · ':'')+(m.label||''))+'</div><div style="font-size:14px;font-weight:600;color:var(--teal-d)">'+esc(m.title||T('mealFallback'))+'</div></div></div>'
+      head.innerHTML='<div style="display:flex;align-items:center;gap:8px"><i class="ti '+icon+'" style="color:var(--teal);font-size:18px"></i><div>'+roleChip(roles[idx])+'<div style="font-size:11px;color:var(--teal-l)">'+esc((m.time?m.time+' · ':'')+(m.label||''))+'</div><div style="font-size:14px;font-weight:600;color:var(--teal-d)">'+esc(m.title||T('mealFallback'))+'</div></div></div>'
         +'<div style="display:flex;align-items:center;gap:8px">'
-        +(m.kcal?'<span style="font-size:12px;color:var(--teal-l)">'+nfmt(m.kcal)+' kcal</span>':'')
+        +(m.kcal&&!teen?'<span style="font-size:12px;color:var(--teal-l)">'+nfmt(m.kcal)+' kcal</span>':'')
         // Check-off μόνο για σήμερα ή παλαιότερα — δεν έχει νόημα να «τσεκάρεις» ένα μελλοντικό γεύμα.
         +(isFuture?'':'<span class="pm-chk'+(eatenHere[idx]?' on':'')+'" data-idx="'+idx+'">'+(eatenHere[idx]?'<i class="ti ti-check"></i>':'')+'</span>')
         +'</div>';
@@ -2871,7 +3248,9 @@ function viewPlan(){
       (m.foods||[]).forEach(f=>{
         body.appendChild(el('div','food','<span>'+esc(f.name)+'</span><span class="q">'+esc(f.qty)+(f.sub?' <span style="color:var(--faint);font-weight:400;font-size:11px">'+esc(f.sub)+'</span>':'')+(f.ck?' <span style="color:var(--faint);font-weight:400;font-size:11px">('+esc(T('cookedW'))+')</span>':'')+'</span>'));
       });
-      if(m.macros){
+      if(teen&&m.macros){
+        body.appendChild(el('div',null,teenPlateHtml(m.macros)));
+      }else if(m.macros){
         const mc=el('div',null);
         mc.style.cssText='display:flex;gap:10px;margin-top:8px;padding-top:8px;border-top:.5px solid var(--bord-l);font-size:11px;color:var(--muted)';
         mc.innerHTML='<span>'+T('macroP')+' '+nfmt(m.macros.p)+'g</span><span>'+T('macroC')+' '+nfmt(m.macros.c)+'g</span><span>'+T('macroF')+' '+nfmt(m.macros.f)+'g</span>';
@@ -2927,7 +3306,7 @@ function viewPlan(){
             item.appendChild(pb);
           }
           // 👎 σε κάθε μέρα (και μελλοντική — μπορεί να «ξεσκαρτάρει» από πριν), όχι σε αυτή που έφαγε
-          if(!on){
+          if(!on&&!parent){
             const nb=el('button','swap-no','<i class="ti ti-thumb-down"></i>'); nb.type='button';
             nb.setAttribute('aria-label',T('altNo')); nb.title=T('altNo');
             nb.onclick=()=>altReject(m,a,planDateKey,idx);
@@ -2958,7 +3337,7 @@ function viewPlan(){
     v.appendChild(grid);
   }else{v.appendChild(el('div','mi',T('noMealsForDay')));}
   // 🏃 προπόνηση αυτής της μέρας — εδώ διορθώνει και μια μέρα που ξέχασε (μόνο σήμερα/παλιότερα)
-  const wkb=workoutBlock(curDay,planDateKey,'plan');
+  const wkb=parent?null:workoutBlock(curDay,planDateKey,'plan');
   if(wkb){const wc=el('div','card'), wp=el('div','card-pad'); wp.style.paddingTop='4px'; wp.appendChild(wkb); wc.appendChild(wp); v.appendChild(wc);}
   return v;
 }
@@ -3123,7 +3502,7 @@ function viewMix(){
   const day=s.days&&s.days[curDay];
   const meta=el('div',null,'');
   meta.style.cssText='display:flex;justify-content:space-between;font-size:12px;color:var(--muted);padding:0 2px';
-  meta.innerHTML='<span>'+esc(dayHeader(curDay))+'</span><span>'+(day&&day.kcal?nfmt(day.kcal)+' kcal':'')+'</span>';
+  meta.innerHTML='<span>'+esc(dayHeader(curDay))+'</span><span>'+(day&&day.kcal&&!isTeen()?nfmt(day.kcal)+' kcal':'')+'</span>';
   v.appendChild(meta);
   const choC=choCard(day&&day.cho); if(choC)v.appendChild(choC);
 
@@ -3546,15 +3925,18 @@ function viewProg(){
       ? '<div class="log-warn"><i class="ti ti-alert-triangle"></i>'+T('weightNotSent')+': '+wTxt+' <button onclick="retryClientLogSync()">'+T('composerRetry')+'</button></div>'
       : '<div class="log-sent"><i class="ti ti-circle-check"></i>'+T('weightRecorded')+': '+wTxt+'</div>';
   }
+  const teen=isTeen();
+  // 🧒 έφηβος: καμία ζυγαριά στο κινητό — στη θέση της «Πώς ένιωσες στην προπόνηση;»
+  if(teen){ const fc=teenFeelCard(); if(fc)v.appendChild(fc); }
   const logCard=el('div','card'); const logCp=el('div','card-pad');
   logCp.innerHTML='<div class="card-hdr"><i class="ti ti-scale"></i>'+T('weightTodayHdr')+'</div>'
     +wStatus
     +'<div style="display:flex;gap:8px">'
-    +'<input type="number" class="log-inp" id="log-weight" placeholder="'+esc(T('weightPlaceholder'))+'" step="0.1" min="20" max="300" style="flex:1">'
+    +'<input type="number" class="log-inp" id="log-weight" placeholder="'+esc((s.progress&&s.progress.current)?decSep(String(s.progress.current))+' kg':'kg')+'" step="0.1" min="20" max="300" style="flex:1">'
     +'<button class="swap-btn" style="width:auto;justify-content:center;padding:9px 16px;flex-shrink:0" onclick="submitWeightLog()"><i class="ti ti-check"></i>'+T('weightBtn')+'</button>'
     +'</div>'
     +'<div class="log-err" id="log-err"></div>';
-  logCard.appendChild(logCp); v.appendChild(logCard);
+  logCard.appendChild(logCp); if(!teen)v.appendChild(logCard);
 
   // αξιολόγηση εβδομάδας (⭐ feedback) — ΜΟΝΟ Σάββατο (idx 5, Mon-first), για βαθμολόγηση όλης της
   // εβδομάδας· ή σαν "ευχαριστούμε" οποιαδήποτε μέρα αν έχει ήδη σταλεί αυτή την εβδομάδα.
@@ -3578,7 +3960,7 @@ function viewProg(){
     +pillarRow('ti-salad',T('pillarDiet'),cur.dietDone,cur.dietTot)
     +pillarRow('ti-pill',T('pillarSupps'),cur.supDone,cur.supTot)
     +pillarRow('ti-droplet',T('pillarWater'),cur.watDone,cur.watTot);
-  wk.appendChild(wp); v.appendChild(wk);
+  wk.appendChild(wp); v.appendChild(teen?teenBadgesCard():wk);
 
   // αυτόματες συμβουλές
   const tips=cur.anyData?buildTips(cur,prev):[{t:'info',x:T('tipStartHint')}];
@@ -3611,7 +3993,12 @@ function viewProg(){
   // #4 — «αναλυτικές μετρήσεις»: ο διαιτολόγος τις ανοίγει ανά πελάτη (c.portalShowAnalysis).
   // Κλειστές → μόνο βάρος/στόχος/απλή σύνθεση. Παλιά snapshots χωρίς το πεδίο → όπως πριν (ανοιχτές).
   const showAnalysis=('showAnalysis' in p)?!!p.showAnalysis:true;
-  if(log.length>=2 || p.waist || p.bodyfat || p.lbm || p.start || p.current || p.goal){
+  if(teen){
+    // 🧒 βάρος/σύνθεση/ΔΜΣ δεν δείχνονται σε έφηβο — τα βλέπετε μαζί στο ραντεβού
+    const n=el('div','note-coach');
+    n.innerHTML='<div class="nh"><i class="ti ti-ruler-measure"></i>'+esc(TT('meas'))+'</div>';
+    v.appendChild(n);
+  }else if(log.length>=2 || p.waist || p.bodyfat || p.lbm || p.start || p.current || p.goal){
     const stats=el('div','stats');
     stats.innerHTML=statBox(T('progStart'),p.start?decSep(String(p.start)):'—','kg')
       +statBox(T('progNow'),p.current?decSep(String(p.current)):'—',deltaU(p),deltaGood(p))

@@ -208,6 +208,16 @@ function openPublishModal(){
       +'<div style="font-size:12px;color:#5a8a82;margin-bottom:6px">Σύνδεσμος πελάτη</div>'
       +'<div style="display:flex;gap:6px;margin-bottom:14px"><input id="publish-url" value="'+esc(url)+'" readonly style="flex:1;font-size:12px;padding:9px 10px;border:1px solid #c5ddd8;border-radius:8px;background:#f4f8f6;color:#014545" onclick="this.select()">'
       +'<button class="btn" style="background:#025857;color:#fff;border:1px solid #025857;white-space:nowrap" onclick="copyPublishUrl(this)">Αντιγραφή</button></div>'
+      // 👪 Παιδί κάτω των 17: δεύτερος σύνδεσμος για τον γονιό (ίδιο token + &g=1) — τι τρώει σήμερα με
+      // γραμμάρια, ψώνια, τι έχει τσεκάρει το παιδί. Μόνο ανάγνωση· δεν χρειάζεται νέα δημοσίευση/SQL.
+      +((c.age>0&&c.age<17)?(function(){
+        var pu=url+'&g=1';
+        var pmsg='Καλησπέρα! Αυτός είναι ο σύνδεσμος για τον γονιό του/της '+((c.name||'').trim().split(/\s+/)[0]||'')+': τι τρώει κάθε μέρα (με γραμμάρια), η λίστα ψωνιών και τι έχει τσεκάρει. '+pu;
+        return '<div style="font-size:12px;color:#5a8a82;margin-bottom:6px">👪 Σύνδεσμος γονιού <span style="color:#9fb5b0">— γεύματα με γραμμάρια, ψώνια, τι έχει τσεκάρει το παιδί</span></div>'
+          +'<div style="display:flex;gap:6px;margin-bottom:6px"><input id="publish-parent-url" value="'+esc(pu)+'" readonly style="flex:1;font-size:12px;padding:9px 10px;border:1px solid #c5ddd8;border-radius:8px;background:#f4f8f6;color:#014545" onclick="this.select()">'
+          +'<button class="btn" style="background:#E2EEE5;color:#014545;border:1px solid #c5ddd8;white-space:nowrap" onclick="copyParentUrl(this)">Αντιγραφή</button></div>'
+          +'<a href="https://wa.me/?text='+encodeURIComponent(pmsg)+'" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;font-size:12px;font-weight:600;color:#1b7f4b;border:1px solid #bfe3cc;background:#effaf3;border-radius:8px;padding:8px;margin-bottom:14px">📱 Στείλε στον γονιό με WhatsApp (διαλέγεις επαφή)</a>';
+      })():'')
       +'<a href="'+esc(wa)+'" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;background:#25D366;color:#fff;padding:11px;border-radius:10px;font-size:14px;font-weight:600;margin-bottom:4px">📱 WhatsApp'+(phone?' ('+esc(c.phone)+')':'')+'</a>'
       +(phone?'':'<div style="font-size:12px;color:#e08a00;margin:0 0 8px;line-height:1.4">⚠️ Δεν έχεις βάλει τηλέφωνο στην καρτέλα — δεν θα ανοίξει συνομιλία με συγκεκριμένο παραλήπτη. Πρόσθεσέ το στα «Βασικά Στοιχεία».</div>')
       +'<a href="'+esc(vb)+'" target="_blank" rel="noopener"'+(phone?' onclick="var b=document.getElementById(\'publish-viber-copy\');if(b)copyPublishViberMsg(b);"':'')+' style="display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;background:#7360F2;color:#fff;padding:11px;border-radius:10px;font-size:14px;font-weight:600;margin-bottom:4px">💬 Viber'+(phone?' ('+esc(c.phone)+')':'')+'</a>'
@@ -290,6 +300,16 @@ function togglePublishSettings(){
   var isOpen=body.style.display!=='none';
   body.style.display=isOpen?'none':'block';
   if(icon)icon.classList.toggle('open',!isOpen);
+}
+// 👪 Αντιγραφή του συνδέσμου γονιού (ίδια λογική με το copyPublishUrl, άλλο πεδίο)
+function copyParentUrl(btn){
+  var inp=document.getElementById('publish-parent-url');
+  if(!inp)return;
+  inp.select();
+  var ok=false;
+  try{ ok=document.execCommand('copy'); }catch(e){}
+  if(navigator.clipboard){ navigator.clipboard.writeText(inp.value).then(function(){},function(){}); ok=true; }
+  if(ok && btn){ var o=btn.textContent; btn.textContent='✓ Αντιγράφηκε'; setTimeout(function(){btn.textContent=o;},1500); }
 }
 function copyPublishUrl(btn){
   var inp=document.getElementById('publish-url');

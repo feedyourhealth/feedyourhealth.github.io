@@ -624,13 +624,15 @@ function progressToggleOlderWeeks(btn){
 var PROGRESS_WK_START='2026-11-12';
 var PROGRESS_WK_TYPES={weights:'Βάρη',run:'Τρέξιμο',walk:'Περπάτημα',bike:'Ποδήλατο',swim:'Κολύμπι',team:'Ομαδικό άθλημα',other:'Άλλο'};
 var PROGRESS_WK_DAYNAMES=['Δευτέρα','Τρίτη','Τετάρτη','Πέμπτη','Παρασκευή','Σάββατο','Κυριακή'];
+// 🧒 «Πώς ένιωσες στην προπόνηση;» (link εφήβου, 2026-12-10): f = 1 κουρασμένος · 2 κανονικά · 3 γεμάτος ενέργεια
+var PROGRESS_WK_FEEL={1:'κουρασμένος/η 😮‍💨',2:'κανονικά 🙂',3:'γεμάτος/η ενέργεια 💪'};
 function progressWorkoutCell(c,wlog,k,i,todayKey){
   var planned=!!(c.trainDays&&c.trainDays[i]);
   var e=wlog[k]||{};
   var lbl=PROGRESS_WK_DAYNAMES[i]+' '+progressShortDate(k);
   if(k>todayKey) return {cl:planned?'p':'n',t:planned?lbl+' · προγραμματισμένη':''};
   if(e.e){ var x=e.e; return {cl:'x',t:lbl+' · Εξτρά: '+(PROGRESS_WK_TYPES[x.t]||'Άλλο')+(x.m?', '+x.m+'′':'')}; }
-  if(planned && e.d) return {cl:'d',t:lbl+' · προγραμματισμένη, έγινε'};
+  if(planned && e.d) return {cl:'d',t:lbl+' · προγραμματισμένη, έγινε'+(PROGRESS_WK_FEEL[e.f]?' · ένιωσε: '+PROGRESS_WK_FEEL[e.f]:''),f:e.f||0};
   if(!planned && e.d) return {cl:'x',t:lbl+' · προπόνηση (εκτός τρέχοντος προγράμματος)'};
   if(planned && k===todayKey) return {cl:'p',t:lbl+' · σήμερα, δεν σημειώθηκε ακόμα'};
   if(planned && k>=PROGRESS_WK_START) return {cl:'m',t:lbl+' · προγραμματισμένη, δεν σημειώθηκε'};
@@ -664,8 +666,9 @@ function progressWeeklyConsistencyHtml(c,rows){
     if(score!=null){ scoreSum+=score; scoreN++; if(score>=PROGRESS_GOOD_MIN) goodWeeks++; }
     var gym=keys.map(function(k,i){return progressWorkoutCell(c,wlog,k,i,todayKey);});
     var gPlan=0,gDone=0,gExtra=0;
-    gym.forEach(function(g){ if(g.cl==='d'){gPlan++;gDone++;} else if(g.cl==='m') gPlan++; else if(g.cl==='x') gExtra++; });
-    weeks.push({off:off,keys:keys,cells:cells,score:score,isEmpty:isEmpty,appts:appts,gym:gym,gPlan:gPlan,gDone:gDone,gExtra:gExtra,
+    var gTired=0;
+    gym.forEach(function(g){ if(g.cl==='d'){gPlan++;gDone++;} else if(g.cl==='m') gPlan++; else if(g.cl==='x') gExtra++; if(g.f===1) gTired++; });
+    weeks.push({off:off,keys:keys,cells:cells,score:score,isEmpty:isEmpty,appts:appts,gym:gym,gPlan:gPlan,gDone:gDone,gExtra:gExtra,gTired:gTired,
       diet:progressWeeklyPillarPct(byDate,off,'diet'),wat:progressWeeklyPillarPct(byDate,off,'wat'),sup:progressWeeklyPillarPct(byDate,off,'sup')});
   }
   function pill(v){ return '<span class="pr-wk-p pr-wk-p'+progressPctClass(v)+'">'+(v==null?'—':v+'%')+'</span>'; }
@@ -675,7 +678,7 @@ function progressWeeklyConsistencyHtml(c,rows){
       +w.appts.map(function(a){return ' <span title="Ραντεβού '+esc(a.date)+'">🗓</span>';}).join('');
     var dots=w.cells.map(function(cl){return '<span class="pr-wk-d pr-wk-d'+cl+'"></span>';}).join('');
     if(showGym) dots+='<div class="pr-wk-gs">'+w.gym.map(function(g){return '<span class="pr-wk-g pr-wk-g'+g.cl+'"'+(g.t?' title="'+esc(g.t)+'"':'')+'></span>';}).join('')+'</div>';
-    var gymTd=showGym?'<td class="pr-wk-gym">'+((w.gPlan||w.gExtra)?(w.gPlan?w.gDone+'/'+w.gPlan:'')+(w.gExtra?'<small>+'+w.gExtra+'</small>':''):'<span style="color:var(--text-muted)">—</span>')+'</td>':'';
+    var gymTd=showGym?'<td class="pr-wk-gym">'+((w.gPlan||w.gExtra)?(w.gPlan?w.gDone+'/'+w.gPlan:'')+(w.gExtra?'<small>+'+w.gExtra+'</small>':''):'<span style="color:var(--text-muted)">—</span>')+(w.gTired?' <span title="Ένιωσε κουρασμένος/η σε '+w.gTired+' προπόνηση(εις)">😮‍💨'+(w.gTired>1?w.gTired:'')+'</span>':'')+'</td>':'';
     if(w.isEmpty) return '<tr class="pr-wk-empty"><td>'+label+'</td><td>'+dots+'</td><td colspan="4">Καμία καταχώρηση όλη την εβδομάδα</td>'+gymTd+'</tr>';
     return '<tr><td>'+label+'</td><td>'+dots+'</td><td>'+pill(w.diet)+'</td><td>'+pill(w.wat)+'</td><td>'+pill(w.sup)+'</td><td>'+pill(w.score)+'</td>'+gymTd+'</tr>';
   }
