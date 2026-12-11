@@ -138,6 +138,42 @@
   @media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}.savepill{transition:none}}
   button:focus-visible{outline:2px solid var(--teal-l);outline-offset:2px}
   .footnote{text-align:center;font-size:.74rem;color:var(--faint);margin-top:22px}
+
+  /* 📷 photos */
+  .phrow{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .ph{width:64px;height:64px;border-radius:10px;overflow:hidden;border:1px solid var(--bord);background:var(--bord-l);padding:0;cursor:pointer;position:relative;flex:0 0 auto}
+  .ph img{width:100%;height:100%;object-fit:cover;display:block}
+  .ph.up::after{content:'';position:absolute;inset:0;background:rgba(0,0,0,.35)}
+  .ph.up span{position:absolute;inset:0;display:grid;place-items:center;z-index:1;color:#fff;font-size:.7rem;font-weight:700}
+  .ph-gone{font-size:.78rem;color:var(--faint);font-style:italic}
+  .chip.cam{border-style:solid;border-color:var(--teal-l);color:var(--teal-d)}
+  .phview{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:9000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;gap:12px}
+  .phview img{max-width:100%;max-height:70vh;border-radius:12px}
+  .phview p{color:#dfe9e6;font-size:.82rem;margin:0;text-align:center}
+  .phview .row{display:flex;gap:10px}
+  .phview button{font:inherit;font-size:.9rem;border:none;border-radius:10px;padding:10px 16px;cursor:pointer}
+  .phview .del{background:#b71c1c;color:#fff}
+  .phview .cls{background:#fff;color:#1a3330}
+  .pherr{font-size:.8rem;color:var(--danger)}
+
+  /* 🎯 goals */
+  .goals{border:1px solid var(--bord);background:var(--card);border-radius:12px;padding:10px 12px;margin:0 0 10px;display:flex;flex-direction:column;gap:8px}
+  .goals h2{font-size:.9rem;margin:0;color:var(--teal-d)}
+  .gmsg{background:var(--note-bg);color:var(--note);border-radius:10px;padding:7px 10px;font-size:.84rem}
+  .grow{display:flex;align-items:center;gap:8px;justify-content:space-between}
+  .grow .gl{font-size:.88rem;flex:1;min-width:0}
+  .grow .gl small{display:block;color:var(--faint);font-size:.74rem}
+  .gctl{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+  .gctl button{font:inherit;width:34px;height:34px;border-radius:9px;border:1px solid var(--bord);background:var(--card);color:var(--ink);font-size:1.05rem;cursor:pointer}
+  .gctl b{min-width:42px;text-align:center;font-variant-numeric:tabular-nums;font-size:.9rem}
+  .gtog{font:inherit;font-size:.82rem;border:1px solid var(--bord);background:var(--card);color:var(--muted);border-radius:99px;padding:6px 12px;cursor:pointer;flex:0 0 auto}
+  .gtog[aria-pressed="true"],.gtag[aria-pressed="true"]{background:var(--done);border-color:var(--ok);color:var(--ok);font-weight:600}
+  .gdots{display:flex;gap:3px;margin-top:3px}
+  .gdots i{width:8px;height:8px;border-radius:50%;background:var(--bord)}
+  .gdots i.y{background:var(--ok)}
+  .gdots i.p{background:var(--warn)}
+  .gtag{font:inherit;font-size:.76rem;border:1px solid var(--bord);background:transparent;color:var(--muted);border-radius:99px;padding:3px 10px;cursor:pointer}
+  .gtag:disabled,.gtog:disabled,.gctl button:disabled{cursor:default;opacity:.7}
 </style>
 </head>
 <body>
@@ -185,7 +221,13 @@ const TXT={
     invalidTitle:'Μη έγκυρος σύνδεσμος', invalidBody:'Ο σύνδεσμος δεν βρέθηκε. Ζήτησε καινούριο από τον διαιτολόγο σου.',
     netTitle:'Κάτι πήγε στραβά', netErr:'Πρόβλημα σύνδεσης. Έλεγξε το internet και δοκίμασε ξανά σε λίγο.',
     tooLong:'⚠️ Πολύ μεγάλο κείμενο — σύντομέ το λίγο',
-    privacy:'Τα γραφόμενά σου τα βλέπει μόνο ο διαιτολόγος σου.'
+    privacy:'Τα γραφόμενά σου τα βλέπει μόνο ο διαιτολόγος σου.',
+    photo:'📷 Φωτογραφία', photoUp:'Ανεβαίνει…', photoErr:'Η φωτογραφία δεν ανέβηκε — δοκίμασε ξανά.',
+    photoRead:'Δεν διαβάστηκε η φωτογραφία. Δοκίμασε άλλη ή τράβηξε καινούρια.', photoMax:'Έως 3 φωτογραφίες ανά γεύμα.',
+    photoGone1:'φωτογραφία σβήστηκε αυτόματα μετά από 30 μέρες', photoGoneN:'φωτογραφίες σβήστηκαν αυτόματα μετά από 30 μέρες',
+    photoAuto:'Σβήνεται αυτόματα στις', photoDel:'🗑 Σβήσε', photoClose:'Κλείσιμο', photoDelQ:'Να σβηστεί η φωτογραφία;',
+    photoNote:'Οι φωτογραφίες σβήνονται αυτόματα μετά από 30 μέρες.',
+    goalsT:'🎯 Οι στόχοι σου', goalDone:'✓ Το έκανα', goalWeek:'Αυτή την εβδομάδα', goalMeals:'γεύματα'
   },
   en:{
     hi:'Hi', intro:'Write in your own words what you ate. No amounts or calories needed — about 1 minute a day.',
@@ -207,7 +249,13 @@ const TXT={
     invalidTitle:'Invalid link', invalidBody:'This link was not found. Ask your dietitian for a new one.',
     netTitle:'Something went wrong', netErr:'Connection problem. Check your internet and try again in a moment.',
     tooLong:'⚠️ Text too long — please shorten it',
-    privacy:'Only your dietitian can see what you write.'
+    privacy:'Only your dietitian can see what you write.',
+    photo:'📷 Photo', photoUp:'Uploading…', photoErr:'The photo was not uploaded — please try again.',
+    photoRead:'Could not read this photo. Try another one or take a new one.', photoMax:'Up to 3 photos per meal.',
+    photoGone1:'photo was deleted automatically after 30 days', photoGoneN:'photos were deleted automatically after 30 days',
+    photoAuto:'Deleted automatically on', photoDel:'🗑 Delete', photoClose:'Close', photoDelQ:'Delete this photo?',
+    photoNote:'Photos are deleted automatically after 30 days.',
+    goalsT:'🎯 Your goals', goalDone:'✓ Done', goalWeek:'This week', goalMeals:'meals'
   }
 };
 function T(k){ return (TXT[L]&&TXT[L][k]!=null)?TXT[L][k]:TXT.el[k]; }
@@ -262,6 +310,7 @@ async function fetchDiary(){
   if(error){ console.error('[diary] get_food_diary',error); return false; }
   if(!data) return null;
   data.entries=data.entries||{}; data.comments=data.comments||{};
+  data.goals=Array.isArray(data.goals)?data.goals.slice(0,3):[]; data.goal_msg=data.goal_msg||'';
   data.weeks=data.weeks||4;
   data.start_date=String(data.start_date).slice(0,10);
   data.today=data.today?String(data.today).slice(0,10):localToday();
@@ -272,6 +321,9 @@ async function refreshComments(){
   const fresh=await fetchDiary(); if(!fresh||fresh===false) return;
   const before=JSON.stringify(D.comments);
   D.comments=fresh.comments; D.today=fresh.today;
+  const gBefore=JSON.stringify([D.goals,D.goal_msg]);
+  D.goals=fresh.goals; D.goal_msg=fresh.goal_msg;
+  if(JSON.stringify([D.goals,D.goal_msg])!==gBefore){ renderGoals(); renderMeals(); }
   if(fresh.status!=='active' && !READONLY){ READONLY=true; D.status=fresh.status; render(); return; }
   if(JSON.stringify(D.comments)!==before) renderMeals();
 }
@@ -280,7 +332,8 @@ function todayD(){ return D.today||localToday(); }
 function endDate(){ return addDays(D.start_date, D.weeks*7-1); }
 function maxEditable(){ const t=todayD(), e=endDate(); return t<e?t:e; }
 function dayOf(date){ return D.entries[date]||{}; }
-function filledCount(date){ const m=(dayOf(date).meals)||{}; return SLOTS.filter(function(k){ return m[k]&&String(m[k]).trim(); }).length; }
+function phCount(date,k){ const ph=dayOf(date).ph||{}; return +ph[k]||0; }
+function filledCount(date){ const m=(dayOf(date).meals)||{}; return SLOTS.filter(function(k){ return (m[k]&&String(m[k]).trim()) || phCount(date,k)>0; }).length; }
 
 /* ── states ───────────────────────────────────────────────────────────── */
 function renderState(kind,titleK,bodyK){
@@ -306,20 +359,25 @@ function render(){
     '</div>'+
     '<div class="days" id="days"></div>'+
     '<div class="dayhead" id="dayhead"></div>'+
+    '<div id="goals"></div>'+
+    '<input type="file" id="phfile" accept="image/*" hidden>'+
     '<div class="meals" id="meals"></div>'+
     '<div class="feel"><span>'+esc(T('feelQ'))+'</span><div class="feel-row" id="feel">'+
       [0,1,2].map(function(v){ return '<button type="button" data-v="'+v+'" aria-pressed="false">'+esc(T('f'+v))+'</button>'; }).join('')+
     '</div></div>';
   const foot=el('footnote'); foot.hidden=false;
-  foot.textContent=T('privacy')+' · '+T('validUntil')+' '+ddmm(endDate());
+  foot.textContent=T('privacy')+' · '+T('validUntil')+' '+ddmm(endDate())+' · '+T('photoNote');
   el('wPrev').onclick=function(){ goWeek(selWeek-1); };
   el('wNext').onclick=function(){ goWeek(selWeek+1); };
-  el('days').addEventListener('click',function(e){ const b=e.target.closest('.day'); if(!b||b.disabled) return; selDate=b.dataset.d; renderDays(); renderMeals(); });
+  el('days').addEventListener('click',function(e){ const b=e.target.closest('.day'); if(!b||b.disabled) return; selDate=b.dataset.d; renderDays(); renderGoals(); renderMeals(); loadPhotos(selDate); });
+  el('phfile').addEventListener('change',onPhotoFile);
+  el('goals').addEventListener('click',onGoalClick);
   el('feel').addEventListener('click',onFeel);
   el('meals').addEventListener('input',onMealInput);
   el('meals').addEventListener('click',onChip);
-  el('meals').addEventListener('focusout',function(e){ if(e.target.tagName==='TEXTAREA') setTimeout(renderMealsIfIdle,0); });
-  renderDays(); renderMeals();
+  // Don't redraw when focus moves to a button in the list (📷, chips, tags): the redraw would swallow that tap.
+  el('meals').addEventListener('focusout',function(e){ if(e.target.tagName!=='TEXTAREA') return; const to=e.relatedTarget; if(to && to.tagName==='BUTTON' && to.closest('#meals')) return; setTimeout(renderMealsIfIdle,0); });
+  renderDays(); renderGoals(); renderMeals(); loadPhotos(selDate);
 }
 function goWeek(w){
   if(w<0||w>=D.weeks) return;
@@ -329,7 +387,7 @@ function goWeek(w){
   const last=addDays(first,6), cap=maxEditable();
   selDate = (w===Math.floor(diffDays(cap,D.start_date)/7)) ? cap : (last<cap?last:cap);
   if(selDate<first) selDate=first;
-  renderDays(); renderMeals();
+  renderDays(); renderGoals(); renderMeals(); loadPhotos(selDate);
 }
 function renderDays(){
   const first=addDays(D.start_date,selWeek*7);
@@ -342,7 +400,7 @@ function renderDays(){
   let h='';
   for(let i=0;i<7;i++){
     const d=addDays(first,i), f=filledCount(d);
-    const cls=['day', d===selDate?'sel':'', d===t?'today':'', f>=4?'full':(f>0||dayOf(d).feel!=null)?'part':''].join(' ');
+    const cls=['day', d===selDate?'sel':'', d===t?'today':'', f>=4?'full':(f>0||dayOf(d).feel!=null||dayOf(d).g)?'part':''].join(' ');
     h+='<button type="button" class="'+cls+'" data-d="'+d+'"'+(d>cap?' disabled':'')+'><span>'+esc(T('days')[dow(d)])+'</span><b>'+(+d.slice(8,10))+'</b><i></i></button>';
   }
   el('days').innerHTML=h;
@@ -359,9 +417,24 @@ function renderMeals(){
         '<button type="button" class="chip" data-k="'+k+'" data-q="same">'+esc(T('q_same'))+'</button>'+
         '<button type="button" class="chip" data-k="'+k+'" data-q="skip">'+esc(T('q_skip'))+'</button>'+
         '<button type="button" class="chip" data-k="'+k+'" data-q="out">'+esc(T('q_out'))+'</button></div>':'';
-    return '<div class="meal'+(has?' done':'')+'" data-k="'+k+'">'+
-      '<div class="meal-h"><label for="m-'+k+'"><span>'+esc(T('s_'+k))+'</span></label>'+(has?'<small>✓</small>':'')+'</div>'+
+    const pics=photosOf(selDate,k), nPh=Math.max(phCount(selDate,k),pics.length), done=has||nPh>0;
+    const ups=UPLOADING.filter(function(u){ return u.date===selDate && u.k===k; });
+    const gone=PHOTOS[selDate] ? Math.max(0,phCount(selDate,k)-pics.length) : 0;
+    let phHtml='';
+    if(pics.length||ups.length||gone||(!READONLY && nPh+ups.length<3)){
+      phHtml='<div class="phrow">'+
+        pics.map(function(p){ return '<button type="button" class="ph" data-ph="'+esc(p.id)+'" aria-label="'+esc(T('photo'))+'"><img src="'+esc(p.thumb)+'" alt=""></button>'; }).join('')+
+        ups.map(function(u){ return '<div class="ph up"><img src="'+esc(u.thumb)+'" alt=""><span>'+esc(T('photoUp'))+'</span></div>'; }).join('')+
+        (gone?'<span class="ph-gone">📷 '+gone+' '+esc(T(gone===1?'photoGone1':'photoGoneN'))+'</span>':'')+
+        (!READONLY && nPh+ups.length<3 ? '<button type="button" class="chip cam" data-cam="'+k+'">'+esc(T('photo'))+'</button>' : '')+
+      '</div>';
+    }
+    const errHtml=(PHERR && PHERR.date===selDate && PHERR.k===k)?'<div class="pherr" role="alert">'+esc(PHERR.msg)+'</div>':'';
+    const tags=(done||ups.length)?goalTagsHtml(k):'';   // «Είχε…;» only once the meal has something
+    return '<div class="meal'+(done?' done':'')+'" data-k="'+k+'">'+
+      '<div class="meal-h"><label for="m-'+k+'"><span>'+esc(T('s_'+k))+'</span></label>'+(done?'<small>✓</small>':'')+'</div>'+
       '<textarea id="m-'+k+'" data-k="'+k+'" rows="1" maxlength="600" placeholder="'+esc(READONLY?'':T('p_'+k))+'"'+(READONLY?' readonly':'')+'>'+esc(v)+'</textarea>'+
+      phHtml+errHtml+tags+
       chips+
       (c?'<div class="bubble"><span>'+esc(c.r||'💬')+'</span><span><b>'+esc(T('dietitian'))+':</b> '+esc(rLabel(c))+'</span></div>':'')+
     '</div>';
@@ -389,11 +462,17 @@ function onMealInput(e){
   const t=e.target; if(t.tagName!=='TEXTAREA'||READONLY) return;
   autoGrow(t);
   setMeal(selDate,t.dataset.k,t.value);
-  const box=t.closest('.meal'), has=!!t.value.trim();
+  const box=t.closest('.meal'), has=!!t.value.trim()||phCount(selDate,t.dataset.k)>0;
   box.classList.toggle('done',has);
   renderDays();
 }
 function onChip(e){
+  const cam=e.target.closest('[data-cam]');
+  if(cam){ if(READONLY) return; PHTARGET={date:selDate,k:cam.dataset.cam}; PHERR=null; const f=el('phfile'); f.value=''; f.click(); return; }
+  const ph=e.target.closest('.ph[data-ph]');
+  if(ph){ openPhoto(ph.dataset.ph); return; }
+  const tg=e.target.closest('.gtag');
+  if(tg){ if(READONLY) return; toggleMealGoal(tg.dataset.g,tg.dataset.k); return; }
   const b=e.target.closest('.chip'); if(!b||READONLY) return;
   const k=b.dataset.k, q=b.dataset.q;
   let v;
@@ -429,6 +508,7 @@ function queueSave(date){
 async function sendDay(date){
   const day=PENDING[date]; if(day===undefined) return;
   const payload={ meals:Object.assign({},day.meals||{}), feel:(day.feel==null?null:day.feel) };
+  if(day.g && Object.keys(day.g).length) payload.g=day.g;
   inflight++;
   let data,error;
   try{ ({data,error}=await sb.rpc('save_food_diary_day',{p_token:TOK,p_date:date,p_day:payload})); }catch(e){ error=e; }
@@ -454,6 +534,178 @@ let retryT=null;
 function scheduleRetry(){ clearTimeout(retryT); retryT=setTimeout(flushAll,15000); }
 function flushAll(){ Object.keys(PENDING).forEach(function(d){ clearTimeout(timers[d]); sendDay(d); }); }
 window.addEventListener('pagehide',function(){ storePending(PENDING); });
+/* ── 📷 photos ────────────────────────────────────────────────────────────
+   Full-size JPEG → private Storage bucket (upload only; the client can never list or read it).
+   A small thumbnail rides along to add_food_diary_photo, and that is all this page ever shows. */
+const PHOTOS={};            // date → [{id,slot,thumb,at}] (loaded per day)
+let UPLOADING=[];           // [{date,k,thumb}]
+let PHTARGET=null, PHERR=null;
+function photosOf(date,k){ return (PHOTOS[date]||[]).filter(function(p){ return p.slot===k; }); }
+async function loadPhotos(date){
+  const need=SLOTS.some(function(k){ return phCount(date,k)>0; });
+  if(!need){ PHOTOS[date]=PHOTOS[date]||[]; return; }
+  let data,error;
+  try{ ({data,error}=await sb.rpc('get_food_diary_photos',{p_token:TOK,p_date:date})); }catch(e){ error=e; }
+  if(error||!Array.isArray(data)) return;
+  PHOTOS[date]=data;
+  if(date===selDate) renderMealsIfIdle();
+}
+function loadImage(file){
+  return new Promise(function(res,rej){
+    const url=URL.createObjectURL(file), img=new Image();
+    img.onload=function(){ res({img:img,done:function(){ URL.revokeObjectURL(url); }}); };
+    img.onerror=function(){ URL.revokeObjectURL(url); rej(new Error('read')); };
+    img.src=url;
+  });
+}
+function shrink(img,max,q){
+  const w=img.naturalWidth||img.width, h=img.naturalHeight||img.height;
+  const s=Math.min(1,max/Math.max(w,h)), cw=Math.max(1,Math.round(w*s)), ch=Math.max(1,Math.round(h*s));
+  const cv=document.createElement('canvas'); cv.width=cw; cv.height=ch;
+  const cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cw,ch); cx.drawImage(img,0,0,cw,ch);
+  return cv;
+}
+function toBlob(cv,q){ return new Promise(function(res){ cv.toBlob(function(b){ res(b); },'image/jpeg',q); }); }
+function uuid4(){
+  if(window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  const b=new Uint8Array(16); crypto.getRandomValues(b); b[6]=(b[6]&15)|64; b[8]=(b[8]&63)|128;
+  const h=Array.from(b,function(x){ return x.toString(16).padStart(2,'0'); }).join('');
+  return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
+}
+async function onPhotoFile(e){
+  const file=e.target.files&&e.target.files[0], tgt=PHTARGET; PHTARGET=null;
+  if(!file||!tgt||READONLY) return;
+  if(photosOf(tgt.date,tgt.k).length+UPLOADING.filter(function(u){ return u.date===tgt.date&&u.k===tgt.k; }).length>=3){ PHERR={date:tgt.date,k:tgt.k,msg:T('photoMax')}; return renderMeals(); }
+  let im, big, thumb;
+  try{
+    im=await loadImage(file);
+    big=await toBlob(shrink(im.img,1280),0.72);
+    let tc=shrink(im.img,480), tq=0.62; thumb=tc.toDataURL('image/jpeg',tq);
+    while(thumb.length>80000 && tq>0.3){ tq-=0.12; thumb=tc.toDataURL('image/jpeg',tq); }
+    im.done();
+    if(!big) throw new Error('blob');
+  }catch(err){ PHERR={date:tgt.date,k:tgt.k,msg:T('photoRead')}; return renderMeals(); }
+  const up={date:tgt.date,k:tgt.k,thumb:thumb};
+  UPLOADING.push(up); PHERR=null; renderMeals(); pill(T('photoUp'));
+  const path=D.pid+'/'+uuid4()+'.jpg';
+  let ok=false, reason='';
+  try{
+    const r1=await sb.storage.from('food-diary-photos').upload(path,big,{contentType:'image/jpeg',upsert:false});
+    if(r1.error) throw r1.error;
+    const r2=await sb.rpc('add_food_diary_photo',{p_token:TOK,p_date:tgt.date,p_slot:tgt.k,p_path:path,p_thumb:thumb});
+    if(r2.error) throw r2.error;
+    ok=!!(r2.data&&r2.data.ok); reason=(r2.data&&r2.data.reason)||'';
+    if(ok){
+      (PHOTOS[tgt.date]=PHOTOS[tgt.date]||[]).push({id:r2.data.id,slot:tgt.k,thumb:thumb,at:new Date().toISOString()});
+      const day=Object.assign({},dayOf(tgt.date)); day.ph=Object.assign({},day.ph||{}); day.ph[tgt.k]=photosOf(tgt.date,tgt.k).length;
+      D.entries[tgt.date]=day;
+    }
+  }catch(err){ console.warn('[diary] photo',err); }
+  UPLOADING=UPLOADING.filter(function(u){ return u!==up; });
+  if(ok) pill(T('saved'));
+  else {
+    pill(T('offline'),true);
+    PHERR={date:tgt.date,k:tgt.k,msg:reason==='too_many'?T('photoMax'):T('photoErr')};
+    if(reason==='ended'){ READONLY=true; return render(); }
+  }
+  if(tgt.date===selDate){ renderMealsIfIdle(); renderDays(); }
+}
+function openPhoto(id){
+  const p=(PHOTOS[selDate]||[]).filter(function(x){ return x.id===id; })[0]; if(!p) return;
+  const auto=ddmm(addDays(String(p.at||todayD()).slice(0,10),30));
+  const ov=document.createElement('div'); ov.className='phview'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true');
+  ov.innerHTML='<img src="'+esc(p.thumb)+'" alt=""><p>'+esc(T('photoAuto'))+' '+esc(auto)+'</p><div class="row">'+
+    (READONLY?'':'<button type="button" class="del">'+esc(T('photoDel'))+'</button>')+
+    '<button type="button" class="cls">'+esc(T('photoClose'))+'</button></div>';
+  document.body.appendChild(ov);
+  const close=function(){ ov.remove(); document.removeEventListener('keydown',onKey); };
+  const onKey=function(e){ if(e.key==='Escape') close(); };
+  document.addEventListener('keydown',onKey);
+  ov.addEventListener('click',function(e){ if(e.target===ov) close(); });
+  ov.querySelector('.cls').onclick=close; ov.querySelector('.cls').focus();
+  const del=ov.querySelector('.del');
+  if(del) del.onclick=async function(){
+    if(!confirm(T('photoDelQ'))) return;
+    del.disabled=true;
+    let data,error;
+    try{ ({data,error}=await sb.rpc('remove_food_diary_photo',{p_token:TOK,p_id:id})); }catch(e){ error=e; }
+    if(error||!data||!data.ok){ del.disabled=false; pill(T('offline'),true); return; }
+    PHOTOS[selDate]=(PHOTOS[selDate]||[]).filter(function(x){ return x.id!==id; });
+    const day=Object.assign({},dayOf(selDate)); day.ph=Object.assign({},day.ph||{});
+    const n=photosOf(selDate,p.slot).length; if(n) day.ph[p.slot]=n; else delete day.ph[p.slot];
+    if(!Object.keys(day.ph).length) delete day.ph;
+    D.entries[selDate]=day;
+    close(); renderMeals(); renderDays(); pill(T('saved'));
+  };
+}
+
+/* ── 🎯 goals (set by the dietitian; ticks in entries[day].g) ─────────── */
+function gLabel(g){ return (L==='en'?(g.en||g.el):(g.el||g.en))||''; }
+function gTag(g){ return (L==='en'?(g.tag_en||g.tag_el):(g.tag_el||g.tag_en))||gLabel(g); }
+function gVal(date,g){ const v=((dayOf(date).g)||{})[g.id]; return v; }
+function gTarget(g){ return Math.max(1,+g.target||1); }
+// 2 = achieved, 1 = partly, 0 = nothing noted
+function gScore(date,g){
+  const v=gVal(date,g), t=gTarget(g);
+  if(g.kind==='meal'){ const n=Array.isArray(v)?v.length:0; return n>=t?2:(n>0?1:0); }
+  if(g.kind==='count'){ const n=+v||0; return n>=t?2:(n>0?1:0); }
+  return v?2:0;
+}
+function setGoalVal(g,v){
+  const day=Object.assign({},dayOf(selDate)); day.g=Object.assign({},day.g||{});
+  const empty=(v==null||v===0||v===false||(Array.isArray(v)&&!v.length));
+  if(empty) delete day.g[g.id]; else day.g[g.id]=v;
+  if(!Object.keys(day.g).length) delete day.g;
+  D.entries[selDate]=day; queueSave(selDate);
+}
+function renderGoals(){
+  const box=el('goals'); if(!box) return;
+  const goals=D.goals||[];
+  if(!goals.length){ box.innerHTML=''; return; }
+  const first=addDays(D.start_date,selWeek*7), cap=maxEditable();
+  box.innerHTML='<div class="goals"><h2>'+esc(T('goalsT'))+'</h2>'+
+    (D.goal_msg?'<div class="gmsg"><b>'+esc(T('dietitian'))+':</b> '+esc(D.goal_msg)+'</div>':'')+
+    goals.map(function(g){
+      const t=gTarget(g), v=gVal(selDate,g);
+      let dots='', hit=0;
+      for(let i=0;i<7;i++){ const d=addDays(first,i); const sc=d>cap?-1:gScore(d,g); if(sc===2) hit++; dots+='<i class="'+(sc===2?'y':sc===1?'p':'')+'"></i>'; }
+      let ctl;
+      if(g.kind==='count'){
+        const n=+v||0;
+        ctl='<div class="gctl"><button type="button" data-g="'+esc(g.id)+'" data-d="-1" aria-label="−"'+(READONLY||n<=0?' disabled':'')+'>−</button><b>'+n+'/'+t+'</b>'+
+          '<button type="button" data-g="'+esc(g.id)+'" data-d="1" aria-label="+"'+(READONLY?' disabled':'')+'>+</button></div>';
+      } else if(g.kind==='meal'){
+        const n=Array.isArray(v)?v.length:0;
+        ctl='<b class="'+(n>=t?'gok':'')+'" style="font-size:.85rem;font-variant-numeric:tabular-nums">'+n+'/'+t+' '+esc(T('goalMeals'))+'</b>';
+      } else {
+        ctl='<button type="button" class="gtog" data-g="'+esc(g.id)+'" aria-pressed="'+(v?'true':'false')+'"'+(READONLY?' disabled':'')+'>'+esc(T('goalDone'))+'</button>';
+      }
+      return '<div class="grow"><div class="gl">'+esc(g.icon||'🎯')+' '+esc(gLabel(g))+
+        '<small>'+esc(T('goalWeek'))+': '+hit+'/7</small><div class="gdots" aria-hidden="true">'+dots+'</div></div>'+ctl+'</div>';
+    }).join('')+'</div>';
+}
+function onGoalClick(e){
+  const b=e.target.closest('button[data-g]'); if(!b||READONLY) return;
+  const g=(D.goals||[]).filter(function(x){ return x.id===b.dataset.g; })[0]; if(!g) return;
+  if(g.kind==='count'){ const n=Math.max(0,Math.min(30,(+gVal(selDate,g)||0)+(+b.dataset.d))); setGoalVal(g,n); }
+  else setGoalVal(g,gVal(selDate,g)?null:1);
+  renderGoals(); renderDays();
+}
+function goalTagsHtml(k){
+  const gs=(D.goals||[]).filter(function(g){ return g.kind==='meal'; });
+  if(!gs.length) return '';
+  return '<div class="quick">'+gs.map(function(g){
+    const v=gVal(selDate,g), on=Array.isArray(v)&&v.indexOf(k)>=0;
+    return '<button type="button" class="gtag" data-g="'+esc(g.id)+'" data-k="'+k+'" aria-pressed="'+(on?'true':'false')+'"'+(READONLY?' disabled':'')+'>'+esc(g.icon||'🎯')+' '+esc(gTag(g))+'</button>';
+  }).join('')+'</div>';
+}
+function toggleMealGoal(id,k){
+  const g=(D.goals||[]).filter(function(x){ return x.id===id; })[0]; if(!g) return;
+  const v=gVal(selDate,g), arr=Array.isArray(v)?v.slice():[];
+  const i=arr.indexOf(k); if(i>=0) arr.splice(i,1); else arr.push(k);
+  setGoalVal(g,arr);
+  renderGoals(); renderMeals(); renderDays();
+}
 </script>
 </body>
 </html>

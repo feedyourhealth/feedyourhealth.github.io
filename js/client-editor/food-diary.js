@@ -36,6 +36,8 @@ function fdEnd(c){ return fdAdd(c.diaryStart, (c.diaryWeeks||4)*7-1); }
 function fdDayFilled(day){
   if(!day) return false;
   if(day.feel!=null) return true;
+  if(day.ph && Object.keys(day.ph).length) return true;
+  if(day.g && Object.keys(day.g).length) return true;
   var m=day.meals||{};
   return Object.keys(m).some(function(k){ return m[k] && String(m[k]).trim(); });
 }
@@ -65,9 +67,12 @@ function foodDiaryApplySummary(c,row){
     if(i>=0 && i<weeks){ wd[i]++; total++; }
   });
   c.diaryWeekDays=wd; c.diaryDays=total;
+  if(row.id) c.diaryId=row.id;
+  if(row.photo_count!=null) c.diaryPhotos=row.photo_count;
+  if(row.goals){ var gl=fdGoalLine(c,row.goals,ent); if(gl) c.diaryGoalLine=gl; else delete c.diaryGoalLine; }
   return foodDiarySig(c)!==before;
 }
-function foodDiarySig(c){ return [c.diaryStatus,c.diaryLastEntryAt||'',(c.diaryWeekDays||[]).join(',')].join('|'); }
+function foodDiarySig(c){ return [c.diaryStatus,c.diaryLastEntryAt||'',(c.diaryWeekDays||[]).join(','),c.diaryPhotos||0,c.diaryGoalLine||'',c.diaryId||''].join('|'); }
 function foodDiaryHasNew(c){ return !!(c && c.diaryLastEntryAt && (!c.diarySeenAt || c.diaryLastEntryAt>c.diarySeenAt)); }
 
 // ── message text (WhatsApp / email), el + en ─────────────────────────────────
@@ -101,6 +106,7 @@ function buildFoodDiaryCardHtml(c){
     line='Εβδομάδα '+Math.max(1,wk)+' από '+(c.diaryWeeks||4)+' · λήγει '+fdDM(fdEnd(c));
     extra=fdMiniWeeksHtml(c, wk-1);
     actions=fdCardBtn('👀 Άνοιγμα ημερολογίου','openFoodDiaryViewer()',true)
+      +fdCardBtn('🎯 Στόχοι','openFoodDiaryGoals()',false,'Έως 3 στόχοι που βλέπει και σημειώνει ο πελάτης')
       +fdCardBtn('📱 Λινκ / αποστολή','openFoodDiaryModal()',false)
       +fdCardBtn('⏹ Τερματισμός','endFoodDiaryConfirm()',false,'Το λινκ μένει μόνο για ανάγνωση');
   } else if(st==='ended'){
@@ -124,6 +130,7 @@ function buildFoodDiaryCardHtml(c){
     +'<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:#5a8a82;font-family:ui-monospace,Menlo,monospace;margin-bottom:10px">'
       +'<span style="width:8px;height:8px;border-radius:50%;background:'+dot+';flex:none"></span>'+esc(line)+'</div>'
     +extra
+    +(st!=='none'?fdCardExtraLines(c):'')
     +'<div style="display:flex;gap:6px;flex-wrap:wrap">'+actions+'</div>'
     +(st==='none'?'<div style="font-size:12px;color:#9fb5b0;margin-top:8px;line-height:1.45">Ο πελάτης γράφει με δικά του λόγια τι έφαγε, για 4 εβδομάδες. Εσύ το βλέπεις ανά εβδομάδα και σχολιάζεις.</div>':'')
     +'</div></div>';
@@ -270,7 +277,25 @@ function fdInjectCss(){
     +'.fd-react{display:flex;gap:6px;flex-wrap:wrap}'
     +'.fd-react button{font:inherit;font-size:12px;border:1px solid var(--border-light);background:var(--card-bg);color:var(--text-strong);border-radius:99px;padding:3px 11px;cursor:pointer}'
     +'.fd-react button.on{border-color:#2b6cb0;background:#e8f1fb;color:#2b6cb0}'
-    +'body.dark-mode .fd-react button.on{background:#1d2b3a;color:#8db8e3;border-color:#8db8e3}';
+    +'body.dark-mode .fd-react button.on{background:#1d2b3a;color:#8db8e3;border-color:#8db8e3}'
+    +'.fd-th{display:flex;gap:3px;flex-wrap:wrap;margin-top:4px}'
+    +'.fd-th img{width:38px;height:38px;object-fit:cover;border-radius:6px;border:1px solid var(--border-light);display:block}'
+    +'.fd-gone{font-size:11px;color:var(--text-muted);font-style:italic;display:block;margin-top:3px}'
+    +'.fd-big{display:flex;gap:8px;flex-wrap:wrap}'
+    +'.fd-big button{padding:0;border:1px solid var(--border-light);border-radius:10px;overflow:hidden;cursor:zoom-in;background:none}'
+    +'.fd-big img{width:150px;height:150px;object-fit:cover;display:block}'
+    +'.fd-tbl tr.goal td.slot{color:var(--teal)}'
+    +'.fd-tbl td.g2{background:var(--success-tint);color:var(--good);font-weight:700;text-align:center}'
+    +'.fd-tbl td.g1{background:#fff4e0;color:#a15c00;font-weight:700;text-align:center}'
+    +'body.dark-mode .fd-tbl td.g1{background:#3a2c14;color:#d6a24d}'
+    +'.fd-tbl td.g0{color:var(--text-muted);text-align:center}'
+    +'#fd-lb{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:100002;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px;cursor:zoom-out}'
+    +'#fd-lb img{max-width:96vw;max-height:84vh;border-radius:10px}'
+    +'#fd-lb div{color:#dfe9e6;font-size:13px}'
+    +'.fd-gl-chip{font:inherit;font-size:12.5px;border:1px solid var(--border-light);background:var(--card-bg);color:var(--text-strong);border-radius:99px;padding:5px 12px;cursor:pointer}'
+    +'.fd-gl-chip:disabled{opacity:.4;cursor:default}'
+    +'.fd-gl-row{display:flex;gap:8px;align-items:center;border:1px solid var(--border-light);border-radius:10px;padding:8px 10px}'
+    +'.fd-gl-row input[type=number]{width:56px;font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--border-light);border-radius:6px;background:var(--card-bg);color:var(--text-strong)}';
   document.head.appendChild(s);
 }
 function openFoodDiaryViewer(){
@@ -287,10 +312,11 @@ function openFoodDiaryViewer(){
     row.entries=row.entries||{}; row.comments=row.comments||{}; row.notes=row.notes||{};
     var today=foodDiaryTodayStr();
     var wk=Math.floor(fdDiff(today>fdEnd(c)?fdEnd(c):today, c.diaryStart)/7);
-    FD_VIEW={c:c,row:row,week:Math.max(0,Math.min(wk,(c.diaryWeeks||4)-1)),cell:null,draftR:null};
+    FD_VIEW={c:c,row:row,week:Math.max(0,Math.min(wk,(c.diaryWeeks||4)-1)),cell:null,draftR:null,photos:{}};
     c.diarySeenAt=new Date().toISOString();
     try{ save(); }catch(e){}
     fdRenderViewer();
+    fdLoadWeekPhotos();
   });
 }
 function closeFoodDiaryViewer(){
@@ -314,6 +340,8 @@ function fdRenderViewer(){
       +'<div style="font-size:12px;color:var(--text-muted)">'+fdDM(c.diaryStart)+' – '+fdDM(fdEnd(c))+(st==='ended'?' · ολοκληρώθηκε':'')+'</div></div>'
       +'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
         +'<span class="fd-pill ok">'+(c.diaryDays||0)+'/'+(n*7)+' μέρες</span><span class="fd-pill">'+nCm+' σχόλια</span>'
+        +(row.photo_count?'<span class="fd-pill">📷 '+row.photo_count+'</span>':'')
+        +(st==='active'?'<button class="btn" style="font-size:12px" onclick="openFoodDiaryGoals()">🎯 Στόχοι</button>':'')
         +'<button class="btn" style="font-size:12px" onclick="fdReload(this)" title="Φέρε ό,τι έγραψε στο μεταξύ">↻ Ανανέωση</button>'
         +'<button class="btn" style="font-size:12px" onclick="closeFoodDiaryViewer()">✕ Κλείσιμο</button>'
       +'</div></div>'
@@ -327,7 +355,7 @@ function fdRenderViewer(){
     +'</div>';
   document.getElementById('fd-wtabs').onclick=function(e){
     var b=e.target.closest('.fd-wtab'); if(!b||b.disabled) return;
-    fdFlushNotes(); V.week=+b.dataset.w; V.cell=null; V.draftR=null; fdRenderViewer();
+    fdFlushNotes(); V.week=+b.dataset.w; V.cell=null; V.draftR=null; fdRenderViewer(); fdLoadWeekPhotos();
   };
   var nt=document.getElementById('fd-notes');
   nt.value=row.notes[String(V.week)]||'';
@@ -343,11 +371,27 @@ function fdRenderTable(){
     h+='<tr><td class="slot">'+s[1]+'</td>'+days.map(function(d){
       if(d>today) return '<td class="fut"></td>';
       var m=((row.entries[d]||{}).meals)||{}, v=m[s[0]]||'', id=d+'|'+s[0], cm=row.comments[id];
-      return '<td class="cell'+(String(v).trim()?'':' empty')+(V.cell===id?' sel':'')+'" data-c="'+id+'" tabindex="0">'
-        +(String(v).trim()?esc(v):'·')+(cm?'<span class="fd-mk">'+esc(cm.r||'💬')+'</span>':'')+'</td>';
+      var pics=fdPhotosOf(d,s[0]), nPh=fdPhCount(row,d,s[0]), has=String(v).trim()||nPh>0;
+      var gone=(V.photos && V.photos.__loaded)?Math.max(0,nPh-pics.length):0;
+      return '<td class="cell'+(has?'':' empty')+(V.cell===id?' sel':'')+'" data-c="'+id+'" tabindex="0">'
+        +(String(v).trim()?esc(v):(nPh?'':'·'))+(cm?'<span class="fd-mk">'+esc(cm.r||'💬')+'</span>':'')
+        +(pics.length?'<span class="fd-th">'+pics.map(function(p){ return '<img src="'+esc(p.thumb)+'" alt="φωτογραφία">'; }).join('')+'</span>'
+          :(nPh && !(V.photos&&V.photos.__loaded)?'<span class="fd-gone">📷 '+nPh+'</span>':''))
+        +(gone?'<span class="fd-gone">📷 '+gone+' σβήστηκ'+(gone===1?'ε':'αν')+' (30 μέρες)</span>':'')
+        +'</td>';
     }).join('')+'</tr>';
   });
   h+='<tr><td class="slot">Η μέρα</td>'+days.map(function(d){ var f=(row.entries[d]||{}).feel; return '<td>'+(f!=null&&FD_FEEL[f]?FD_FEEL[f]:'')+'</td>'; }).join('')+'</tr>';
+  (row.goals||[]).forEach(function(g){
+    var hit=0, past=0;
+    var cells=days.map(function(d){
+      if(d>today) return '<td class="fut"></td>';
+      past++;
+      var sc=fdGoalScore((row.entries[d]||{}),g); if(sc===2) hit++;
+      return '<td class="g'+sc+'">'+fdGoalCellTxt((row.entries[d]||{}),g)+'</td>';
+    }).join('');
+    h+='<tr class="goal"><td class="slot" title="'+esc(fdGoalLabel(g))+'">'+esc(g.icon||'🎯')+' '+esc(fdGoalShort(g))+'<br><span style="font-weight:400;font-variant-numeric:tabular-nums">'+hit+'/'+past+' μέρες</span></td>'+cells+'</tr>';
+  });
   var t=document.getElementById('fd-tbl'); t.innerHTML=h;
   var pick=function(td){ fdFlushNotes(); V.cell=td.dataset.c; V.draftR=(V.row.comments[V.cell]||{}).r||null; fdRenderTable(); fdRenderSel(); };
   t.onclick=function(e){ var td=e.target.closest('td.cell'); if(td) pick(td); };
@@ -364,7 +408,8 @@ function fdRenderSel(){
   var v=(((V.row.entries[d]||{}).meals)||{})[k]||'';
   var cm=V.row.comments[V.cell]||{};
   box.innerHTML='<span class="fd-lbl">'+FD_DAYS[fdDow(d)]+' '+fdDM(d)+' · '+lab+'</span>'
-    +'<div style="font-size:14px;white-space:pre-wrap">'+(String(v).trim()?esc(v):'<span style="color:var(--text-muted)">Δεν έχει γράψει κάτι.</span>')+'</div>'
+    +'<div style="font-size:14px;white-space:pre-wrap">'+(String(v).trim()?esc(v):'<span style="color:var(--text-muted)">'+(fdPhCount(V.row,d,k)?'Μόνο φωτογραφία, χωρίς κείμενο.':'Δεν έχει γράψει κάτι.')+'</span>')+'</div>'
+    +fdSelPhotosHtml(d,k)
     +'<div class="fd-react" id="fd-react">'+FD_REACT.map(function(r){ return '<button type="button" data-r="'+r[0]+'" class="'+(V.draftR===r[0]?'on':'')+'">'+r[0]+' '+r[1]+'</button>'; }).join('')+'</div>'
     +'<div style="display:flex;flex-direction:column;gap:5px"><span style="font-size:12px;color:var(--text-muted)">Έτοιμες συμβουλές'+(foodDiaryLangFor(V.c)==='en'?' (γράφονται στα αγγλικά, όπως το λινκ)':'')+'</span>'
       +'<div class="fd-react fd-tips" id="fd-tips">'+FD_TIPS.map(function(t,i){ return '<button type="button" data-i="'+i+'">'+t[0]+' '+esc(t[1])+'</button>'; }).join('')+'</div></div>'
@@ -374,6 +419,8 @@ function fdRenderSel(){
       +(V.row.comments[V.cell]?'<button class="btn" style="font-size:12.5px;color:#c0392b" id="fd-cmt-del">Διαγραφή</button>':'')
       +'<span style="font-size:12px;color:var(--text-muted)" id="fd-cmt-st"></span>'
     +'</div>';
+  var bigs=document.getElementById('fd-big');
+  if(bigs) bigs.onclick=function(e){ var b=e.target.closest('button[data-p]'); if(b) fdOpenPhoto(b.dataset.p, b.dataset.at); };
   document.getElementById('fd-react').onclick=function(e){
     var b=e.target.closest('button'); if(!b) return;
     V.draftR=(V.draftR===b.dataset.r)?null:b.dataset.r;
@@ -431,6 +478,217 @@ function fdReload(btn){
       row.entries=row.entries||{}; row.comments=row.comments||{}; row.notes=row.notes||{};
       FD_VIEW.row=row; V.c.diarySeenAt=new Date().toISOString(); try{ save(); }catch(e){}
     }
-    fdRenderViewer();
+    fdRenderViewer(); fdLoadWeekPhotos();
   });
 }
+
+// ── 📷 φωτογραφίες γευμάτων (σβήνονται μετά από 30 μέρες) ─────────────────────
+// entries[day].ph = {slot:n} (γράφεται από τη βάση)· οι γραμμές food_diary_photo φέρνουν τη μικρογραφία.
+// Αν το ph λέει 2 αλλά δεν υπάρχουν γραμμές → σβήστηκαν από τον νυχτερινό καθαρισμό (30 μέρες).
+var FD_PHOTO_DAYS=30;
+function fdPhCount(row,d,k){ var ph=((row.entries[d]||{}).ph)||{}; return +ph[k]||0; }
+function fdPhotosOf(d,k){ var V=FD_VIEW; return ((V&&V.photos&&V.photos[d])||[]).filter(function(p){ return p.slot===k; }); }
+function fdLoadWeekPhotos(){
+  var V=FD_VIEW; if(!V || !window.Cloud || !window.Cloud.fetchFoodDiaryPhotos) return;
+  var from=fdAdd(V.c.diaryStart,V.week*7), to=fdAdd(from,6), wk=V.week;
+  var any=false; for(var i=0;i<7;i++){ var ph=((V.row.entries[fdAdd(from,i)]||{}).ph); if(ph && Object.keys(ph).length) any=true; }
+  if(!any){ V.photos={__loaded:true}; return; }
+  window.Cloud.fetchFoodDiaryPhotos(V.c,from,to).then(function(rows){
+    if(FD_VIEW!==V || V.week!==wk) return;
+    var by={__loaded:true}; (rows||[]).forEach(function(r){ var d=String(r.day).slice(0,10); (by[d]=by[d]||[]).push(r); });
+    V.photos=by;
+    fdRenderTable(); fdRenderSel();
+  });
+}
+function fdSelPhotosHtml(d,k){
+  var V=FD_VIEW, pics=fdPhotosOf(d,k), n=fdPhCount(V.row,d,k);
+  if(!pics.length && !n) return '';
+  var gone=(V.photos&&V.photos.__loaded)?Math.max(0,n-pics.length):0;
+  return '<div class="fd-big" id="fd-big">'+pics.map(function(p){
+      return '<button type="button" data-p="'+esc(p.path)+'" data-at="'+esc(p.created_at||'')+'" title="Μεγέθυνση"><img src="'+esc(p.thumb)+'" alt="φωτογραφία γεύματος"></button>';
+    }).join('')+'</div>'
+    +(gone?'<span class="fd-gone">📷 '+gone+(gone===1?' φωτογραφία σβήστηκε':' φωτογραφίες σβήστηκαν')+' αυτόματα (30 μέρες)</span>'
+      :(pics.length?'<span style="font-size:12px;color:var(--text-muted)">Κλικ για πλήρες μέγεθος · σβήνονται αυτόματα 30 μέρες μετά το ανέβασμα.</span>':''));
+}
+function fdOpenPhoto(path,at){
+  var lb=document.getElementById('fd-lb'); if(lb) lb.remove();
+  lb=document.createElement('div'); lb.id='fd-lb';
+  var del=at?fdDM(fdAdd(String(at).slice(0,10),FD_PHOTO_DAYS)):'';
+  lb.innerHTML='<div>Φόρτωση…</div>';
+  var close=function(){ lb.remove(); document.removeEventListener('keydown',onKey,true); };
+  var onKey=function(e){ if(e.key==='Escape'){ e.stopPropagation(); close(); } };
+  document.addEventListener('keydown',onKey,true);
+  lb.onclick=close;
+  document.body.appendChild(lb);
+  window.Cloud.downloadFoodDiaryPhoto(path).then(function(url){
+    if(!document.body.contains(lb)) return;
+    lb.innerHTML='<img src="'+esc(url)+'" alt="φωτογραφία γεύματος"><div>'+(del?'Σβήνεται αυτόματα στις '+del+' · ':'')+'κλικ για κλείσιμο</div>';
+  }).catch(function(e){
+    if(document.body.contains(lb)) lb.innerHTML='<div>❌ '+esc(e.message||'Η φωτογραφία δεν κατέβηκε.')+'</div>';
+  });
+}
+
+// ── 🎯 στόχοι μέσα στο ημερολόγιο ──────────────────────────────────────────────
+// food_diary.goals = έως 3 · kind: 'day' (Ναι/Όχι τη μέρα), 'count' (μετρητής με στόχο), 'meal' (ετικέτα
+// «Είχε…;» σε κάθε γεύμα, στόχος = πόσα γεύματα). Ο πελάτης σημειώνει στο entries[day].g[id].
+var FD_GOAL_MAX=3;
+var FD_GOAL_PRESETS=[
+  {id:'protein', icon:'🥩', kind:'meal',  target:3, el:'Πρωτεΐνη σε κάθε κύριο γεύμα', en:'Protein at every main meal', tag_el:'Είχε πρωτεΐνη', tag_en:'Had protein', short:'Πρωτεΐνη'},
+  {id:'fruit',   icon:'🍎', kind:'count', target:2, el:'Φρούτα την ημέρα',            en:'Fruit a day',                short:'Φρούτα'},
+  {id:'veg',     icon:'🥗', kind:'meal',  target:2, el:'Λαχανικά ή σαλάτα στα γεύματα', en:'Vegetables or salad with meals', tag_el:'Είχε λαχανικά', tag_en:'Had vegetables', short:'Λαχανικά'},
+  {id:'water',   icon:'💧', kind:'count', target:8, el:'Ποτήρια νερό',                en:'Glasses of water',           short:'Νερό'},
+  {id:'bfast',   icon:'🍳', kind:'day',   target:1, el:'Πρωινό κάθε μέρα',            en:'Breakfast every day',        short:'Πρωινό'},
+  {id:'nosweet', icon:'🍫', kind:'day',   target:1, el:'Μέρα χωρίς γλυκό',            en:'A day without sweets',       short:'Χωρίς γλυκό'},
+  {id:'nolate',  icon:'🌙', kind:'day',   target:1, el:'Χωρίς τσιμπολόγημα μετά το βραδινό', en:'No snacking after dinner', short:'Όχι βράδυ'},
+  {id:'walk',    icon:'🚶', kind:'day',   target:1, el:'Περπάτημα 30 λεπτά',          en:'30-minute walk',             short:'Περπάτημα'}
+];
+var FD_GOAL_KINDS={day:'Ναι/Όχι τη μέρα', count:'Μετρητής', meal:'Ανά γεύμα'};
+var FD_GOAL_MSGS=[
+  {el:'Πάμε σιγά σιγά — ένας μικρός στόχος τη φορά 💪', en:'Step by step — one small goal at a time 💪'},
+  {el:'Σημείωνε κάθε μέρα, ακόμα κι αν δεν τα κατάφερες.', en:'Tick it every day, even when it didn’t work out.'},
+  {el:'Μπράβο για την πρόοδο! Συνεχίζουμε έτσι.', en:'Well done on your progress! Keep it up.'}
+];
+function fdGoalLabel(g){ return g.el||g.en||''; }
+function fdGoalShort(g){ if(g.short) return g.short; var t=fdGoalLabel(g); return t.length>16?t.slice(0,15)+'…':t; }
+function fdGoalTarget(g){ return Math.max(1,+g.target||1); }
+function fdGoalScore(day,g){
+  var v=((day&&day.g)||{})[g.id], t=fdGoalTarget(g);
+  if(g.kind==='meal'){ var n=Array.isArray(v)?v.length:0; return n>=t?2:(n>0?1:0); }
+  if(g.kind==='count'){ var c=+v||0; return c>=t?2:(c>0?1:0); }
+  return v?2:0;
+}
+function fdGoalCellTxt(day,g){
+  var v=((day&&day.g)||{})[g.id], t=fdGoalTarget(g), sc=fdGoalScore(day,g);
+  if(g.kind==='meal'){ var n=Array.isArray(v)?v.length:0; return n?(n+'/'+t):'·'; }
+  if(g.kind==='count'){ var c=+v||0; return c?(c+'/'+t):'·'; }
+  return sc===2?'✓':'·';
+}
+// «Πρωτεΐνη 5/7 · Φρούτα 3/7» για την τρέχουσα (ή την τελευταία) εβδομάδα — μπαίνει στην κάρτα.
+function fdGoalWeekStats(c,goals,ent,w){
+  var today=foodDiaryTodayStr(), first=fdAdd(c.diaryStart,w*7);
+  return (goals||[]).map(function(g){
+    var hit=0, past=0;
+    for(var i=0;i<7;i++){ var d=fdAdd(first,i); if(d>today) break; past++; if(fdGoalScore(ent[d]||{},g)===2) hit++; }
+    return {g:g,hit:hit,past:past};
+  });
+}
+function fdGoalLine(c,goals,ent){
+  if(!goals || !goals.length || !c.diaryStart) return '';
+  var n=c.diaryWeeks||4, w=Math.max(0,Math.min(n-1,Math.floor(fdDiff(foodDiaryTodayStr(),c.diaryStart)/7)));
+  return fdGoalWeekStats(c,goals,ent||{},w).map(function(s){ return (s.g.icon||'🎯')+' '+fdGoalShort(s.g)+' '+s.hit+'/'+s.past; }).join(' · ');
+}
+function fdCardExtraLines(c){
+  var out='';
+  if(c.diaryPhotos) out+='<div style="font-size:12.5px;color:#5a8a82;margin:-2px 0 6px">📷 '+c.diaryPhotos+' φωτογραφί'+(c.diaryPhotos===1?'α':'ες')+' <span style="color:#9fb5b0">· σβήνονται μετά από 30 μέρες</span></div>';
+  if(c.diaryGoalLine) out+='<div style="font-size:12.5px;color:#5a8a82;margin:-2px 0 10px">'+esc(c.diaryGoalLine)+' <span style="color:#9fb5b0">μέρες αυτή την εβδ.</span></div>';
+  return out;
+}
+
+// Modal «🎯 Στόχοι»
+var FD_GOALS_EDIT=null;   // {c, goals, msg, ent}
+function openFoodDiaryGoals(){
+  var c=(FD_VIEW&&FD_VIEW.c)||getC(); if(!c || !c.diaryToken) return;
+  if(!window.Cloud || !window.Cloud.enabled || !window.Cloud.user){ showErrorToast('Πρέπει να είσαι συνδεδεμένος στο cloud.'); return; }
+  if(foodDiaryState(c)!=='active'){ showErrorToast('Οι στόχοι μπαίνουν μόνο σε ενεργό ημερολόγιο.'); return; }
+  fdInjectCss();
+  var go=function(row){
+    if(!row){ showErrorToast('Δεν βρέθηκε το ημερολόγιο στη βάση.'); return; }
+    FD_GOALS_EDIT={c:c, goals:JSON.parse(JSON.stringify(row.goals||[])), msg:row.goal_msg||'', ent:row.entries||{}};
+    fdRenderGoalsModal();
+  };
+  if(FD_VIEW && FD_VIEW.c===c) go(FD_VIEW.row);
+  else window.Cloud.fetchFoodDiary(c).then(go);
+}
+function fdGoalSuccessNote(c,g,ent){
+  // πέτυχε ≥5/7 σε 2 ολόκληρες εβδομάδες στη σειρά (τις 2 τελευταίες που έκλεισαν)
+  var w=Math.floor(fdDiff(foodDiaryTodayStr(),c.diaryStart)/7);
+  if(w<2) return '';
+  var ok=[w-1,w-2].every(function(x){ var s=fdGoalWeekStats(c,[g],ent,x)[0]; return s.past===7 && s.hit>=5; });
+  return ok?'<div style="font-size:12px;color:#2e7d32;margin-top:3px">✓ Πέτυχε 2 εβδομάδες στη σειρά — ώρα για νέο στόχο;</div>':'';
+}
+function fdRenderGoalsModal(){
+  var E=FD_GOALS_EDIT; if(!E) return;
+  var ov=document.getElementById('fd-goals-overlay');
+  if(!ov){
+    ov=document.createElement('div'); ov.id='fd-goals-overlay';
+    ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100001;display:flex;align-items:center;justify-content:center;padding:18px';
+    ov.onclick=function(e){ if(e.target===ov) fdCloseGoals(); };
+    document.body.appendChild(ov);
+  }
+  var lg=foodDiaryLangFor(E.c), full=E.goals.length>=FD_GOAL_MAX;
+  var have={}; E.goals.forEach(function(g){ have[g.id]=1; });
+  var w=Math.max(0,Math.min((E.c.diaryWeeks||4)-1,Math.floor(fdDiff(foodDiaryTodayStr(),E.c.diaryStart)/7)));
+  var stats=fdGoalWeekStats(E.c,E.goals,E.ent,w);
+  ov.innerHTML='<div style="background:var(--card-bg);color:var(--text-strong);border-radius:16px;max-width:560px;width:100%;padding:22px;box-shadow:0 10px 40px rgba(0,0,0,.25);max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:14px">'
+    +'<div><div style="font-size:18px;font-weight:700;color:var(--teal)">🎯 Στόχοι ημερολογίου</div>'
+      +'<div style="font-size:13px;color:var(--text-muted)">'+esc(E.c.name||'')+' · έως '+FD_GOAL_MAX+' στόχοι. Ο πελάτης τους βλέπει πάνω από τα γεύματα και τους σημειώνει κάθε μέρα.'+(lg==='en'?' Το λινκ είναι στα αγγλικά — οι έτοιμοι στόχοι εμφανίζονται στα αγγλικά, τους δικούς σου γράψ\' τους στα αγγλικά.':'')+'</div></div>'
+    +'<div style="display:flex;flex-direction:column;gap:6px"><span class="fd-lbl">Ενεργοί στόχοι</span>'
+      +(E.goals.length?E.goals.map(function(g,i){
+        var st=stats[i];
+        return '<div class="fd-gl-row"><span style="font-size:18px">'+esc(g.icon||'🎯')+'</span>'
+          +'<div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13.5px">'+esc(fdGoalLabel(g))+'</div>'
+            +'<div style="font-size:12px;color:var(--text-muted)">'+FD_GOAL_KINDS[g.kind||'day']
+              +(g.kind==='day'?'':' · στόχος <input type="number" min="1" max="'+(g.kind==='meal'?6:30)+'" value="'+fdGoalTarget(g)+'" data-t="'+i+'"> '+(g.kind==='meal'?'γεύματα':'τη μέρα'))
+              +(st?' · αυτή την εβδ. <b>'+st.hit+'/'+st.past+'</b> μέρες':'')+'</div>'
+            +fdGoalSuccessNote(E.c,g,E.ent)+'</div>'
+          +'<button class="btn" style="font-size:12px;color:#c0392b" data-rm="'+i+'" title="Αφαίρεση στόχου">✕</button></div>';
+      }).join(''):'<div style="font-size:13px;color:var(--text-muted)">Κανένας ακόμα — διάλεξε από κάτω.</div>')
+    +'</div>'
+    +'<div style="display:flex;flex-direction:column;gap:6px"><span class="fd-lbl">Έτοιμοι στόχοι</span><div style="display:flex;gap:6px;flex-wrap:wrap" id="fd-gl-presets">'
+      +FD_GOAL_PRESETS.map(function(p,i){ return '<button type="button" class="fd-gl-chip" data-p="'+i+'"'+(have[p.id]||full?' disabled':'')+'>'+p.icon+' '+esc(p.el)+(p.kind==='day'?'':' ('+p.target+')')+'</button>'; }).join('')
+    +'</div></div>'
+    +'<div style="display:flex;flex-direction:column;gap:6px"><span class="fd-lbl">+ Δικός μου στόχος</span>'
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
+        +'<input id="fd-gl-txt" maxlength="60" placeholder="π.χ. Όσπρια 2 φορές την εβδομάδα" style="flex:1;min-width:200px;font:inherit;font-size:13px;padding:7px 9px;border:1px solid var(--border-light);border-radius:8px;background:var(--card-bg);color:var(--text-strong)"'+(full?' disabled':'')+'>'
+        +'<select id="fd-gl-kind" style="font:inherit;font-size:13px;padding:6px;border:1px solid var(--border-light);border-radius:8px;background:var(--card-bg);color:var(--text-strong)"'+(full?' disabled':'')+'>'
+          +'<option value="day">Ναι/Όχι τη μέρα</option><option value="count">Μετρητής</option><option value="meal">Ανά γεύμα</option></select>'
+        +'<input id="fd-gl-target" type="number" min="1" max="30" value="2" title="Στόχος (για μετρητή / ανά γεύμα)" style="width:56px;font:inherit;font-size:13px;padding:6px;border:1px solid var(--border-light);border-radius:8px;background:var(--card-bg);color:var(--text-strong)"'+(full?' disabled':'')+'>'
+        +'<button class="btn" id="fd-gl-add" style="font-size:12.5px"'+(full?' disabled':'')+'>Προσθήκη</button>'
+      +'</div>'
+      +'<div style="font-size:12px;color:var(--text-muted);line-height:1.45">Ναι/Όχι: ο πελάτης πατά «✓ Το έκανα». Μετρητής: πατά + (π.χ. 2 φρούτα). Ανά γεύμα: σε κάθε γεύμα εμφανίζεται ετικέτα «Είχε…;» και μετράει πόσα γεύματα το είχαν.</div>'
+      +(full?'<div style="font-size:12px;color:#a15c00">Έχεις ήδη '+FD_GOAL_MAX+' στόχους — αφαίρεσε έναν για να βάλεις άλλον.</div>':'')
+    +'</div>'
+    +'<div style="display:flex;flex-direction:column;gap:6px"><span class="fd-lbl">Μήνυμα στον πελάτη (προαιρετικό)</span>'
+      +'<textarea id="fd-gl-msg" maxlength="200" style="width:100%;box-sizing:border-box;font:inherit;font-size:13px;border:1px solid var(--border-light);border-radius:8px;padding:8px;background:var(--card-bg);color:var(--text-strong);min-height:54px" placeholder="Εμφανίζεται κάτω από τους στόχους στο λινκ.">'+esc(E.msg)+'</textarea>'
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap" id="fd-gl-msgs">'+FD_GOAL_MSGS.map(function(m,i){ return '<button type="button" class="fd-gl-chip" data-m="'+i+'">'+esc(m[lg]||m.el)+'</button>'; }).join('')+'</div>'
+    +'</div>'
+    +'<div style="display:flex;gap:8px;justify-content:flex-end;align-items:center"><span id="fd-gl-st" style="font-size:12px;color:var(--text-muted);margin-right:auto"></span>'
+      +'<button class="btn" onclick="fdCloseGoals()">Άκυρο</button><button class="btn primary" id="fd-gl-save">Αποθήκευση</button></div>'
+    +'</div>';
+  var keepMsg=function(){ var m=document.getElementById('fd-gl-msg'); if(m) E.msg=m.value; };
+  ov.querySelectorAll('[data-rm]').forEach(function(b){ b.onclick=function(){ keepMsg(); E.goals.splice(+b.dataset.rm,1); fdRenderGoalsModal(); }; });
+  ov.querySelectorAll('input[data-t]').forEach(function(inp){ inp.onchange=function(){ var g=E.goals[+inp.dataset.t]; var mx=g.kind==='meal'?6:30; g.target=Math.max(1,Math.min(mx,Math.round(+inp.value||1))); inp.value=g.target; }; });
+  document.getElementById('fd-gl-presets').onclick=function(e){
+    var b=e.target.closest('button[data-p]'); if(!b||b.disabled) return; keepMsg();
+    var p=FD_GOAL_PRESETS[+b.dataset.p], g={}; Object.keys(p).forEach(function(k){ g[k]=p[k]; });
+    E.goals.push(g); fdRenderGoalsModal();
+  };
+  document.getElementById('fd-gl-add').onclick=function(){
+    var t=(document.getElementById('fd-gl-txt').value||'').trim(); if(!t){ document.getElementById('fd-gl-txt').focus(); return; }
+    keepMsg();
+    var kind=document.getElementById('fd-gl-kind').value, tg=Math.max(1,Math.min(kind==='meal'?6:30,Math.round(+document.getElementById('fd-gl-target').value||1)));
+    E.goals.push({id:'c'+Date.now().toString(36), icon:'🎯', kind:kind, target:kind==='day'?1:tg, el:t, en:t, tag_el:t, tag_en:t});
+    fdRenderGoalsModal();
+  };
+  document.getElementById('fd-gl-msgs').onclick=function(e){
+    var b=e.target.closest('button[data-m]'); if(!b) return;
+    var m=FD_GOAL_MSGS[+b.dataset.m]; document.getElementById('fd-gl-msg').value=m[lg]||m.el;
+  };
+  document.getElementById('fd-gl-save').onclick=function(){
+    keepMsg();
+    var btn=this; btn.disabled=true;
+    var goals=E.goals.slice(0,FD_GOAL_MAX).map(function(g){ var o={}; ['id','icon','kind','target','el','en','tag_el','tag_en','short'].forEach(function(k){ if(g[k]!=null) o[k]=g[k]; }); return o; });
+    var msg=(E.msg||'').trim().slice(0,200);
+    window.Cloud.saveFoodDiaryField(E.c,'goals',goals).then(function(){
+      return window.Cloud.saveFoodDiaryField(E.c,'goal_msg',msg);
+    }).then(function(){
+      var gl=fdGoalLine(E.c,goals,E.ent); if(gl) E.c.diaryGoalLine=gl; else delete E.c.diaryGoalLine;
+      try{ save(); }catch(e){}
+      if(FD_VIEW && FD_VIEW.c===E.c){ FD_VIEW.row.goals=goals; FD_VIEW.row.goal_msg=msg; fdRenderViewer(); }
+      fdCloseGoals();
+      if(!FD_VIEW && typeof renderMain==='function') renderMain();
+      showSuccessToast('🎯 Οι στόχοι αποθηκεύτηκαν — ο πελάτης τους βλέπει στο ημερολόγιο.');
+    }).catch(function(e){ btn.disabled=false; showErrorToast(e.message||'Δεν αποθηκεύτηκαν.'); });
+  };
+}
+function fdCloseGoals(){ var ov=document.getElementById('fd-goals-overlay'); if(ov) ov.remove(); FD_GOALS_EDIT=null; }

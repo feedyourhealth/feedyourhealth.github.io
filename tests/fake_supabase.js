@@ -29,6 +29,9 @@
       if(this.op==='delete'&&this.f.token) delete S.shared[this.f.token];
     }
     if(this.t==='food_diary') return fdExec(this,S);
+    if(this.t==='food_diary_photo' && this.op==='select'){
+      return {data:(S.fdPhotos||[]).filter(function(r){ return fdMatch(self0,r); }).map(clone), error:null};
+    }
     // 📣 Πίνακες που γράφει κι ο διαιτολόγος (announcements): insert/update/delete πάνω στο S.tables[name].
     if(S.tables && S.tables[this.t] && S.writable && S.writable.indexOf(this.t)>=0 && this.op!=='select'){
       var tb=S.tables[this.t];
@@ -76,7 +79,7 @@
   function fdExec(q,S){
     S.diaries=S.diaries||{};
     var rows=Object.keys(S.diaries).map(function(k){ return S.diaries[k]; });
-    if(q.op==='insert'){ var r=Object.assign({entries:{},comments:{},notes:{},last_entry_at:null,sent_at:new Date().toISOString()},clone(q.p)); S.diaries[r.token]=r; return {data:null,error:null}; }
+    if(q.op==='insert'){ var r=Object.assign({id:'d'+Math.random().toString(16).slice(2,10)+'-0000-4000-8000-000000000000',entries:{},comments:{},notes:{},goals:[],goal_msg:'',photo_count:0,last_entry_at:null,sent_at:new Date().toISOString()},clone(q.p)); S.diaries[r.token]=r; return {data:null,error:null}; }
     if(q.op==='update'){ rows.filter(function(r){ return fdMatch(q,r); }).forEach(function(r){ Object.assign(r,clone(q.p)); }); return {data:null,error:null}; }
     var hit=rows.filter(function(r){ return fdMatch(q,r); }).map(clone);
     return {data:q.single?(hit[0]||null):hit, error:null};
@@ -86,20 +89,64 @@
     var r=(S.diaries||{})[args.p_token], today=S.today||new Date().toISOString().slice(0,10);
     if(!r) return name==='get_food_diary'?null:{ok:false,reason:'not_found'};
     var end=fdAdd(r.start_date,r.weeks*7-1);
-    if(name==='get_food_diary') return {status:(r.status==='active'&&today>end)?'ended':r.status,lang:r.lang,client_name:r.client_name,start_date:r.start_date,weeks:r.weeks,today:today,entries:clone(r.entries),comments:clone(r.comments)};
+    if(name==='get_food_diary') return {status:(r.status==='active'&&today>end)?'ended':r.status,pid:r.id,lang:r.lang,client_name:r.client_name,start_date:r.start_date,weeks:r.weeks,today:today,entries:clone(r.entries),comments:clone(r.comments),goals:clone(r.goals||[]),goal_msg:r.goal_msg||''};
+    // 📷 mirrors sql/2026-12-11_food_diary_photos_goals.sql
+    S.fdPhotos=S.fdPhotos||[];
+    var recount=function(day,slot){
+      var n=S.fdPhotos.filter(function(x){ return x.diary_id===r.id&&x.day===day&&x.slot===slot; }).length;
+      var e=r.entries[day]||{}; e.ph=e.ph||{}; if(n) e.ph[slot]=n; else delete e.ph[slot];
+      if(!Object.keys(e.ph).length) delete e.ph;
+      if(Object.keys(e).filter(function(k){ return k!=='at'; }).length) r.entries[day]=e; else delete r.entries[day];
+      r.photo_count=S.fdPhotos.filter(function(x){ return x.diary_id===r.id; }).length;
+    };
+    if(name==='get_food_diary_photos') return S.fdPhotos.filter(function(x){ return x.diary_id===r.id&&x.day===args.p_date; }).map(function(x){ return {id:x.id,slot:x.slot,thumb:x.thumb,at:x.created_at}; });
     if(r.status!=='active') return {ok:false,reason:r.status};
     if(today>end) return {ok:false,reason:'ended'};
     if(args.p_date<r.start_date||args.p_date>end||args.p_date>fdAdd(today,1)) return {ok:false,reason:'bad_date'};
-    var d=args.p_day||{}, m=d.meals||{}, empty=(d.feel==null)&&!Object.keys(m).some(function(k){ return String(m[k]||'').trim(); });
-    if(empty) delete r.entries[args.p_date]; else { r.entries[args.p_date]=Object.assign(clone(d),{at:new Date().toISOString()}); r.last_entry_at=new Date().toISOString(); }
+    if(name==='add_food_diary_photo'){
+      if(!(S.storage||{})[args.p_path] || args.p_path.indexOf(r.id+'/')!==0 || String(args.p_thumb).indexOf('data:image/')!==0) return {ok:false,reason:'bad_payload'};
+      if(S.fdPhotos.filter(function(x){ return x.diary_id===r.id&&x.day===args.p_date&&x.slot===args.p_slot; }).length>=3) return {ok:false,reason:'too_many'};
+      var pid='p'+(S.fdPhotos.length+1)+'-'+Date.now();
+      S.fdPhotos.push({id:pid,diary_id:r.id,day:args.p_date,slot:args.p_slot,path:args.p_path,thumb:args.p_thumb,created_at:new Date().toISOString()});
+      recount(args.p_date,args.p_slot); r.last_entry_at=new Date().toISOString();
+      return {ok:true,id:pid};
+    }
+    if(name==='remove_food_diary_photo'){
+      var hitp=S.fdPhotos.filter(function(x){ return x.id===args.p_id&&x.diary_id===r.id; })[0];
+      if(hitp){ S.fdPhotos=S.fdPhotos.filter(function(x){ return x!==hitp; }); recount(hitp.day,hitp.slot); }
+      return {ok:true};
+    }
+    var d=args.p_day||{}, m=d.meals||{};
+    var oldPh=(r.entries[args.p_date]||{}).ph;
+    var nd=clone(d); delete nd.ph; delete nd.at; if(oldPh&&Object.keys(oldPh).length) nd.ph=clone(oldPh);
+    var empty=(nd.feel==null)&&!Object.keys(m).some(function(k){ return String(m[k]||'').trim(); })&&!nd.ph&&!(nd.g&&Object.keys(nd.g).length);
+    if(empty) delete r.entries[args.p_date]; else { r.entries[args.p_date]=Object.assign(nd,{at:new Date().toISOString()}); r.last_entry_at=new Date().toISOString(); }
     S.diarySaves=(S.diarySaves||0)+1;
     return {ok:true};
   }
   window.supabase={createClient:function(){
     return {
       from:function(t){ return new Q(t); },
+      // 📷 Storage: S.storage[path] = {size, type} · download → a tiny PNG blob
+      storage:{from:function(bucket){ return {
+        upload:function(path,blob,opts){
+          var S=window.__SERVER=window.__SERVER||{};
+          return new Promise(function(r){ setTimeout(function(){
+            if(S.storageFail) return r({data:null,error:{message:'new row violates row-level security policy'}});
+            (S.storage=S.storage||{})[path]={size:blob&&blob.size||0,type:(opts&&opts.contentType)||'',bucket:bucket}; r({data:{path:path},error:null});
+          },20); });
+        },
+        download:function(path){
+          var S=window.__SERVER||{};
+          if(!(S.storage||{})[path] && !(S.fdPhotos||[]).some(function(x){ return x.path===path; })) return Promise.resolve({data:null,error:{message:'Object not found'}});
+          var b=atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), u=new Uint8Array(b.length);
+          for(var i=0;i<b.length;i++) u[i]=b.charCodeAt(i);
+          (S.downloads=S.downloads||[]).push(path);
+          return Promise.resolve({data:new Blob([u],{type:'image/png'}),error:null});
+        }
+      }; }},
       rpc:function(name,args){
-        if(name==='get_food_diary'||name==='save_food_diary_day'){
+        if(['get_food_diary','save_food_diary_day','get_food_diary_photos','add_food_diary_photo','remove_food_diary_photo'].indexOf(name)>=0){
           var S0=window.__SERVER=window.__SERVER||{};
           if(S0.rpcFail){ return Promise.resolve({data:null,error:{message:'network'}}); }
           return new Promise(function(r){ setTimeout(function(){ r({data:fdRpc(name,args,S0),error:null}); },20); });

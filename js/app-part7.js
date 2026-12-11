@@ -564,7 +564,7 @@
     // κείμενα ΔΕΝ μπαίνουν στο blob του πελάτη. Resolve → row | null.
     fetchFoodDiary:function(c){
       if(!this.enabled || !this.user || !c || !c.diaryToken) return Promise.resolve(null);
-      return this.sb.from('food_diary').select('status,lang,start_date,weeks,entries,comments,notes,sent_at,last_entry_at')
+      return this.sb.from('food_diary').select('id,status,lang,start_date,weeks,entries,comments,notes,goals,goal_msg,photo_count,sent_at,last_entry_at')
         .eq('token',c.diaryToken).maybeSingle().then(function(res){
           if(res.error || !res.data) return null;
           foodDiaryApplySummary(c,res.data);
@@ -578,7 +578,7 @@
       if(!this.enabled || !this.user) return Promise.resolve(false);
       var act=(window.clients||[]).filter(function(c){ return c && c.diaryToken && c.diaryStatus==='active' && !c.deleted; });
       if(!act.length) return Promise.resolve(false);
-      return this.sb.from('food_diary').select('token,status,start_date,weeks,entries,last_entry_at').in('token',act.map(function(c){return c.diaryToken;})).then(function(res){
+      return this.sb.from('food_diary').select('id,token,status,start_date,weeks,entries,goals,photo_count,last_entry_at').in('token',act.map(function(c){return c.diaryToken;})).then(function(res){
         if(res.error){ console.error('[CLOUD] refreshFoodDiaryStatuses', res.error); return false; }
         var byTok={}; (res.data||[]).forEach(function(r){ byTok[r.token]=r; });
         var changed=false;
@@ -591,15 +591,40 @@
       }).catch(function(e){ console.error('[CLOUD] refreshFoodDiaryStatuses network', e && e.message); return false; });
     },
 
-    // Γράφει μόνο τη στήλη comments (ο πελάτης δεν την αγγίζει ποτέ) ή notes.
+    // Γράφει μόνο στήλες του διαιτολόγου (ο πελάτης δεν τις αγγίζει ποτέ): comments, notes,
+    // goals (🎯 έως 3 στόχοι) και goal_msg (μήνυμα κάτω από τους στόχους, το βλέπει ο πελάτης).
     saveFoodDiaryField:function(c, field, value){
       var self=this;
-      if(field!=='comments' && field!=='notes') return Promise.reject(new Error('bad field'));
+      if(['comments','notes','goals','goal_msg'].indexOf(field)<0) return Promise.reject(new Error('bad field'));
       if(!this.enabled || !this.user || !c || !c.diaryToken) return Promise.reject(new Error('Πρέπει να είσαι συνδεδεμένος στο cloud.'));
-      var upd={}; upd[field]=value||{};
+      var upd={}; upd[field]=(field==='goal_msg')?String(value||''):(field==='goals'?(value||[]):(value||{}));
       return this.sb.from('food_diary').update(upd).eq('token',c.diaryToken).then(function(res){
         if(res.error) throw self._diaryErr(res.error,'Δεν αποθηκεύτηκε. Δοκίμασε ξανά.');
         return true;
+      });
+    },
+
+    // 📷 Φωτογραφίες γευμάτων (sql/2026-12-11_food_diary_photos_goals.sql): γραμμές με μικρογραφία
+    // για ένα εύρος ημερών· η πλήρης φωτογραφία είναι σε ιδιωτικό bucket και κατεβαίνει μόνο όταν
+    // την ανοίξεις (download → data: URL, γιατί η CSP της εφαρμογής δέχεται μόνο data: εικόνες).
+    FOOD_DIARY_PHOTO_BUCKET:'food-diary-photos',
+    fetchFoodDiaryPhotos:function(c, from, to){
+      if(!this.enabled || !this.user || !c || !c.diaryId) return Promise.resolve([]);
+      return this.sb.from('food_diary_photo').select('id,day,slot,path,thumb,created_at')
+        .eq('diary_id',c.diaryId).gte('day',from).lte('day',to).order('created_at',{ascending:true})
+        .then(function(res){
+          if(res.error){ console.error('[CLOUD] fetchFoodDiaryPhotos', res.error); return []; }
+          return (res.data||[]).filter(function(r){ return r.day>=from && r.day<=to; });
+        }).catch(function(){ return []; });
+    },
+    downloadFoodDiaryPhoto:function(path){
+      if(!this.enabled || !this.user) return Promise.reject(new Error('Πρέπει να είσαι συνδεδεμένος στο cloud.'));
+      return this.sb.storage.from(this.FOOD_DIARY_PHOTO_BUCKET).download(path).then(function(res){
+        if(res.error || !res.data) throw new Error('Η φωτογραφία δεν κατέβηκε'+(res.error&&res.error.message?' ['+res.error.message+']':''));
+        return new Promise(function(ok,ko){
+          var fr=new FileReader(); fr.onload=function(){ ok(fr.result); }; fr.onerror=function(){ ko(new Error('Η φωτογραφία δεν διαβάστηκε.')); };
+          fr.readAsDataURL(res.data);
+        });
       });
     },
 

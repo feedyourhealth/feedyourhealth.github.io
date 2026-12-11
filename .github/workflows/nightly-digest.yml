@@ -23,6 +23,13 @@ jobs:
         with:
           python-version: "3.13"
 
+      # 📷 Φωτογραφίες ημερολογίου > 30 μέρες + ορφανά αρχεία (scripts/diary_photo_cleanup.py).
+      # Πριν από τη σύνοψη, ώστε να τρέχει κάθε βράδυ ό,τι κι αν γίνει με το email.
+      - name: Clean up food-diary photos
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python scripts/diary_photo_cleanup.py
+
       - name: Send digest
         env:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
