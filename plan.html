@@ -3968,9 +3968,6 @@ function viewProg(){
   // ορόσημα σερί (7/14/30 μέρες) — καθαρά υπολογισμένο, δεν αποθηκεύει τίποτα δικό του
   const ms=milestoneCard(streak,streakSt.freezeAvailable); if(ms)v.appendChild(ms);
 
-  // 🔔 τελευταίες 30 μέρες (ορόσημο μήνα, js/plan-push.js) — από 4 εβδομάδες ιστορικού και μετά
-  const mc=(typeof pushMonthCard==='function')?pushMonthCard():null; if(mc)v.appendChild(mc);
-
   // καταγραφή βάρους από τον ίδιο τον πελάτη — το ελεύθερο μήνυμα μετακόμισε στην Αρχική
   // (messageComposer, viewHome), αυτή η κάρτα μένει καθαρά για βάρος. Ίδια ημερήσια εγγραφή
   // client_logs από κάτω, απλά μερικό patch τώρα (δες saveClientLogPatch).

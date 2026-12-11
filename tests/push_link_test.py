@@ -208,12 +208,7 @@ try:
         reset()
         logs = {dk(i): {'0': True} for i in range(0, 34) if i % 3 != 1}
         cp = link('tokA', '&go=prog', ls=dict(LSON, fyh_portal_tokA_meals=json.dumps(logs)))
-        mc = cp.locator('.card', has_text='Οι τελευταίες 30 μέρες')
-        n = sum(1 for i in range(30) if i % 3 != 1)
-        check(mc.count() == 1 and f'{n}/30' in mc.inner_text() and mc.locator('.push-month span.on').count() == n, f'κάρτα «30 μέρες»: {n}/30')
-        cp.close()
-        cp = link('tokA', '&go=prog', ls=dict(LSON, fyh_portal_tokA_meals=json.dumps({dk(i): {'0': True} for i in range(0, 10)})))
-        check(cp.locator('.card', has_text='Οι τελευταίες 30 μέρες').count() == 0, 'λιγότερο από 4 εβδομάδες ιστορικό → όχι κάρτα')
+        check(cp.locator('.card', has_text='Οι τελευταίες 30 μέρες').count() == 0 and cp.locator('.push-month').count() == 0, 'κάρτα «30 μέρες» αφαιρέθηκε (12-11): δεν εμφανίζεται ούτε με 34 μέρες ιστορικό')
         cp.close()
 
         print('6. Όχι τώρα / γλώσσες / συσκευές')

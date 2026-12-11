@@ -54,9 +54,7 @@ var PUSH_I18N = {
     today: 'Σήμερα', yesterday: 'Χθες',
     tomorrow: 'Αύριο', fastChip: 'Νηστεία', breakfast: 'Πρωινό',
     tomorrowSub: 'Δες τι τρως αύριο και ετοίμασε ό,τι χρειάζεται από απόψε.',
-    fastSub: 'Αύριο νηστεύεις. Αυτό είναι το αυριανό σου πλάνο.',
-    monthHdr: 'Οι τελευταίες 30 μέρες', monthDays: '{n}/30 μέρες με καταγραφή',
-    monthCmp: 'Πρώτη εβδομάδα {a} από 7, τελευταία {b} από 7.'
+    fastSub: 'Αύριο νηστεύεις. Αυτό είναι το αυριανό σου πλάνο.'
   },
   en: {
     bellOn: 'Notifications: on', bellOff: 'Notifications',
@@ -92,9 +90,7 @@ var PUSH_I18N = {
     today: 'Today', yesterday: 'Yesterday',
     tomorrow: 'Tomorrow', fastChip: 'Fasting', breakfast: 'Breakfast',
     tomorrowSub: 'See what you eat tomorrow and get anything ready tonight.',
-    fastSub: 'You fast tomorrow. This is tomorrow’s plan.',
-    monthHdr: 'Last 30 days', monthDays: '{n}/30 days logged',
-    monthCmp: 'First week {a} of 7, last week {b} of 7.'
+    fastSub: 'You fast tomorrow. This is tomorrow’s plan.'
   },
   ru: {
     bellOn: 'Уведомления: вкл.', bellOff: 'Уведомления',
@@ -130,9 +126,7 @@ var PUSH_I18N = {
     today: 'Сегодня', yesterday: 'Вчера',
     tomorrow: 'Завтра', fastChip: 'Пост', breakfast: 'Завтрак',
     tomorrowSub: 'Посмотрите, что вы едите завтра, и подготовьте всё нужное с вечера.',
-    fastSub: 'Завтра у вас пост. Вот план на завтра.',
-    monthHdr: 'Последние 30 дней', monthDays: '{n}/30 дней с отметками',
-    monthCmp: 'Первая неделя: {a} из 7, последняя: {b} из 7.'
+    fastSub: 'Завтра у вас пост. Вот план на завтра.'
   },
   tr: {
     bellOn: 'Bildirimler: açık', bellOff: 'Bildirimler',
@@ -168,9 +162,7 @@ var PUSH_I18N = {
     today: 'Bugün', yesterday: 'Dün',
     tomorrow: 'Yarın', fastChip: 'Oruç', breakfast: 'Kahvaltı',
     tomorrowSub: 'Yarın ne yiyeceğine bak ve gerekenleri bu akşamdan hazırla.',
-    fastSub: 'Yarın oruçlusun. Yarınki planın bu.',
-    monthHdr: 'Son 30 gün', monthDays: '30 günün {n} gününde kayıt',
-    monthCmp: 'İlk hafta 7 günün {a} günü, son hafta {b} günü.'
+    fastSub: 'Yarın oruçlusun. Yarınki planın bu.'
   }
 };
 function PT(key, vars) {
@@ -214,9 +206,6 @@ function PT(key, vars) {
     '.push-chip{font-size:11px;font-weight:700;color:var(--teal-d);background:var(--card);border:.5px solid var(--bord);border-radius:999px;padding:2px 8px}' +
     '.plan-grid .card.push-hl{box-shadow:0 0 0 2px var(--teal-l)}' +
     '.wk-row.push-hl{box-shadow:0 0 0 2px var(--teal-l);border-radius:10px}' +
-    '.push-month{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin:10px 0}' +
-    '.push-month span{aspect-ratio:1;border-radius:4px;background:var(--bord-l)}' +
-    '.push-month span.on{background:var(--teal)}' +
     '.hdr-btn.push-bell.on{background:var(--tint);color:var(--teal-d);border-color:transparent}';
   try { var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s); } catch (e) {}
 })();
@@ -536,34 +525,4 @@ function pushPlanBanner(dayIdx, day) {
     + (day.fast ? ' <span class="push-chip">' + esc(PT('fastChip')) + '</span>' : '') + '</div>'
     + '<div class="pb-s">' + esc(PT(day.fast ? 'fastSub' : 'tomorrowSub')) + '</div>';
   return b;
-}
-// Ημέρες με οποιαδήποτε καταγραφή (γεύμα/συμπλήρωμα/νερό/προπόνηση), από το τοπικό cache.
-function pushLoggedDays() {
-  var maps = [];
-  ['meals', 'supps', 'workouts'].forEach(function (key) { try { maps.push(JSON.parse(localStorage.getItem(lk(key)) || '{}')); } catch (e) { maps.push({}); } });
-  var water = {}; try { water = JSON.parse(localStorage.getItem(lk('water')) || '{}'); } catch (e) {}
-  var set = {};
-  maps.forEach(function (m) { Object.keys(m).forEach(function (k) { if (m[k] && Object.keys(m[k]).length) set[k] = 1; }); });
-  Object.keys(water).forEach(function (k) { if (water[k] > 0) set[k] = 1; });
-  return set;
-}
-// K — κάρτα «τελευταίες 30 μέρες» στην Πρόοδο, όταν ο πελάτης έχει τουλάχιστον 4 εβδομάδες ιστορικό.
-function pushMonthCard() {
-  var set = pushLoggedDays(), keys = Object.keys(set).sort();
-  if (!keys.length) return null;
-  var first = new Date(keys[0] + 'T12:00:00'), now = new Date(); now.setHours(12, 0, 0, 0);
-  if ((now - first) / 864e5 < 27) return null;
-  var cells = '', n = 0, a = 0, b = 0;
-  for (var back = 29; back >= 0; back--) {
-    var d = new Date(now); d.setDate(d.getDate() - back);
-    var on = !!set[dKey(d)];
-    if (on) { n++; if (back >= 23) a++; if (back <= 6) b++; }
-    cells += '<span' + (on ? ' class="on"' : '') + '></span>';
-  }
-  var c = el('div', 'card'), cp = el('div', 'card-pad');
-  cp.innerHTML = '<div class="card-hdr"><i class="ti ti-calendar-stats"></i>' + esc(PT('monthHdr')) + '<span style="margin-left:auto;font-size:12px;color:var(--teal-l);font-weight:400">' + esc(PT('monthDays', { n: n })) + '</span></div>'
-    + '<div class="push-month" aria-hidden="true">' + cells + '</div>'
-    + '<div style="font-size:12.5px;color:var(--muted)">' + esc(PT('monthCmp', { a: a, b: b })) + '</div>';
-  c.appendChild(cp);
-  return c;
 }
