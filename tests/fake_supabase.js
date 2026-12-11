@@ -111,7 +111,10 @@
           var pd=Promise.resolve({data:clone(S.rpcData[name]),error:null}); pd.single=function(){ return pd; }; return pd;
         }
         var row=(name==='get_shared_plan'&&S.shared&&args)?S.shared[args.p_token]:null;
-        var p=Promise.resolve({data:row?{snapshot:clone(row.snapshot),updated_at:row.updated_at,expires_at:row.expires_at}:null,error:null});
+        // όπως το sql/2026-12-11_shared_plan_expired.sql: ληγμένο → γραμμή χωρίς snapshot· άγνωστο token → PGRST116
+        var live=row&&!(row.expires_at&&new Date(row.expires_at)<new Date());
+        var p=Promise.resolve(row?{data:{snapshot:live?clone(row.snapshot):null,updated_at:row.updated_at,expires_at:row.expires_at},error:null}
+          :(name==='get_shared_plan'&&S.shared&&args)?{data:null,error:{code:'PGRST116',message:'Cannot coerce the result to a single JSON object'}}:{data:null,error:null});
         p.single=function(){ return p; };
         return p;
       },

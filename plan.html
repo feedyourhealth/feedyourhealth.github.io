@@ -2137,8 +2137,12 @@ async function boot(){
       if(window.fyhReportError)fyhReportError(error,{where:'get_shared_plan',retries:2});
       return fail('Πρόβλημα σύνδεσης.','Έλεγξε τη σύνδεσή σου στο ίντερνετ και δοκίμασε ξανά. Το πλάνο σου είναι εκεί.','Connection problem.','Check your internet connection and try again. Your plan is still there.',true);
     }
+    // Από 2026-12-11 (sql/2026-12-11_shared_plan_expired.sql) ένα ληγμένο/αποσυρμένο link επιστρέφει τη
+    // γραμμή του με snapshot=null + expires_at — άρα ο έλεγχος λήξης ΠΡΙΝ από το «δεν βρέθηκε», και
+    // PGRST116 (καμία γραμμή) σημαίνει πλέον token που πραγματικά δεν υπάρχει → αξίζει 🔔.
     if(error||!data){console.error('[FYH portal] get_shared_plan:',error); if(error&&window.fyhReportError)fyhReportError(error,{where:'get_shared_plan'}); return fail('Το πλάνο δεν βρέθηκε.','Μπορεί να έληξε ή να αποσύρθηκε. Ζήτησε νέο link από τον διαιτολόγο σου. Αν μόλις σου το έστειλε, δοκίμασε ξανά.','Plan not found.','It may have expired or been withdrawn. Ask your dietitian for a new link. If they just sent it, try again.',true)}
     if(data.expires_at && new Date(data.expires_at)<new Date()){return fail('Ο σύνδεσμος έληξε.','Ζήτησε από τον διαιτολόγο σου να στείλει νέο link.','This link has expired.','Ask your dietitian to send you a new link.')}
+    if(!data.snapshot){console.error('[FYH portal] get_shared_plan: empty snapshot'); if(window.fyhReportError)fyhReportError(new Error('empty snapshot'),{where:'get_shared_plan'}); return fail('Το πλάνο δεν βρέθηκε.','Ζήτησε νέο link από τον διαιτολόγο σου.','Plan not found.','Ask your dietitian for a new link.',true)}
     SNAP=data.snapshot; SNAP._updated=data.updated_at;
     LANG=pickLang(SNAP.lang);
     applyLangMeta();
@@ -2179,7 +2183,7 @@ async function refreshPlan(){
   if(btn)btn.disabled=true;
   try{
     const {data,error}=await sb.rpc('get_shared_plan',{p_token:t}).single();
-    if(!error&&data){
+    if(!error&&data&&data.snapshot){   // snapshot=null ⇒ το link έληξε στο μεταξύ — κράτα ό,τι δείχνει
       SNAP=data.snapshot; SNAP._updated=data.updated_at;
       LANG=pickLang(SNAP.lang);
       applyLangMeta();

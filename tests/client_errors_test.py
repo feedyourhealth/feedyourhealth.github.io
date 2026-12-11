@@ -90,13 +90,39 @@ try:
 
         print('2. Link: σφάλμα στο boot/render')
         pg = ctx.new_page()
-        pg.add_init_script("window.__SERVER={shared:{},rpcData:{get_shared_plan:{snapshot:null,updated_at:'x'}}};")
+        pg.add_init_script("window.__SERVER={shared:{},rpcData:{get_shared_plan:{snapshot:{lang:'el',days:[{meals:'x'}]},updated_at:'x'}}};")  # meals όχι πίνακας → το render σκάει
         pg.goto(f'http://localhost:{PORT}/plan.html?t=tokB', wait_until='load')
         pg.wait_for_timeout(1800)
         bc = [c for c in (pg.evaluate('window.__SERVER.rpcCalls||[]') or []) if c[0] == 'log_client_error']
         check(any((c[1]['p_info'].get('extra') or {}).get('where') == 'boot' and c[1]['p_token'] == 'tokB' for c in bc), f'boot failure reported ({[c[1]["p_info"]["message"] for c in bc]})')
         check('Πρόβλημα σύνδεσης' in pg.inner_text('#app'), 'client still sees the friendly message')
         pg.close()
+
+        print('3. Link: ληγμένο vs ανύπαρκτο token (2026-12-11)')
+        past = '2026-01-01T00:00:00Z'
+        pg = ctx.new_page()
+        pg.add_init_script("window.__SERVER={shared:{tokX:{snapshot:{days:[]},updated_at:'x',expires_at:'" + past + "'}}};")
+        pg.goto(f'http://localhost:{PORT}/plan.html?t=tokX', wait_until='load')
+        pg.wait_for_timeout(1200)
+        rep = [c for c in (pg.evaluate('window.__SERVER.rpcCalls||[]') or []) if c[0] == 'log_client_error']
+        check('Ο σύνδεσμος έληξε' in pg.inner_text('#app'), 'expired link → «Ο σύνδεσμος έληξε»')
+        check(not rep, f'expired link NOT reported to 🔔 ({len(rep)})')
+        pg.close()
+        pg = ctx.new_page()
+        pg.add_init_script("window.__SERVER={shared:{}};")
+        pg.goto(f'http://localhost:{PORT}/plan.html?t=tokMissing', wait_until='load')
+        pg.wait_for_timeout(1200)
+        rep = [c for c in (pg.evaluate('window.__SERVER.rpcCalls||[]') or []) if c[0] == 'log_client_error']
+        check('Το πλάνο δεν βρέθηκε' in pg.inner_text('#app'), 'unknown token → «δεν βρέθηκε»')
+        check(any((c[1]['p_info'].get('extra') or {}).get('where') == 'get_shared_plan' for c in rep), 'unknown token IS reported to 🔔')
+        pg.close()
+        for page, txt in (('stoxoi.html', 'targets'), ('kouzina.html', 'kitchen')):
+            pg = ctx.new_page()
+            pg.add_init_script("window.__SERVER={shared:{tokY:{snapshot:{kind:'" + txt + "'},updated_at:'x',expires_at:'" + past + "'}}};")
+            pg.goto(f'http://localhost:{PORT}/{page}?t=tokY', wait_until='load')
+            pg.wait_for_timeout(1000)
+            check('έληξε' in pg.inner_text('body'), f'{page}: expired → «έληξε»')
+            pg.close()
 
         # ── 4. app ────────────────────────────────────────────────────────
         print('4. Εφαρμογή: 🔔 Τεχνικά προβλήματα')

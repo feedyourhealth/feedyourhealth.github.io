@@ -112,9 +112,14 @@ create or replace function public.get_shared_plan(p_token text)
  security definer
  set search_path to 'public'
 as $function$
-  select snapshot, client_name, updated_at, expires_at
+  -- 2026-12-11: ληγμένο link → η γραμμή επιστρέφει με snapshot/client_name = null (βλ. 2026-12-11_shared_plan_expired.sql)
+  select
+    case when expires_at is null or expires_at > now() then snapshot end,
+    case when expires_at is null or expires_at > now() then client_name end,
+    updated_at,
+    expires_at
   from shared_plans
-  where token = p_token and (expires_at is null or expires_at > now())
+  where token = p_token
   limit 1;
 $function$;
 grant execute on function public.get_shared_plan(p_token text) to anon, authenticated;

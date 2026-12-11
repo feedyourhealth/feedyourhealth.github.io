@@ -166,8 +166,10 @@ function fail(tEl,sEl,tEn,sEn){
   }catch(e){
     return fail('Πρόβλημα σύνδεσης.','Έλεγξε τη σύνδεσή σου στο ίντερνετ και δοκίμασε ξανά.','Connection problem.','Check your internet connection and try again.');
   }
+  // 2026-12-11: ληγμένο link → γραμμή με snapshot=null (sql/2026-12-11_shared_plan_expired.sql)
+  if(!error&&data&&!data.snapshot&&data.expires_at&&new Date(data.expires_at)<new Date()){ return fail('Ο σύνδεσμος έληξε.','Ζήτησε από τον διαιτολόγο σου να στείλει νέο link.','This link has expired.','Ask your dietitian to send you a new link.'); }
   if(error||!data||!data.snapshot||data.snapshot.kind!=='targets'){
-    if(error) console.error('[stoxoi] get_shared_plan',error);
+    if(error&&error.code!=='PGRST116') console.error('[stoxoi] get_shared_plan',error);
     return fail('Οι στόχοι δεν βρέθηκαν.','Ο σύνδεσμος μπορεί να έληξε. Ζήτησε νέο link από τον διαιτολόγο σου.','Targets not found.','The link may have expired. Ask your dietitian for a new one.');
   }
   if(data.expires_at && new Date(data.expires_at)<new Date()){

@@ -167,8 +167,10 @@ function fail(t,s){
   }catch(e){
     return fail('Πρόβλημα σύνδεσης.','Έλεγξε τη σύνδεσή σου στο ίντερνετ και δοκίμασε ξανά.');
   }
+  // 2026-12-11: ληγμένο link → γραμμή με snapshot=null (sql/2026-12-11_shared_plan_expired.sql)
+  if(!error&&data&&!data.snapshot&&data.expires_at&&new Date(data.expires_at)<new Date()){ return fail('Ο σύνδεσμος έληξε.','Ζήτησε από τον διαιτολόγο να στείλει νέο link.'); }
   if(error||!data||!data.snapshot||data.snapshot.kind!=='kitchen'){
-    if(error) console.error('[kouzina] get_shared_plan',error);
+    if(error&&error.code!=='PGRST116') console.error('[kouzina] get_shared_plan',error);
     return fail('Δεν βρέθηκε.','Ο σύνδεσμος μπορεί να έληξε. Ζήτησε νέο link από τον διαιτολόγο.');
   }
   if(data.expires_at && new Date(data.expires_at)<new Date()){

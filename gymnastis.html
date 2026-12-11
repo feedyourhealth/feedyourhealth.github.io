@@ -224,7 +224,9 @@ function fail(k){
     const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
     ({data,error}=await sb.rpc('get_shared_plan',{p_token:TOK}).single());
   }catch(e){ return fail('errNF'); }
-  if(error||!data||!data.snapshot||data.snapshot.kind!=='trainer'){ if(error) console.error('[gymnastis]',error); return fail('errNF'); }
+  // 2026-12-11: ληγμένο link → γραμμή με snapshot=null (sql/2026-12-11_shared_plan_expired.sql)
+  if(!error&&data&&!data.snapshot&&data.expires_at&&new Date(data.expires_at)<new Date()){ return fail('errExp'); }
+  if(error||!data||!data.snapshot||data.snapshot.kind!=='trainer'){ if(error&&error.code!=='PGRST116') console.error('[gymnastis]',error); return fail('errNF'); }
   if(data.expires_at && new Date(data.expires_at)<new Date()) return fail('errExp');
   SNAP=data.snapshot; SNAP._exp=data.expires_at||null;
   render();
@@ -249,7 +251,9 @@ async function bootHub(){
     const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
     ({data,error}=await sb.rpc('get_shared_plan',{p_token:HUB}).single());
   }catch(e){ return fail('errNF'); }
-  if(error||!data||!data.snapshot||data.snapshot.kind!=='trainer_hub'){ if(error) console.error('[gymnastis hub]',error); return fail('errNF'); }
+  // 2026-12-11: ληγμένο link → γραμμή με snapshot=null (sql/2026-12-11_shared_plan_expired.sql)
+  if(!error&&data&&!data.snapshot&&data.expires_at&&new Date(data.expires_at)<new Date()){ return fail('errExp'); }
+  if(error||!data||!data.snapshot||data.snapshot.kind!=='trainer_hub'){ if(error&&error.code!=='PGRST116') console.error('[gymnastis hub]',error); return fail('errNF'); }
   if(data.expires_at && new Date(data.expires_at)<new Date()) return fail('errExp');
   renderHub(data.snapshot);
 }
