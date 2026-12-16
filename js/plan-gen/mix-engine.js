@@ -352,7 +352,9 @@ function mixCandidates(c,role){
   return out;
 }
 
-// ── Ιδέες πρωινού / ενδιάμεσων (πρότυπο + ⭐ Αγαπημένα), κλιμακωμένες στο γεύμα ──
+// ── Ιδέες πρωινού / ενδιάμεσων (⭐ Αγαπημένα + πρότυπο), κλιμακωμένες στο γεύμα ──
+// 2026-12-16: τα ⭐ Αγαπημένα μπαίνουν ΠΡΩΤΑ — το link δείχνει μόνο τις 6 πρώτες ιδέες, και πριν
+// έμπαιναν στο τέλος, πίσω από τα 6-7 πρωινά του προτύπου, οπότε σχεδόν ποτέ δεν έφταναν στον πελάτη.
 function mixIdeaKey(foods){ return foods.map(function(f){return f.n;}).sort().join('|'); }
 function mixIdeaPool(c){
   var pool={breakfast:[],snack:[]}, seen={};
@@ -362,6 +364,12 @@ function mixIdeaPool(c){
     var key=slot+':'+mixIdeaKey(foods); if(seen[key]) return; seen[key]=1;
     pool[slot].push({key:key,src:src,foods:foods.map(function(f){return {n:f.n,g:f.g};})});
   }
+  var favs=(typeof getFavoriteMeals==='function')?getFavoriteMeals():[];
+  (favs||[]).forEach(function(f){
+    if(f.name==='Πρωινό') add('breakfast',f.foods,'fav');
+    else if(f.name==='Ενδιάμεσο') add('snack',f.foods,'fav');
+  });
+  var favN={breakfast:pool.breakfast.length,snack:pool.snack.length};
   var tmpl=(typeof resolveClientTemplate==='function')?resolveClientTemplate(c):null;
   if(tmpl){
     for(var d=0;d<7;d++){
@@ -371,25 +379,20 @@ function mixIdeaPool(c){
       });
     }
   }
-  // επιπλέον ιδέες Μενού (MIX_EXTRA_IDEAS): στη θέση 2, ώστε να χωρούν στις 6 που δείχνει το link·
-  // αν υπάρχει ήδη ίδιος συνδυασμός πιο κάτω, ανεβαίνει εκεί
+  // επιπλέον ιδέες Μενού (MIX_EXTRA_IDEAS): μετά τα Αγαπημένα + 2 του προτύπου, ώστε να χωρούν στις 6
+  // που δείχνει το link· αν υπάρχει ήδη ίδιος συνδυασμός πιο κάτω, ανεβαίνει εκεί
   if(typeof MIX_EXTRA_IDEAS!=='undefined'){
     ['breakfast','snack'].forEach(function(slot){
       (MIX_EXTRA_IDEAS[slot]||[]).forEach(function(foods){
         foods=foods.filter(function(f){ return FOODS[f.n]&&f.g>0; });
         if(!foods.length) return;
-        var key=slot+':'+mixIdeaKey(foods), arr=pool[slot], idea=null;
-        for(var i=0;i<arr.length;i++) if(arr[i].key===key){ if(i<5) return; idea=arr.splice(i,1)[0]; break; }
+        var key=slot+':'+mixIdeaKey(foods), arr=pool[slot], base=favN[slot], idea=null;
+        for(var i=0;i<arr.length;i++) if(arr[i].key===key){ if(i<base+5) return; idea=arr.splice(i,1)[0]; break; }
         if(!idea){ seen[key]=1; idea={key:key,src:'extra',foods:foods.map(function(f){return {n:f.n,g:f.g};})}; }
-        arr.splice(Math.min(2,arr.length),0,idea);
+        arr.splice(Math.min(base+2,arr.length),0,idea);
       });
     });
   }
-  var favs=(typeof getFavoriteMeals==='function')?getFavoriteMeals():[];
-  (favs||[]).forEach(function(f){
-    if(f.name==='Πρωινό') add('breakfast',f.foods,'fav');
-    else if(f.name==='Ενδιάμεσο') add('snack',f.foods,'fav');
-  });
   return pool;
 }
 function mixScaleIdea(idea,meal){
