@@ -73,6 +73,8 @@ var FOODS={
 // Χαραλαμπίδης Κρίστης Γιαούρτι Πρωτεΐνης (Cyprus) — 200g κύπελλο, lactose-free, ~0% fat, ~22g protein/pot; per-100g from label (alphamega.com.cy)
 'Χαραλαμπίδης Κρίστης Γιαούρτι Πρωτεΐνης Φράουλα':{k:83,p:11,c:9.5,f:0.1,fi:0.1,cat:'Αυγά/Γαλακτ.',en:'Charalambides Christis Protein Yogurt Strawberry (lactose-free)',ru:'Charalambides Christis протеиновый йогурт клубника (без лактозы)',tr:'Charalambides Christis Proteinli Yoğurt Çilek (laktozsuz)'},
 'Χαραλαμπίδης Κρίστης Γιαούρτι Πρωτεΐνης Μούρα':{k:88,p:11,c:9.6,f:0.5,fi:0.4,cat:'Αυγά/Γαλακτ.',en:'Charalambides Christis Protein Yogurt Berries (lactose-free)',ru:'Charalambides Christis протеиновый йогурт с ягодами (без лактозы)',tr:'Charalambides Christis Proteinli Yoğurt Orman Meyveli (laktozsuz)'},
+// Χαραλαμπίδης Κρίστης Delact (Cyprus) — lactose-free γιαούρτι 3%, per-100g από ετικέτα (charalambideschristis.com.cy), προστέθηκε 2026-12-16
+'Χαραλαμπίδης Κρίστης Γιαούρτι Delact':{k:76,p:7.2,c:5,f:3,fi:0,cat:'Αυγά/Γαλακτ.',en:'Charalambides Christis Delact Yogurt (lactose-free)',ru:'Charalambides Christis Delact йогурт (без лактозы)',tr:'Charalambides Christis Delact Yoğurt (laktozsuz)'},
 'Cottage cheese':{k:98,p:11,c:3.4,f:4.3,fi:0,cat:'Αυγά/Γαλακτ.',en:'Cottage Cheese',ru:'Творог (Cottage cheese)',tr:'Lor Peyniri (Cottage cheese)'},
 'Cream cheese':{k:342,p:5.9,c:4.1,f:34,fi:0,cat:'Αυγά/Γαλακτ.',en:'Cream Cheese',ru:'Сливочный сыр',tr:'Krem Peynir'},
 // Philadelphia Light 200g (Alphamega) — ετικέτα ανά 100g, προστέθηκε 2026-12-08
@@ -681,6 +683,7 @@ var FOOD_PAIRING_EXT={
   'Χαλλούμι (ψητό)':{flavor_profile:['salty','savory'],best_pairings:['Ντοματες','Δυόσμος','Λεμόνι','Πεπόνι','Πιπεριά κόκκινη'],avoid_with:[],texture:'firm',aromatic_herbs:['δυόσμος','ρίγανη'],category:'protein'},
   'Γιαούρτι σόγιας Alpro (χωρίς ζάχαρη)':{flavor_profile:['tangy','creamy'],best_pairings:['Μούρα','Βρώμη','Καρύδια','Μπανάνα','Μέλι'],avoid_with:['ψάρι'],texture:'creamy',aromatic_herbs:['κανέλα'],category:'protein'},
   'Γιαούρτι 2%':{flavor_profile:['tangy','creamy'],best_pairings:['Μέλι','Μούρα','Βρώμη','Καρύδια','Αγγούρι'],avoid_with:['ψάρι'],texture:'creamy',aromatic_herbs:['δυόσμος'],category:'protein'},
+  'Χαραλαμπίδης Κρίστης Γιαούρτι Delact':{flavor_profile:['tangy','creamy'],best_pairings:['Μέλι','Μούρα','Βρώμη','Καρύδια','Αγγούρι'],avoid_with:['ψάρι'],texture:'creamy',aromatic_herbs:['δυόσμος'],category:'protein'},
   'Cottage cheese':{flavor_profile:['mild','creamy'],best_pairings:['Ντοματες','Αγγούρι','Μούρα','Βρώμη'],avoid_with:[],texture:'creamy',aromatic_herbs:['σχοινόπρασο'],category:'protein'},
   // ── ΥΔΑΤΑΝΘΡΑΚΕΣ ──
   'Ρύζι καστανό (βρ.)':{flavor_profile:['nutty','mild'],best_pairings:['Σκόρδο','Κοτόπουλο στήθος (ψητό)','Μπρόκολο','Σάλτσα σόγιας (μειωμένο αλάτι)'],avoid_with:[],texture:'firm',aromatic_herbs:['κολιαντρος'],category:'carb'},

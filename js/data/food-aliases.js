@@ -268,6 +268,9 @@ var FOOD_ALIASES={
   'Χαραλαμπίδης Κρίστης Γιαούρτι Πρωτεΐνης Μούρων':'Χαραλαμπίδης Κρίστης Γιαούρτι Πρωτεΐνης Μούρα',
   'Christis Protein Yogurt Strawberry':'Χαραλαμπίδης Κρίστης Γιαούρτι Πρωτεΐνης Φράουλα',
   'Christis Protein Yogurt Berries':'Χαραλαμπίδης Κρίστης Γιαούρτι Πρωτεΐνης Μούρα',
+  'Γιαούρτι Delact':'Χαραλαμπίδης Κρίστης Γιαούρτι Delact',
+  'Delact γιαούρτι':'Χαραλαμπίδης Κρίστης Γιαούρτι Delact',
+  'Christis Delact Yogurt':'Χαραλαμπίδης Κρίστης Γιαούρτι Delact',
   // Nick's Peanut & Caramel ice-cream bar — added 2026-09-08
   'Nick\'s 4 Peanut & Caramel Bars':'Nick\'s Παγωτό Μπάρα Φιστίκι & Καραμέλα',
   'Nick\'s Peanut & Caramel Bar':'Nick\'s Παγωτό Μπάρα Φιστίκι & Καραμέλα',
