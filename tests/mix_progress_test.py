@@ -160,6 +160,20 @@ try:
             J('mixUndoLast()'); pg.wait_for_timeout(300)
             check(J(f'JSON.stringify({CM}.mixMenu.protein)+JSON.stringify({CM}.mixMenu.legume)') == before, 'undo restores')
         J('piToggle(false)')
+        J("selectClient('mx'); swTab(2)"); pg.wait_for_timeout(800)
+        # αναδιοργάνωση 12-16: «Χρειάζεται προσοχή» + μετρητές κανόνων
+        na = J("document.querySelectorAll('#mix-editor .mx-attn-row').length")
+        check(na >= 1 and 'Χρειάζεται προσοχή' in J("document.getElementById('mix-editor').innerText"), f'attention strip ({na} items)')
+        check(J("document.querySelectorAll('#mix-editor .mx-rule-cnt').length") == 3, 'rule counters from the link')
+        nd = J(f'Object.keys({CM}.mixFlagDismissed||{{}}).length')
+        J("document.querySelector('#mix-editor .mx-attn-off[data-mx=flag-off]') && document.querySelector('#mix-editor .mx-attn-off[data-mx=flag-off]').click()"); pg.wait_for_timeout(300)
+        if nd is not None:
+            check(J(f'Object.keys({CM}.mixFlagDismissed||{{}}).length') == nd + 1 and J("document.querySelectorAll('#mix-editor .mx-attn-row').length") == na - 1, '«Αγνόησε» hides the item')
+        nn = J(f'({CM}.dietologistNotes||[]).length')
+        btn = J("[...document.querySelectorAll('#mix-editor .mx-attn-btn')].findIndex(b=>b.textContent.includes('Για το ραντεβού'))")
+        if btn > -1:
+            J(f"document.querySelectorAll('#mix-editor .mx-attn-btn')[{btn}].click()"); pg.wait_for_timeout(300)
+            check(J(f'({CM}.dietologistNotes||[]).length') == nn + 1, '📝 note for the appointment saved')
         br.close()
 finally:
     srv.terminate()

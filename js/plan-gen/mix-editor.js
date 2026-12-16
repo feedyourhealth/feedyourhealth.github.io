@@ -1,5 +1,7 @@
 // js/plan-gen/mix-editor.js
-// 🧩 Μενού επιλογών — η οθόνη στην καρτέλα «Πλάνο» (φάση 1: editor + PDF· το link έρχεται στη φάση 2).
+// 🧩 Μενού επιλογών — η οθόνη στην καρτέλα «Πλάνο».
+// 2026-12-16 αναδιοργάνωση: μία γραμμή κατάστασης, «Χρειάζεται προσοχή», ομάδες ημερών, ΕΝΑΣ πίνακας
+// για μεσημεριανό+βραδινό (μία γραμμή ανά τρόφιμο), πρωινό/ενδιάμεσα + κανόνες σε στήλη δεξιά.
 //
 // c.planMode: 'daily' (προεπιλογή, όλοι οι σημερινοί πελάτες) | 'mix'
 // c.mixMenu : ΤΙ διάλεξε ο διαιτολόγος (λίστες ονομάτων) — τα γραμμάρια βγαίνουν πάντα από το
@@ -91,6 +93,8 @@ function mixOnClick(e){
   var act=b.getAttribute('data-mx'), n=b.getAttribute('data-n'), role=b.getAttribute('data-role');
   if(act==='day'){ _mixDay=+b.getAttribute('data-d'); mixRenderEditor(); return; }
   if(act==='undo'){ mixUndoLast(); return; }
+  if(act==='attn-act'){ mixAttnAct(+b.getAttribute('data-i'),+b.getAttribute('data-j')); return; }
+  if(act==='attn-off'||act==='flag-off'){ mixAttnOff(+b.getAttribute('data-i'),act); return; }
   if(act==='rm'){ mixChange('Αφαιρέθηκε: '+mixFoodName(n,'el'),function(m){ m[role]=(m[role]||[]).filter(function(x){return x!==n;}); }); return; }
   if(act==='pick'){
     _mixPicker=(_mixPicker&&_mixPicker.role===role)?null:{role:role}; _mixPickQ='';
@@ -145,16 +149,6 @@ function mixCntHtml(slot,key,isFood){
   if((isFood?_mixCnt.plates:((_mixCnt.bySlot[slot]||{}).__n||0))<PMX_NEVER_MIN) return '';   // λίγα δεδομένα: όχι 💤
   return '<span class="mx-cnt zz" title="Δεν το έχει διαλέξει ποτέ στο '+esc(slot)+' (4 εβδομάδες)">💤</span>';
 }
-function mixChipHtml(role,n,main,alt,extra,canRm,slot){
-  var cnt=mixCntHtml(slot,n,true);
-  return '<span class="mx-chip'+(cnt.indexOf(' zz')>-1?' mx-zz':'')+'"><span class="mx-chip-e">'+mixFoodEmoji(n)+'</span>'
-    +'<span class="mx-chip-n">'+esc(mixFoodName(n,'el'))+'</span> <b>'+esc(main)+'</b>'
-    +(alt?' <span class="mx-chip-s">('+esc(alt)+')</span>':'')
-    +(extra?' <span class="mx-chip-x">'+extra+'</span>':'')
-    +cnt
-    +(canRm?'<button type="button" class="mx-chip-rm" data-mx="rm" data-role="'+role+'" data-n="'+esc(n)+'" title="Αφαίρεση από το μενού (όλες οι μέρες)" aria-label="Αφαίρεση">×</button>':'')
-    +'</span>';
-}
 function mixPickerHtml(c,role){
   return '<div class="mx-picker"><input id="mix-pick-q" class="mx-pick-q" type="search" placeholder="Αναζήτηση '+mixRoleLabel(role)+'…" value="'+esc(_mixPickQ)+'">'
     +'<div id="mix-pick-list" class="mx-pick-list">'+mixPickerListHtml(c,role)+'</div></div>';
@@ -194,76 +188,261 @@ function mixAdhHtml(m){
   if(!m.main&&x.similar) h+=' <span class="mx-adh sim" title="Πάτησε «Κάτι παρόμοιο» αντί για μια από τις ιδέες">≈ κάτι παρόμοιο '+x.similar+'</span>';
   return h;
 }
-function mixMealHd(m,extra){
-  return '<div class="mx-meal-hd"><span class="mx-time">'+esc(m.time)+'</span> <b>'+esc(m.name)+'</b>'
-    +(m.tag?' <span class="mx-tag mx-tag-'+m.tag+'">'+esc(m.tagLabel)+'</span>':'')+mixAdhHtml(m)+(extra||'')
-    +'<span class="mx-meal-mac">'+mixMacHtml(m.p,m.c,m.f)+' · '+m.k+' kcal</span></div>';
+function mixMacHtmlK(m){ return mixMacHtml(m.p,m.c,m.f)+' · '+m.k+' kcal'; }
+function mixMealTagHtml(m){ return m.tag?' <span class="mx-tag mx-tag-'+m.tag+'">'+esc(m.tagLabel)+'</span>':''; }
+function mixCap(s){ s=String(s||''); return s.charAt(0).toUpperCase()+s.slice(1); }
+
+// ── ⑫ Ομάδες ημερών: μέρες με ίδιους στόχους ΚΑΙ ίδια τρόφιμα/ιδέες = μία ομάδα ─────
+function mixDayGroupKey(day){
+  var sig=(typeof mixDaySig==='function')?mixDaySig(day):'';
+  return sig+'#'+day.meals.map(function(m){
+    if(m.main) return (m.prot||[]).map(function(q){return q.n+q.main;}).join(',')+'/'+(m.carb||[]).map(function(q){return q.n+q.main;}).join(',')+'/'+(m.legumes||[]).map(function(l){return l.leg.n+l.leg.main;}).join(',');
+    return (m.ideas||[]).map(function(i){return i.key;}).join(',');
+  }).join(';');
 }
-// first = το πρώτο κύριο γεύμα της μέρας: εκεί είναι τα κουμπιά ＋/× (οι λίστες είναι κοινές για όλα τα γεύματα)
-function mixMainMealHtml(c,ctx,day,m,first){
-  var h='<div class="mx-meal">'+mixMealHd(m,first?'':' <span class="mx-sub">— ίδιες λίστες, δικές του ποσότητες</span>');
-  h+='<div class="mx-comp"><div class="mx-lab mx-lab-p">① Πρωτεΐνη</div><div><div class="mx-chips">'
-    +m.prot.map(function(q){ return mixChipHtml('protein',q.n,q.main,q.alt,'· '+esc(day.oilOk?mixOilTxt(q.oil,'el'):m.fat.txt),first,mixSlotEl(m)); }).join('')
-    +(first?mixAddBtn('protein'):'')+'</div>'
-    +(first&&_mixPicker&&_mixPicker.role==='protein'?mixPickerHtml(c,'protein'):'')
-    +(first?mixNotTodayHtml(c,ctx,'protein',day.d):'')+'</div></div>';
-  h+='<div class="mx-comp"><div class="mx-lab mx-lab-c">② Υδατάνθρακας</div><div><div class="mx-chips">'
-    +m.carb.map(function(q){ return mixChipHtml('carb',q.n,q.main,q.alt,'',first,mixSlotEl(m)); }).join('')
-    +(first?mixAddBtn('carb'):'')+'</div>'
-    +(first&&_mixPicker&&_mixPicker.role==='carb'?mixPickerHtml(c,'carb'):'')
-    +(first?mixNotTodayHtml(c,ctx,'carb',day.d):'')+'</div></div>';
-  h+='<div class="mx-comp"><div class="mx-lab">③ Λαχανικά · ④ Λίπος</div><div class="mx-chips">'
-    +'<span class="mx-chip mx-chip-fixed">🥗 Λαχανικά / σαλάτα ≥ 200 g</span>'
-    +'<span class="mx-chip mx-chip-fixed">🫒 '+(day.oilOk?'Ελαιόλαδο: όσο γράφει δίπλα στην πρωτεΐνη':esc(m.fat.txt))+'</span></div></div>';
-  h+='<div class="mx-comp"><div class="mx-lab">🫘 Ή όσπρια<br><small>(αντί για ①+②)</small></div><div><div class="mx-chips">'
-    +m.legumes.map(function(lp){
-      var extra=[];
-      if(lp.bread) extra.push('+ '+esc(lp.bread.main)+' '+esc(mixFoodName(lp.bread.n,'el').toLowerCase()));
-      if(lp.add) extra.push('+ '+esc(mixFoodName(lp.add.n,'el'))+' '+esc(lp.add.main)+(lp.add.alt?' ('+esc(lp.add.alt)+')':''));
-      extra.push('· '+esc(lp.fat.txt));
-      if(!lp.ok.ok) extra.push('<span class="mx-warn">⚠️ kcal '+(lp.ok.kPct>0?'+':'')+lp.ok.kPct+'%</span>');
-      return mixChipHtml('legume',lp.leg.n,lp.leg.main,lp.leg.alt,extra.join(' '),first,mixSlotEl(m));
-    }).join('')
-    +(first?mixAddBtn('legume'):'')+'</div>'
-    +(first&&_mixPicker&&_mixPicker.role==='legume'?mixPickerHtml(c,'legume'):'')+'</div></div>';
-  return h+'</div>';
+function mixDayGroups(w){
+  var out=[], idx={};
+  w.days.forEach(function(day){
+    var k=mixDayGroupKey(day);
+    if(idx[k]==null){ idx[k]=out.length; out.push({key:k,days:[]}); }
+    out[idx[k]].days.push(day);
+  });
+  // ίδια ετικέτα σε 2 ομάδες (π.χ. προπόνηση πρωί / απόγευμα) → βάζουμε και την ώρα
+  out.forEach(function(g){
+    var d=g.days[0];
+    g.title=mixCap(d.kindLabel||'');
+    g.clash=out.filter(function(x){ return x!==g&&x.days[0].kindLabel===d.kindLabel; }).length>0;
+    if(g.clash&&d.trains.length) g.title+=' '+d.trains.map(function(t){ return t.time; }).join(' + ');
+  });
+  return out;
 }
-function mixIdeasMealHtml(m){
-  var B=m.slot==='breakfast';
-  var h='<div class="mx-meal mx-meal-ideas">'+mixMealHd(m,' <span class="mx-sub">— έτοιμες ιδέες</span>');
+
+// ── ×N / 💤 ανά τρόφιμο (όλα τα κύρια γεύματα μαζί) ────────────────────────────
+function mixUseOf(mains,n){
+  if(!_mixCnt) return null;
+  var t=0; mains.forEach(function(m){ t+=(((_mixCnt.bySlot[mixSlotEl(m)]||{})[n])||0); });
+  return t;
+}
+function mixUseHtml(t,max,canZz){
+  if(t==null) return '';
+  if(!t) return canZz?'<span class="mx-cnt zz" title="Δεν το έχει διαλέξει ποτέ (4 εβδομάδες)">💤</span>':'';
+  var w=max?Math.round(t/max*100):0;
+  return '<span class="mx-use-bar"><span style="width:'+w+'%"></span></span><span class="mx-cnt" title="Το διάλεξε '+t+(t===1?' φορά':' φορές')+' τις τελευταίες 4 εβδομάδες">×'+t+'</span>';
+}
+
+// ── ③ Κύρια γεύματα: ΕΝΑΣ πίνακας, μία γραμμή ανά τρόφιμο, μία στήλη ανά γεύμα ──
+function mixGridCols(nMeals,withUse){ return 'grid-template-columns:minmax(170px,1.3fr) repeat('+nMeals+',minmax(0,1.5fr))'+(withUse?' 110px':''); }
+function mixMainTableHtml(c,ctx,day){
+  var mains=day.meals.filter(function(m){ return m.main; }); if(!mains.length) return '';
+  var menu=c.mixMenu, withUse=!!_mixCnt, cols=mixGridCols(mains.length,withUse);
+  var canZz=!!(_mixCnt&&_mixCnt.plates>=PMX_NEVER_MIN);
+  var h='<div class="mx-tbl-card"><div class="mx-tbl-title"><b>🍽️ Κύρια γεύματα</b> <span class="mx-sub">— ίδιες λίστες· κάθε στήλη με τις δικές της ποσότητες</span></div>'
+    +'<div class="mx-tbl-scroll"><div class="mx-tbl" style="min-width:'+(260+mains.length*230+(withUse?110:0))+'px">';
+  h+='<div class="mx-tr mx-th" style="'+cols+'"><div>Τρόφιμο</div>'+mains.map(function(m){
+    return '<div><span class="mx-time">'+esc(m.time)+'</span> <b>'+esc(m.name)+'</b>'+mixMealTagHtml(m)+mixAdhHtml(m)
+      +'<div class="mx-th-mac">'+mixMacHtmlK(m)+'</div></div>';
+  }).join('')+(withUse?'<div title="Πόσες φορές το διάλεξε στα κύρια γεύματα (4 εβδ.)">Διαλέγει</div>':'')+'</div>';
+
+  function group(role,label,cls,note,cellFn,listKey){
+    var names=(menu[role]||[]).slice();
+    var rows=names.map(function(n,i){
+      var cells=mains.map(function(m){ return cellFn(m,n); });
+      return {n:n,i:i,cells:cells,shown:cells.some(Boolean),use:mixUseOf(mains,n)};
+    }).filter(function(r){ return r.shown; });
+    if(withUse) rows.sort(function(a,b){ return (b.use-a.use)||(a.i-b.i); });
+    var max=rows.reduce(function(s,r){ return Math.max(s,r.use||0); },0);
+    var g='<div class="mx-tr mx-tg mx-tg-'+cls+'"><b>'+label+'</b>'+(note?' <span class="mx-sub">— '+note+'</span>':'')+'</div>';
+    rows.forEach(function(r){
+      var zz=canZz&&r.use===0;
+      g+='<div class="mx-tr'+(zz?' mx-zz':'')+'" style="'+cols+'"><div class="mx-tn"><span class="mx-chip-e">'+mixFoodEmoji(r.n)+'</span> '+esc(mixFoodName(r.n,'el'))
+        +' <button type="button" class="mx-chip-rm" data-mx="rm" data-role="'+role+'" data-n="'+esc(r.n)+'" title="Αφαίρεση από το μενού (όλες οι μέρες)" aria-label="Αφαίρεση">×</button></div>'
+        +r.cells.map(function(x){ return '<div class="mx-td">'+(x||'<span class="mx-sub">—</span>')+'</div>'; }).join('')
+        +(withUse?'<div class="mx-use">'+mixUseHtml(r.use,max,canZz)+'</div>':'')+'</div>';
+    });
+    g+='<div class="mx-tr mx-tadd">'+mixAddBtn(role)+(_mixPicker&&_mixPicker.role===role?mixPickerHtml(c,role):'')+mixNotTodayHtml(c,ctx,role,day.d)+'</div>';
+    return g;
+  }
+  // το «ελαιόλαδο» γράφεται στην κεφαλίδα της ομάδας → στο κελί μόνο «1 κ.σ.» / «χωρίς λάδι»
+  var mixOilShort=function(t){ return String(t||'').replace(/ ελαιόλαδο$/,''); };
+  var oilTxt=function(q,m){ return day.oilOk?mixOilShort(mixOilTxt(q.oil,'el')):m.fat.txt; };
+  h+=group('protein','① Πρωτεΐνη','p','μαγειρεμένο βάρος · ελαιόλαδο όπως γράφει',function(m,n){
+    var q=(m.prot||[]).find(function(x){ return x.n===n; }); if(!q) return '';
+    return '<b>'+esc(q.main)+'</b> <span class="mx-sub">'+(q.alt?esc(q.alt)+' · ':'')+esc(oilTxt(q,m))+'</span>';
+  });
+  h+=group('carb','② Υδατάνθρακας','c','',function(m,n){
+    var q=(m.carb||[]).find(function(x){ return x.n===n; }); if(!q) return '';
+    return '<b>'+esc(q.main)+'</b>'+(q.alt?' <span class="mx-sub">'+esc(q.alt)+'</span>':'');
+  });
+  // ⑥ όσπρια: σύντομα· το λάδι μία φορά στην κεφαλίδα όταν είναι ίδιο παντού
+  var fats={}; mains.forEach(function(m){ (m.legumes||[]).forEach(function(lp){ fats[lp.fat.txt]=1; }); });
+  var oneFat=Object.keys(fats).length===1?Object.keys(fats)[0]:'';
+  h+=group('legume','🫘 Ή όσπρια (αντί για ①+②)','l',oneFat?'ξερό βάρος · όλα με '+esc(oneFat):'ξερό βάρος · ελαιόλαδο όπως γράφει',function(m,n){
+    var lp=(m.legumes||[]).find(function(x){ return x.leg.n===n; }); if(!lp) return '';
+    var main=esc(lp.leg.main)+(lp.add?' + '+esc(mixFoodName(lp.add.n,'el').replace(/\s*\(.*?\)/g,'').toLowerCase())+' '+esc(lp.add.main):'');
+    var sub=[]; if(lp.leg.alt) sub.push(esc(lp.leg.alt));
+    if(lp.bread) sub.push('+ '+esc(lp.bread.main)+' '+esc(mixFoodName(lp.bread.n,'el').toLowerCase()));
+    if(!oneFat) sub.push(esc(mixOilShort(lp.fat.txt)));
+    if(!lp.ok.ok) sub.push('<span class="mx-warn">⚠️ kcal '+(lp.ok.kPct>0?'+':'')+lp.ok.kPct+'%</span>');
+    return '<b>'+main+'</b>'+(sub.length?' <span class="mx-sub">'+sub.join(' · ')+'</span>':'');
+  });
+  h+='<div class="mx-tr mx-tfoot">🥗 Λαχανικά / σαλάτα ≥ 200 g σε κάθε κύριο γεύμα · 🫒 '+(day.oilOk?'ελαιόλαδο όσο γράφει δίπλα στην πρωτεΐνη':esc(mains[0].fat.txt))+'</div>';
+  return h+'</div></div></div>';
+}
+
+// ── ⑦ Πρωινό / ενδιάμεσα: ίδια γεύματα (π.χ. 11:00 και 17:00) σε μία κάρτα ──────
+var MIX_IDEA_WARN=0.25;     // ⑧ ιδέα πάνω/κάτω από τον στόχο του γεύματος κατά >25% → ⚠️
+function mixIdeaPct(i,m){ return m.k?Math.round((i.tot.k-m.k)/m.k*100):0; }
+function mixIdeaCards(day){
+  var out=[], idx={};
+  day.meals.forEach(function(m){
+    if(m.main) return;
+    var k=m.slot+'|'+(m.tag||'')+'|'+m.k+'|'+(m.ideas||[]).map(function(i){return i.key;}).join(',');
+    if(idx[k]==null){ idx[k]=out.length; out.push({m:m,times:[]}); }
+    out[idx[k]].times.push(m.time);
+  });
+  return out;
+}
+function mixIdeasCardHtml(card){
+  var m=card.m, B=m.slot==='breakfast';
+  var h='<div class="mx-meal mx-meal-ideas"><div class="mx-meal-hd"><span class="mx-time">'+card.times.map(esc).join(' · ')+'</span> <b>'+esc(m.name)+'</b>'
+    +(card.times.length>1?' <span class="mx-same">ίδιο και στα '+card.times.length+'</span>':'')+mixMealTagHtml(m)+mixAdhHtml(m)
+    +'<span class="mx-meal-mac">'+mixMacHtmlK(m)+'</span></div>';
   if(!m.ideas.length){
     h+='<div class="mx-empty">Δεν βρέθηκαν ιδέες που να ταιριάζουν στους αποκλεισμούς αυτής της μέρας. Πρόσθεσε ⭐ Αγαπημένα γεύματα «'+(B?'Πρωινό':'Ενδιάμεσο')+'».</div>';
   } else {
     h+='<div class="mx-ideas">'+m.ideas.slice(0,MIX_IDEAS_MAX).map(function(i){
-      return '<div class="mx-idea">'+(i.src==='fav'?'<span title="Από τα Αγαπημένα γεύματα">⭐</span> ':'')
-        +i.foods.map(function(f){ return esc(f.n)+' <b>'+esc(mixIdeaQty(f,'el'))+'</b>'; }).join(' + ')
-        +' <span class="mx-idea-k">'+Math.round(i.tot.k)+' kcal</span>'+mixCntHtml(mixSlotEl(m),'idea:'+mixIdeaKey(i.foods),false)
+      var pct=mixIdeaPct(i,m), off=Math.abs(pct)>MIX_IDEA_WARN*100;
+      return '<div class="mx-idea'+(off?' mx-idea-off':'')+'"><span class="mx-idea-t">'+(i.src==='fav'?'<span title="Από τα Αγαπημένα γεύματα">⭐</span> ':'')
+        +i.foods.map(function(f){ return esc(f.n)+' <b>'+esc(mixIdeaQty(f,'el'))+'</b>'; }).join(' + ')+'</span>'
+        +' <span class="mx-idea-k'+(off?' mx-warn':'')+'"'+(off?' title="Ο στόχος του γεύματος είναι '+m.k+' kcal"':'')+'>'+(off?'⚠️ ':'')+Math.round(i.tot.k)+' kcal'+(off?' ('+(pct>0?'+':'')+pct+'%)':'')+'</span>'
+        +mixCntHtml(mixSlotEl(m),'idea:'+mixIdeaKey(i.foods),false)
         +'<button type="button" class="mx-chip-rm" data-mx="idea-off" data-n="'+esc(i.key)+'" title="Να μη φαίνεται αυτή η ιδέα" aria-label="Απόκρυψη">×</button></div>';
     }).join('')+'</div>';
   }
   return h+'</div>';
 }
+
+// ── ⑨+⑬ Κανόνες εβδομάδας + τι διάλεξε (από το link) ──────────────────────────
+function mixRulesHtml(rules){
+  var W=(_mixCnt&&_mixCnt.S&&_mixCnt.S.weeks)?_mixCnt.S.weeks.filter(function(w){ return w.tracked; }):[];
+  var cur=W.filter(function(w){ return w.cur; })[0], prev=W.filter(function(w){ return !w.cur; }).slice(-3);
+  function rule(key,field,emo,lbl,op,def){
+    var v=rules[key]!=null?rules[key]:def;
+    var h='<div class="mx-rule"><label>'+emo+' '+lbl+' '+op+' <input type="number" min="0" max="7" data-rule="'+key+'" value="'+v+'"></label>';
+    if(W.length){
+      var bad=function(x){ return op==='≥'?x<v:x>v; };
+      h+='<div class="mx-rule-cnt">'+(cur?'αυτή την εβδ. <b class="'+(op==='≤'&&bad(cur[field])?'mx-warn':'')+'">'+cur[field]+'</b>':'')
+        +(prev.length?' <span class="mx-sub">· πριν: '+prev.map(function(w){ return '<span class="'+(w.full&&bad(w[field])?'mx-warn':'')+'">'+w[field]+'</span>'; }).join(' · ')+'</span>':'')+'</div>';
+    }
+    return h+'</div>';
+  }
+  return '<div class="mx-rules"><div class="mx-rules-hd"><b>📆 Κανόνες εβδομάδας</b>'+(W.length?' <span class="mx-sub">· τι διάλεξε από το link</span>':'')+'</div>'
+    +'<div class="mx-rules-row">'+rule('fish','fi','🐟','Ψάρι','≥',2)+rule('legumes','le','🫘','Όσπρια','≥',2)+rule('redMeatMax','rm','🥩','Κόκκινο κρέας','≤',2)+'</div>'
+    +'<div class="mx-sub">Μέρες προπόνησης: από τις Προπονήσεις (MET) — δεν τις ξαναγράφεις.</div></div>';
+}
+
+// ── ① Συνδυασμοί: μικρό «pill» που ανοίγει τη λίστα ──────────────────────────
 function mixCheckHtml(w){
   var ck=w.check, hidden=(w.menu.hiddenCombos||[]).length;
   if(!ck.total) return '';
-  var pct=Math.round(ck.ok/ck.total*100);
-  var h='<div class="mx-check'+(ck.badList.length?' warn':'')+'"><b>🔎 Έλεγχος συνδυασμών</b> '
-    +'<span>✓ '+ck.ok+' / '+ck.total+' ('+pct+'%) εντός ±10% θερμίδων με λίπος έως +20% — όλες οι μέρες, μεσημεριανό και βραδινό</span>';
-  if(ck.fishOk) h+='<span class="mx-sub">🐟 Στα λιπαρά ψάρια (σολομός, σκουμπρί, σαρδέλες) το λίπος του ψαριού (ωμέγα-3) δεν μετράει ως υπέρβαση — '+ck.fishOk+' συνδυασμοί είναι εντός χάρη σε αυτό.</span>';
-  if(ck.badList.length){
-    // οι 3 χειρότεροι πάντα ορατοί, οι υπόλοιποι σε «δες όλους» (ανοιχτό αν ήταν ανοιχτό)
-    var bad=function(b){
+  var pct=Math.round(ck.ok/ck.total*100), nb=ck.badList.length;
+  var h='<details class="mx-check'+(nb?' warn':'')+'"'+(_mixCheckOpen?' open':'')+' ontoggle="_mixCheckOpen=this.open">'
+    +'<summary title="Όλες οι μέρες, μεσημεριανό και βραδινό: εντός ±10% θερμίδων με λίπος έως +20%">🔎 Συνδυασμοί: '+pct+'% εντός'+(nb?' · '+nb+' εκτός':'')
+    +(hidden?' · '+hidden+' κρυμμέν'+(hidden===1?'ος':'οι'):'')+'</summary><div class="mx-check-body">'
+    +'<div>✓ '+ck.ok+' / '+ck.total+' συνδυασμοί εντός ±10% θερμίδων με λίπος έως +20% — όλες οι μέρες, μεσημεριανό και βραδινό.</div>';
+  if(ck.fishOk) h+='<div class="mx-sub">🐟 Στα λιπαρά ψάρια (σολομός, σκουμπρί, σαρδέλες) το λίπος του ψαριού (ωμέγα-3) δεν μετράει ως υπέρβαση — '+ck.fishOk+' συνδυασμοί είναι εντός χάρη σε αυτό.</div>';
+  if(nb){
+    h+='<div class="mx-check-list">'+ck.badList.map(function(b){
       var parts=[]; if(b.fPct>20) parts.push('λίπος +'+b.fPct+'%'); if(Math.abs(b.kPct)>10) parts.push('kcal '+(b.kPct>0?'+':'')+b.kPct+'%');
       return '<span class="mx-bad">'+esc(mixFoodName(b.prot,'el'))+' + '+esc(mixFoodName(b.carb,'el'))+' <small>('+parts.join(', ')+' · '+b.n+' γεύμ.)</small>'
         +'<button type="button" data-mx="hide-combo" data-n="'+esc(b.prot+'|'+b.carb)+'" title="Να μην προτείνεται αυτός ο συνδυασμός">κρύψε</button></span>';
-    };
-    h+='<div class="mx-check-list">⚠️ Εκτός: '+ck.badList.slice(0,3).map(bad).join('')+'</div>';
-    if(ck.badList.length>3) h+='<details class="mx-check-more"'+(_mixCheckOpen?' open':'')+' ontoggle="_mixCheckOpen=this.open"><summary>Δες όλους ('+ck.badList.length+')</summary>'
-      +'<div class="mx-check-list">'+ck.badList.slice(3).map(bad).join('')+'</div></details>';
+    }).join('')+'</div>';
   }
   if(hidden) h+='<div class="mx-check-hidden">'+hidden+' συνδυασμ'+(hidden===1?'ός κρυμμένος':'οί κρυμμένοι')+' · <button type="button" data-mx="combos-reset">επαναφορά</button></div>';
-  return h+'</div>';
+  return h+'</div></details>';
 }
+
+// ── ⑪ «Χρειάζεται προσοχή»: ό,τι θέλει απόφαση, σε μία λίστα ────────────────────
+var MIX_ATTN_SNOOZE_DAYS=14;
+var _mixAttn=[];
+function mixAttnSnoozed(c,key){
+  var d=(c.mixAttnOff||{})[key]; if(!d) return false;
+  return (Date.now()-new Date(d).getTime())<MIX_ATTN_SNOOZE_DAYS*864e5;
+}
+function mixAttnItems(c,w){
+  var items=[];
+  // 1. ειδοποιήσεις από τις επιλογές του πελάτη (ίδιες με Πρόοδο / 📲)
+  var S=_mixCnt&&_mixCnt.S;
+  if(S) S.flags.forEach(function(fl){
+    var acts=[];
+    if(fl.kind==='under'&&fl.add&&fl.add.length) acts.push({l:'⭐ Πρόσθεσε '+fl.add.map(function(n){ return mixFoodName(n,'el'); }).join(' & '),a:'flag-star'});
+    if(fl.note) acts.push({l:'📝 Για το ραντεβού',a:'flag-note'});
+    items.push({t:fl.t,s:fl.s||'',acts:acts,flag:fl,off:'flag-off'});
+  });
+  // 2. γεύμα που το τσεκάρει σπάνια (<60%, με αρκετά δεδομένα)
+  if(_mixCnt) Object.keys(_mixCnt.slot).forEach(function(k){
+    var x=_mixCnt.slot[k]; if(x.total<8||x.done/x.total>=0.6) return;
+    var key='adh|'+k; if(mixAttnSnoozed(c,key)) return;
+    items.push({t:'📉 '+k.split('|')[0]+': τσεκαρίστηκε μόνο '+x.done+' / '+x.total,s:'Τελευταίες 4 εβδομάδες.',
+      acts:[{l:'📝 Για το ραντεβού',a:'attn-note',note:'🧩 '+k.split('|')[0]+': το τσεκάρει σπάνια στο link ('+x.done+'/'+x.total+' σε 4 εβδ.) — να δούμε γιατί στο ραντεβού.'}],key:key,off:'attn-off'});
+  });
+  // 3. ιδέες πολύ μακριά από τον στόχο του γεύματος (μία φορά η καθεμία)
+  var seen={};
+  w.days.forEach(function(day){ day.meals.forEach(function(m){
+    if(m.main) return;
+    (m.ideas||[]).slice(0,MIX_IDEAS_MAX).forEach(function(i){
+      var pct=mixIdeaPct(i,m); if(Math.abs(pct)<=MIX_IDEA_WARN*100) return;
+      var key='idea|'+i.key; if(seen[key]||mixAttnSnoozed(c,key)) return; seen[key]=1;
+      items.push({t:'🍽️ Ιδέα «'+mixSlotEl(m)+'»: '+Math.round(i.tot.k)+' kcal αντί για '+m.k+' ('+(pct>0?'+':'')+pct+'%)',
+        s:i.foods.map(function(f){ return f.n; }).join(' + '),acts:[{l:'Κρύψε την ιδέα',a:'idea-off',n:i.key}],key:key,off:'attn-off'});
+    });
+  }); });
+  // 4. συνδυασμοί πολύ εκτός (λίπος > +40% ή kcal > ±20%)
+  var big=w.check.badList.filter(function(b){ return b.fPct>40||Math.abs(b.kPct)>20; });
+  if(big.length&&!mixAttnSnoozed(c,'combos|'+big.length)){
+    items.push({t:'🔎 '+big.length+' συνδυασμ'+(big.length===1?'ός':'οί')+' πολύ εκτός στόχου',
+      s:big.slice(0,3).map(function(b){ return mixFoodName(b.prot,'el')+' + '+mixFoodName(b.carb,'el'); }).join(' · '),
+      acts:[{l:'Δες τους',a:'combos-open'}],key:'combos|'+big.length,off:'attn-off'});
+  }
+  return items;
+}
+function mixAttnHtml(c,w){
+  _mixAttn=mixAttnItems(c,w);
+  if(!_mixAttn.length) return '';
+  return '<div class="mx-attn"><div class="mx-attn-hd">⚠️ Χρειάζεται προσοχή ('+_mixAttn.length+')</div>'+_mixAttn.map(function(it,i){
+    return '<div class="mx-attn-row"><span class="mx-attn-t"><b>'+esc(it.t)+'</b>'+(it.s?' <span class="mx-sub">'+esc(it.s)+'</span>':'')+'</span>'
+      +it.acts.map(function(a,j){ return '<button type="button" class="mx-attn-btn" data-mx="attn-act" data-i="'+i+'" data-j="'+j+'">'+esc(a.l)+'</button>'; }).join('')
+      +'<button type="button" class="mx-attn-off" data-mx="'+it.off+'" data-i="'+i+'" title="Να μην εμφανίζεται'+(it.off==='attn-off'?' για '+MIX_ATTN_SNOOZE_DAYS+' μέρες':'')+'">Αγνόησε</button></div>';
+  }).join('')+'</div>';
+}
+function mixAttnAct(i,j){
+  var it=_mixAttn[i]; if(!it) return; var a=it.acts[j]; if(!a) return; var c=getC(); if(!c) return;
+  if(a.a==='flag-star'){
+    var fl=it.flag;
+    mixChange('Προστέθηκαν ⭐: '+fl.add.map(function(n){ return mixFoodName(n,'el'); }).join(', '),function(m){
+      var l=m[fl.role]=(m[fl.role]||[]); fl.add.forEach(function(n){ if(l.indexOf(n)===-1) l.push(n); });
+    });
+    return;
+  }
+  if(a.a==='flag-note'||a.a==='attn-note'){
+    if(!c.dietologistNotes) c.dietologistNotes=[];
+    c.dietologistNotes.push({date:new Date().toISOString().slice(0,10),note:a.a==='flag-note'?it.flag.note:a.note});
+    if(a.a==='flag-note'){ (c.mixFlagDismissed=c.mixFlagDismissed||{})[it.flag.key]=it.flag.sig; }
+    else (c.mixAttnOff=c.mixAttnOff||{})[it.key]=new Date().toISOString();
+    save(); mixRenderEditor();
+    if(typeof showSuccessToast==='function') showSuccessToast('📝 Προστέθηκε στο ιστορικό του πελάτη, για το ραντεβού.');
+    return;
+  }
+  if(a.a==='idea-off'){ mixChange('Κρύφτηκε μια ιδέα',function(m){ (m.ideasOff=m.ideasOff||[]).push(a.n); }); return; }
+  if(a.a==='combos-open'){ _mixCheckOpen=true; mixRenderEditor(); var d=document.querySelector('#mix-editor .mx-check'); if(d&&d.scrollIntoView) d.scrollIntoView({block:'nearest'}); }
+}
+function mixAttnOff(i,kind){
+  var it=_mixAttn[i], c=getC(); if(!it||!c) return;
+  if(kind==='flag-off'){ (c.mixFlagDismissed=c.mixFlagDismissed||{})[it.flag.key]=it.flag.sig; }
+  else (c.mixAttnOff=c.mixAttnOff||{})[it.key]=new Date().toISOString();
+  save(); mixRenderEditor();
+}
+
 var MIX_IDEAS_MAX=6;
 var _mixCheckOpen=false;
 function mixRenderEditor(){
@@ -273,35 +452,34 @@ function mixRenderEditor(){
   if(_mixDay==null) _mixDay=mixTodayIdx();
   if(_mixUndo&&_mixUndo.cid!==c.id) _mixUndo=null;
   _mixCnt=(typeof pmxEditorCounts==='function')?pmxEditorCounts(c):null;
-  var day=w.days[_mixDay], ctx=mixCtx(c), menu=c.mixMenu, rules=menu.rules||{};
+  var groups=mixDayGroups(w), grp=groups.filter(function(g){ return g.days.some(function(x){ return x.d===_mixDay; }); })[0]||groups[0];
+  var day=grp.days[0], ctx=mixCtx(c), menu=c.mixMenu, rules=menu.rules||{};
   var h='';
   if(_mixUndo) h+='<div class="mx-undo">'+esc(_mixUndo.label)+' · <button type="button" data-mx="undo">↩ Αναίρεση</button></div>';
-  // 📱 κατάσταση του link: ξεπερασμένο (άλλαξε κάτι μετά την αποστολή) / δείχνει ακόμα ημερήσιο / ενημερωμένο
+  // ① μία γραμμή κατάστασης: link · συνδυασμοί · υπόμνημα · 📲
   var stale=!!(window.Cloud&&Cloud.isStale&&Cloud.isStale(c));
-  h+='<div class="mx-phase'+(stale?' warn':'')+'">'+(!c.shareToken?'📱 Πάτα «Στείλε στον πελάτη»: θα βλέπει το μενού στο κινητό, με τις ποσότητες έτοιμες. Ή δώσε το <b>PDF</b> (Εξαγωγή ▾).'
-    :(stale?'⚠️ Άλλαξες το μενού (ή τους στόχους) μετά την αποστολή — πάτα «Στείλε στον πελάτη» για να ενημερωθεί το link του.'
-      :'📱 Ο πελάτης βλέπει αυτό το μενού στο link του.'))
-    +(_mixCnt?' <span class="mx-sub">×N = πόσες φορές το διάλεξε, 💤 = ποτέ (4 εβδ.)</span>':'')
+  h+='<div class="mx-status">'
+    +'<span class="mx-pill '+(!c.shareToken?'info':(stale?'warn':'good'))+'"'+(stale?' title="Άλλαξες το μενού (ή τους στόχους) μετά την αποστολή — πάτα «Στείλε στον πελάτη» για να ενημερωθεί το link του."':'')+'>'
+    +(!c.shareToken?'📱 Δεν έχει σταλεί ακόμα — «Στείλε στον πελάτη» ή PDF (Εξαγωγή ▾)':(stale?'⚠️ Το link θέλει ενημέρωση — «Στείλε στον πελάτη»':'📱 Ο πελάτης βλέπει αυτό το μενού στο link του'))+'</span>'
+    +mixCheckHtml(w)
+    +'<span class="mx-status-sp"></span>'
+    +(_mixCnt?'<span class="mx-sub">×N = πόσες φορές το διάλεξε · 💤 = ποτέ (4 εβδ.)</span>':'')
     +((typeof piToggleBtnHtml==='function')?' '+piToggleBtnHtml(c):'')+'</div>';
-  h+=mixCheckHtml(w);
-  h+='<div class="mx-days" role="tablist">'+w.days.map(function(x){
-    var tr=x.kind!=='R';
-    return '<button type="button" role="tab" aria-selected="'+(x.d===_mixDay)+'" class="mx-day'+(x.d===_mixDay?' on':'')+'" data-mx="day" data-d="'+x.d+'">'
-      +esc(x.short)+'<small>'+(tr?'● προπ.':'ξεκ.')+'</small></button>';
-  }).join('')+'</div>';
-  h+='<div class="mx-day-sub"><b>'+esc(day.label)+'</b> · '+esc(day.sub)+' · '+day.k+' kcal · '+mixMacHtml(day.p,day.c,day.f)
-    +(day.oilOk?'':' · <span class="mx-warn">χωρίς λάδι σήμερα (νηστεία)</span>')+'</div>';
-  var firstMain=true;
-  day.meals.forEach(function(m){
-    if(m.main){ h+=mixMainMealHtml(c,ctx,day,m,firstMain); firstMain=false; }
-    else h+=mixIdeasMealHtml(m);
-  });
-  if(day.trains.length) h+='<div class="mx-train">🏃 '+day.trains.map(function(t){return esc(t.time)+' '+esc(t.name);}).join(' · ')+'</div>';
-  h+='<div class="mx-rules"><b>📆 Εβδομάδα</b>'
-    +'<label>🐟 Ψάρι ≥ <input type="number" min="0" max="7" data-rule="fish" value="'+(rules.fish!=null?rules.fish:2)+'"></label>'
-    +'<label>🫘 Όσπρια ≥ <input type="number" min="0" max="7" data-rule="legumes" value="'+(rules.legumes!=null?rules.legumes:2)+'"></label>'
-    +'<label>🥩 Κόκκινο κρέας ≤ <input type="number" min="0" max="7" data-rule="redMeatMax" value="'+(rules.redMeatMax!=null?rules.redMeatMax:2)+'"></label>'
-    +'<span class="mx-sub">Μέρες προπόνησης: από τις Προπονήσεις (MET) — δεν τις ξαναγράφεις.</span></div>';
+  // ⑪
+  h+=mixAttnHtml(c,w);
+  // ⑫ ομάδες ημερών
+  var today=mixTodayIdx();
+  h+='<div class="mx-groups" role="tablist">'+groups.map(function(g){
+    var on=g===grp, d0=g.days[0], hasToday=g.days.some(function(x){ return x.d===today; });
+    return '<button type="button" role="tab" aria-selected="'+on+'" class="mx-grp'+(on?' on':'')+(d0.kind!=='R'?' tr':'')+'" data-mx="day" data-d="'+d0.d+'">'
+      +'<b>'+esc(g.title)+'</b><small>'+g.days.map(function(x){ return esc(x.short); }).join(' · ')+' · '+d0.k+' kcal'+(hasToday?' · σήμερα':'')+'</small></button>';
+  }).join('')+(groups.length<7?'<span class="mx-sub mx-groups-note">Οι μέρες με ίδιες ποσότητες είναι μαζί.</span>':'')+'</div>';
+  h+='<div class="mx-day-sub"><b>'+esc(mixCap(day.kindLabel))+' — '+grp.days.map(function(x){ return esc(x.label); }).join(' · ')+'</b>'+(day.kind!=='R'?' · '+esc(day.sub):'')+' · '+day.k+' kcal · '+mixMacHtml(day.p,day.c,day.f)
+    +(day.trains.length?' · 🏃 '+day.trains.map(function(t){ return esc(t.time)+' '+esc(t.name); }).join(' · '):'')
+    +(day.oilOk?'':' · <span class="mx-warn">χωρίς λάδι (νηστεία)</span>')+'</div>';
+  // ③ + δεξιά στήλη
+  h+='<div class="mx-body"><div class="mx-body-main">'+mixMainTableHtml(c,ctx,day)+'</div>'
+    +'<div class="mx-body-side">'+mixRulesHtml(rules)+mixIdeaCards(day).map(mixIdeasCardHtml).join('')+'</div></div>';
   h+='<div class="mx-foot">'+((menu.ideasOff||[]).length?'<button type="button" class="btn tertiary" data-mx="ideas-reset">Επαναφορά κρυμμένων ιδεών ('+menu.ideasOff.length+')</button>':'')
     +'<button type="button" class="btn tertiary" data-mx="reset-menu">↻ Νέο μενού από τα προτεινόμενα</button></div>';
   box.innerHTML=h;
