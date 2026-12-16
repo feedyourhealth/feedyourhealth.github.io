@@ -21,6 +21,9 @@ var FOODS={
 /* 2026-09-07: Χοιρινό σουβλάκι (καλαμάκι) — ψητό, από χοιρινό λαιμό/σπάλα (τυπική κοπή σουβλακιού,
    πιο λιπαρή). Μονάδα ανά τεμάχιο 20g· τυπική σούβλα ~10 τεμ. (200g ψητό). */
 'Χοιρινό σουβλάκι':{k:250,p:26,c:0,f:16,fi:0,cat:'Κρέας',en:'Pork Souvlaki',ru:'Свиное сувлаки',tr:'Domuz Souvlaki'},
+// ✅ 2026-12-16: Ψαρονέφρι χοιρινό (pork tenderloin), μόνο άπαχο, ψητό φούρνου — USDA SR Legacy FDC 168250
+// (NDB 10061 «Pork, fresh, loin, tenderloin, separable lean only, cooked, roasted»): 143kcal/26.2p/0c/3.5f ανά 100g.
+'Ψαρονέφρι χοιρινό (ψητό)':{k:143,p:26.2,c:0,f:3.5,fi:0,cat:'Κρέας',en:'Pork Tenderloin (roasted)',ru:'Свиная вырезка (запечённая)',tr:'Domuz Bonfile (fırında)'},
 'Μπριζόλα άπαχη':{k:165,p:28,c:0,f:5.4,fi:0,cat:'Κρέας',en:'Lean Steak',ru:'Постный стейк',tr:'Yağsız Biftek'},
 'Βοδινό άπαχο (ψητό)':{k:204,p:28,c:0,f:8,fi:0,cat:'Κρέας',en:'Lean Beef (grilled)',ru:'Постная говядина (гриль)',tr:'Yağsız Dana Eti (ızgara)'},
 'Βοδινά φιλετάκια':{k:200,p:28,c:0,f:8,fi:0,cat:'Κρέας',en:'Beef Strips',ru:'Полоски говядины',tr:'Dana Eti Şeritleri'},
@@ -189,6 +192,9 @@ var FOODS={
 'Μελιτζάνες':{k:25,p:1,c:5.9,f:0.2,fi:3.0,cat:'Λαχανικά',en:'Eggplant',ru:'Баклажаны',tr:'Patlıcan'},
 'Μπρόκολο':{k:34,p:2.8,c:6.6,f:0.4,fi:2.6,cat:'Λαχανικά',en:'Broccoli',ru:'Брокколи',tr:'Brokoli'},
 'Πατάτες (βρ.)':{k:87,p:2,c:20,f:0.1,fi:2.2,cat:'Λαχανικά',en:'Potatoes',ru:'Картофель',tr:'Patates'},
+// ✅ 2026-12-16: Κολοκάσι (taro) βρασμένο/μαγειρεμένο χωρίς αλάτι — USDA SR Legacy FDC 168486
+// («Taro, cooked, without salt»): 142kcal/0.5p/34.6c/0.1f/5.1fi ανά 100g. Μόνο ο κόνδυλος — το λάδι/κρέας του γιαχνί μπαίνουν χωριστά.
+'Κολοκάσι (βρ.)':{k:142,p:0.5,c:34.6,f:0.1,fi:5.1,cat:'Λαχανικά',en:'Taro (cooked)',ru:'Таро (варёное)',tr:'Gölevez (pişmiş)'},
 'Πιπεριές':{k:26,p:1,c:6,f:0.3,fi:2.1,cat:'Λαχανικά',en:'Bell Peppers',ru:'Болгарский перец',tr:'Dolmalık Biber'},
 'Πιπεριά κόκκινη':{k:30,p:1,c:7,f:0.3,fi:2.1,cat:'Λαχανικά',en:'Red Bell Pepper',ru:'Красный перец',tr:'Kırmızı Biber'},
 'Πιπεριά κίτρινη':{k:30,p:1,c:7,f:0.3,fi:2.1,cat:'Λαχανικά',en:'Yellow Bell Pepper',ru:'Жёлтый перец',tr:'Sarı Biber'},
@@ -448,6 +454,11 @@ var FOODS={
 // αμπελόφυλλα (δεν υπήρχε αντίστοιχο προϊόν στη βάση ούτε γενικό alias). Αν έχεις ετικέτα συγκεκριμένου
 // προϊόντος, πες μου να ενημερώσω τις τιμές.
 'Αμπελόφυλλα (τουρσί)':{k:93,p:2.3,c:17.1,f:2.1,fi:4.6,cat:'Λαχανικά',en:'Grape Leaves (brined)',ru:'Виноградные листья (в рассоле)',tr:'Asma Yaprağı (turşu)'},
+// ✅ 2026-12-16: Κουπέπια (ντολμάδες) με κιμά & ρύζι, έτοιμο πιάτο ανά 100g. Δεν βρέθηκε αξιόπιστη online πηγή
+// (βάσεις δίνουν 145-263kcal ανάλογα τη συνταγή) → υπολογισμένο από τη συνταγή cypriot_koupepia_mince_rice (recipes.js):
+// 48 αμπελόφυλλα + 100 άπαχος κιμάς + 80 ρύζι βρ. + 40 κρεμμύδι + 15 ελαιόλαδο + 10 λεμόνι + μυρωδικά = 297g / 12 τεμ.
+// → 160kcal/10.3p/11.8c/7.9f/1.1fi, ~25g/κουπέπι (~40kcal). containsCats για νηστεία/vegan.
+'Κουπέπια με κιμά & ρύζι':{k:160,p:10.3,c:11.8,f:7.9,fi:1.1,cat:'Άλλα',containsCats:['Κρέας'],en:'Koupepia (stuffed vine leaves with mince & rice)',ru:'Купепья (долма с фаршем и рисом)',tr:'Kupepia (kıymalı pirinçli yaprak sarma)'},
 // ✅ 2026-09-11: Chicken Katsu Curry (wagamama) — έτοιμο πιάτο εστιατορίου/delivery, 1 order = 605g.
 // Τιμές per-100g από την επίσημη ετικέτα θρεπτικής αξίας (η ίδια πηγή έδωσε και τα per-portion 988kcal/
 // 43.9p/110c/41.8f/7.9fi για τα 605g — ταιριάζουν με τα per-100g εδώ). containsCats:['Κρέας'] ώστε να
@@ -646,6 +657,7 @@ var FOOD_PAIRING_EXT={
   'Βοδινό άπαχο (ψητό)':{flavor_profile:['rich','umami'],best_pairings:['Πατάτες (βρ.)','Μανιτάρια','Σπαράγγια','Μπρόκολο','Ρύζι καστανό (βρ.)'],avoid_with:['ψάρι'],texture:'firm',aromatic_herbs:['ροσμαρίνι','θυμάρι'],category:'protein'},
   'Μπριζόλα άπαχη':{flavor_profile:['rich','umami'],best_pairings:['Πατάτες (βρ.)','Σαλάτα εποχής','Μανιτάρια','Πιπεριά κόκκινη'],avoid_with:['ψάρι'],texture:'firm',aromatic_herbs:['ροσμαρίνι','πάπρικα'],category:'protein'},
   'Χοιρινό (μπριζόλα)':{flavor_profile:['rich','savory'],best_pairings:['Πατάτες (βρ.)','Μήλο','Λάχανο','Μουστάρδα','Κρεμμύδι'],avoid_with:['ψάρι'],texture:'firm',aromatic_herbs:['θυμάρι','δεντρολίβανο'],category:'protein'},
+  'Ψαρονέφρι χοιρινό (ψητό)':{flavor_profile:['mild','savory'],best_pairings:['Πατάτες (βρ.)','Κολοκάσι (βρ.)','Μουστάρδα','Μανιτάρια','Μήλο'],avoid_with:['ψάρι'],texture:'tender',aromatic_herbs:['θυμάρι','δεντρολίβανο'],category:'protein'},
   'Αρνί (ψητό)':{flavor_profile:['rich','strong'],best_pairings:['Πατάτες (βρ.)','Λεμόνι','Σκόρδο','Γιαούρτι 2%','Μελιτζάνες'],avoid_with:['ψάρι'],texture:'firm',aromatic_herbs:['ροσμαρίνι','δυόσμος','ρίγανη'],category:'protein'},
   'Κουνέλι (μαγ.)':{flavor_profile:['mild','savory'],best_pairings:['Κρεμμύδι','Ντοματες','Σκόρδο','Πατάτες (βρ.)'],avoid_with:['ψάρι'],texture:'tender',aromatic_herbs:['θυμάρι','δάφνη'],category:'protein'},
   'Συκώτι μοσχαρίσιο (σχάρα/φούρνο)':{flavor_profile:['rich','strong','umami'],best_pairings:['Κρεμμύδι','Πατάτες (βρ.)','Λεμόνι','Σκόρδο'],avoid_with:['ψάρι','γαλακτοκομικά'],texture:'firm',aromatic_herbs:['δεντρολίβανο','θυμάρι'],category:'protein'},
