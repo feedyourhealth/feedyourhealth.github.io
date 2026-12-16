@@ -174,6 +174,18 @@ try:
         if btn > -1:
             J(f"document.querySelectorAll('#mix-editor .mx-attn-btn')[{btn}].click()"); pg.wait_for_timeout(300)
             check(J(f'({CM}.dietologistNotes||[]).length') == nn + 1, '📝 note for the appointment saved')
+        # ⑮ «💤 Αφαίρεση όλων» όσων δεν διαλέγει ποτέ (με αναίρεση)
+        J("selectClient('mx'); swTab(2)"); pg.wait_for_timeout(600)
+        zb = J("document.querySelector('#mix-editor .mx-zz-btn')?JSON.parse(document.querySelector('#mix-editor .mx-zz-btn').getAttribute('data-list')):null")
+        check(bool(zb), f'⑮ «Αφαίρεση όλων» offered for never-picked foods ({zb})')
+        if zb:
+            role = J("document.querySelector('#mix-editor .mx-zz-btn').getAttribute('data-role')")
+            before = J(f'JSON.stringify({CM}.mixMenu.{role})')
+            J("document.querySelector('#mix-editor .mx-zz-btn').click()"); pg.wait_for_timeout(300)
+            now = J(f'{CM}.mixMenu.{role}')
+            check(not any(n in now for n in zb) and 'Αφαιρέθηκαν' in J("document.querySelector('#mix-editor .mx-undo').innerText"), '⑮ all removed in one go, undo offered')
+            J("document.querySelector('#mix-editor .mx-undo button').click()"); pg.wait_for_timeout(300)
+            check(J(f'JSON.stringify({CM}.mixMenu.{role})') == before, '⑮ undo brings them all back')
         br.close()
 finally:
     srv.terminate()

@@ -107,6 +107,16 @@ function mixSnapshotPart(c,lang){
         if(lp.fat.n) lf.push([lp.fat.n,lp.fat.g]);
         LG.push([fi(x.n,'legume',x.s,x.t),lp.leg.main,lp.leg.alt||'',extra.join(' '),mixMacArr(lp.tot),lf]);
       });
+      // 📌 πιάτα του πελάτη: έτοιμα για ΑΥΤΟ το γεύμα — [id, όνομα, γραμμές [[emoji,τρόφιμο,ποσότητα]], [P,C,F,k], τρόφιμα, t, ελληνικά ονόματα]
+      var pps=(menu.plates||[]).filter(function(pl){ return mixPlateApplies(ctx,pl,m,d); }).map(function(pl){
+        var cp=mixCustomPlate(ctx,d,m,pl,lang); if(!cp) return null;
+        var lines=[[mixFoodEmoji(pl.prot),mixFoodName(pl.prot,lang),cp.prot.main]];
+        if(cp.carb) lines.push([mixFoodEmoji(pl.carb),mixFoodName(pl.carb,lang),cp.carb.main+(cp.carb.fruit?' '+mixT(lang).plusFruit:'')]);
+        cp.x.forEach(function(x){ lines.push(['➕',mixFoodName(x.n,lang),x.main]); });
+        lines.push(['🥗',mixT(lang).veg,'']); lines.push(['🫒',cp.fat.txt,'']);
+        return [pl.id,pl.name||mixFoodName(pl.prot,lang),lines,mixMacArr(cp.tot),cp.foods,cp.t,pl.prot+(pl.carb?' + '+pl.carb:'')];
+      }).filter(Boolean);
+      if(pps.length) base.pp=pps;
       var item={p:P,c:C,l:LG}, key=JSON.stringify(item);
       if(qIdx[key]==null){ qIdx[key]=q.length; q.push(item); }
       base.mq=qIdx[key];
@@ -136,7 +146,7 @@ function mixHashInput(c){
   var m=c.mixMenu||{}, days=null;
   try{ days=mixWeekTargets(c,'el'); }catch(e){ days=null; }
   return {mode:'mix',protein:m.protein||[],carb:m.carb||[],legume:m.legume||[],ideasOff:m.ideasOff||[],
-    hiddenCombos:m.hiddenCombos||[],rules:m.rules||{},
+    hiddenCombos:m.hiddenCombos||[],rules:m.rules||{},plates:m.plates||[],
     excl:(typeof buildEffectiveExclusionList==='function')?buildEffectiveExclusionList(c):[],
     diet:c.dietType||'',ex:c.dietExceptionDays||{},fex:c.dietFoodExceptionDays||{},
     t:(days||[]).map(function(d){ return d.meals.map(function(x){ return x.slot+x.time+':'+x.p+'/'+x.c+'/'+x.f; }).join(','); })};

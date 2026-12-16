@@ -174,6 +174,27 @@ try:
         check(not any(w in txt for w in ['Πρωτεΐνη', 'Υδατάνθρακας', 'Φτιάξε']), 'no Greek UI text in the Russian menu')
         cr.close()
 
+        print('8. 📌 Πιάτο του πελάτη στο link (ρωσικά)')
+        J(f'{C("iv")}.mixMenu.plates=[{{id:"pT",name:"Курица с картошкой",slot:"both",days:null,prot:"Κοτόπουλο στήθος (ψητό)",carb:{C("iv")}.mixMenu.carb[0],fp:1,fc:1,x:[]}}]')
+        sp = publish('iv', 'tokR'); shared = J('window.__SERVER.shared')
+        tm = sp['days'][WD]['meals']
+        pi = next(i for i, m in enumerate(tm) if m.get('pp'))
+        check(tm[pi]['pp'][0][0] == 'pT' and tm[pi]['pp'][0][3][3] > 0, 'snapshot: plate on the main meal with kcal')
+        cr = link('tokR'); E = cr.evaluate
+        E(f'MX.meal[curDay]={pi}; go("plan")'); cr.wait_for_timeout(200)
+        card = E('document.querySelector(".mx-pp")?.innerText||""')
+        check('Курица с картошкой' in card and 'Предложение для вас'.upper() in card.upper() and 'или соберите' in E('document.querySelector(".mx-body").innerText'),
+              f'plate card first, in Russian ({card[:50]!r})')
+        cr.click('.mx-pp [data-mxa=pp]'); cr.wait_for_timeout(250)
+        v = E(f'getMeals()[{pi}]')
+        check(v and v.get('mx') == 1 and v.get('pp') == 'pT' and v.get('d') == 'Курица с картошкой' and v.get('k', 0) > 200, f'«Я это съел(а)» stores the plate ({v and v.get("pp")})')
+        check(E('!!document.querySelector(".mx-pp.on")'), 'plate card marked as eaten')
+        check(J('pmxPickName(' + json.dumps(v, ensure_ascii=False) + ')') == '📌 Курица с картошкой' and J('pmxKind(' + json.dumps(v, ensure_ascii=False) + ')') == 'plate',
+              'app: counts as a menu plate, shown by its name')
+        cr.click('.mx-pp [data-mxa=pp]'); cr.wait_for_timeout(200)
+        check(not E(f'getMeals()[{pi}]'), 'second tap = undo')
+        cr.close()
+
         real = [e for e in errors if 'favicon' not in e and 'Failed to load resource' not in e]
         check(not real, f'no console errors ({real[:3]})')
         br.close()

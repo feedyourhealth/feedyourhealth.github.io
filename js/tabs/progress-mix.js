@@ -65,6 +65,7 @@ function pmxEmoji(v){
 function pmxNice(n){ return (typeof mixFoodName==='function')?mixFoodName(n,'el'):n; }
 function pmxPickName(v){
   var k=pmxKind(v);
+  if(k==='plate'&&v.pp&&v.d) return '📌 '+v.d;
   if(k==='plate'||k==='leg') return pmxParts(v).map(pmxNice).join(' + ')+(k==='leg'&&v.f&&v.f.length>2?' (+ συνοδευτικά)':'');
   if(k==='idea') return v.d||v.n||'';
   return '';
@@ -379,6 +380,7 @@ function pmxEditorCounts(c){
     if(e.kind!=='missed') b.__n++;
     if(e.kind==='plate'||e.kind==='leg') pmxParts(e.v).forEach(function(n){ b[n]=(b[n]||0)+1; });
     else if(e.kind==='idea'){ var ik=pmxParts(e.v).slice().sort().join('|'); b['idea:'+ik]=(b['idea:'+ik]||0)+1; }
+    if(e.kind==='plate'&&e.v.pp) b['plate:'+e.v.pp]=(b['plate:'+e.v.pp]||0)+1;   // 📌 πιάτο του πελάτη
   });
   return out;
 }

@@ -11,7 +11,7 @@ var MIX_PDF_TXT={
           'Ή, αντί για ①+②, ένα πιάτο όσπρια με ό,τι γράφει δίπλα του.',
           'Κρέας και ψάρι: το βάρος είναι ψημένο (σε παρένθεση το ωμό). Ρύζι, ζυμαρικά, όσπρια: το βάρος είναι ωμό / ξερό (σε παρένθεση το μαγειρεμένο).',
           'Πρωινό και ενδιάμεσα: διάλεξε μία από τις ιδέες.'],
-    protein:'① Πρωτεΐνη',carb:'② Υδατάνθρακας',legume:'🫘 Ή όσπρια (αντί για ①+②)',oil:'Λάδι',qty:'Ποσότητα',
+    plates:'📌 Πιάτα για σένα',    protein:'① Πρωτεΐνη',carb:'② Υδατάνθρακας',legume:'🫘 Ή όσπρια (αντί για ①+②)',oil:'Λάδι',qty:'Ποσότητα',
     veg:'③ Λαχανικά / σαλάτα ≥ 200 g',ideas:'Διάλεξε μία ιδέα',week:'Η εβδομάδα σου',
     fish:'Ψάρι τουλάχιστον',legumes:'Όσπρια τουλάχιστον',red:'Κόκκινο κρέας έως',times:'φορές',
     avoid:'Απόφυγε τους συνδυασμούς',noOil:'χωρίς λάδι αυτές τις μέρες',print:'Εκτύπωση / Αποθήκευση PDF',
@@ -22,7 +22,7 @@ var MIX_PDF_TXT={
           'Or, instead of ①+②, one legume dish with what is written next to it.',
           'Meat and fish: weight is cooked (raw in brackets). Rice, pasta, legumes: weight is raw / dry (cooked in brackets).',
           'Breakfast and snacks: pick one of the ideas.'],
-    protein:'① Protein',carb:'② Carbs',legume:'🫘 Or legumes (instead of ①+②)',oil:'Oil',qty:'Amount',
+    plates:'📌 Your plates',    protein:'① Protein',carb:'② Carbs',legume:'🫘 Or legumes (instead of ①+②)',oil:'Oil',qty:'Amount',
     veg:'③ Vegetables / salad ≥ 200 g',ideas:'Pick one idea',week:'Your week',
     fish:'Fish at least',legumes:'Legumes at least',red:'Red meat at most',times:'times',
     avoid:'Avoid these combinations',noOil:'no oil on these days',print:'Print / Save as PDF',
@@ -52,6 +52,11 @@ function mixPdfMealHead(m,L){
 }
 function mixPdfMainHtml(day,m,L,lang){
   var h='<div class="meal">'+mixPdfMealHead(m,L);
+  if(m.plates&&m.plates.length){
+    h+='<div class="lab">'+L.plates+'</div>'+m.plates.map(function(x){
+      return '<div class="idea"><b>'+esc(x.pl.name||mixFoodName(x.pl.prot,lang))+'</b>: '+esc(mixCustomPlateTxt(x.cp,lang))+'</div>';
+    }).join('');
+  }
   if(m.prot.length){
     h+='<div class="lab lp">'+L.protein+'</div><table><tr><th></th><th>'+L.qty+'</th><th></th><th>'+L.oil+'</th></tr>'
       +m.prot.map(function(q){
@@ -92,7 +97,8 @@ function buildMixSheetHtml(c,lang){
   // ομαδοποίηση ημερών με ίδιους στόχους γευμάτων
   var groups=[], bySig={};
   w.days.forEach(function(day){
-    var sig=mixDaySig(day);
+    // + τα 📌 πιάτα κάθε γεύματος: ένα πιάτο «μόνο Σάββατο» δεν πρέπει να χαθεί μέσα στην ομάδα της Δευτέρας
+    var sig=mixDaySig(day)+'#'+day.meals.map(function(m){ return (m.plates||[]).map(function(x){ return x.pl.id; }).join(','); }).join(';');
     if(bySig[sig]) bySig[sig].days.push(day);
     else { bySig[sig]={days:[day]}; groups.push(bySig[sig]); }
   });

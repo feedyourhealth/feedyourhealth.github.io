@@ -322,6 +322,54 @@ function mixMedianCarbP(carbs){
   return cp.length?cp[Math.floor(cp.length/2)]:null;
 }
 
+// ── 📌 Πιάτο του πελάτη (2026-12-16): ένας συγκεκριμένος συνδυασμός που ζήτησε ──────────────
+// c.mixMenu.plates = [{id, name, slot:'lunch'|'dinner'|'both', days:null|[0..6],
+//                      prot:όνομα, carb:όνομα|null, fp:1, fc:1 (πολλαπλασιαστές ±10%), x:[{n,g}] (σταθερά)}]
+// Οι ποσότητες ΔΕΝ αποθηκεύονται: πρωτεΐνη/υδατάνθρακας βγαίνουν από τους στόχους του γεύματος κάθε μέρας
+// (× fp / fc αν ο διαιτολόγος τα άλλαξε με το χέρι), τα «extra» έχουν σταθερά γραμμάρια, το λάδι γεμίζει
+// ό,τι λίπος λείπει. Ίδιοι κανόνες με το πιάτο που φτιάχνει ο πελάτης στο link.
+var MIX_PLATE_F_MIN=0.5, MIX_PLATE_F_MAX=1.6;
+function mixPlateFoods(pl){
+  var out=[]; if(pl.prot) out.push(pl.prot); if(pl.carb) out.push(pl.carb);
+  (pl.x||[]).forEach(function(x){ out.push(x.n); });
+  return out;
+}
+// Ισχύει αυτό το πιάτο στο γεύμα meal της μέρας d; (γεύμα, μέρες, αποκλεισμοί της μέρας)
+function mixPlateApplies(ctx,pl,meal,d){
+  if(!pl||!meal||!meal.main) return false;
+  if(pl.slot!=='both'&&pl.slot!==meal.slot) return false;
+  if(pl.days&&pl.days.length&&pl.days.indexOf(d)===-1) return false;
+  return mixPlateFoods(pl).every(function(n){ return n===MIX_OMELETTE.key?mixAllowed(ctx,n,d):(FOODS[n]&&mixAllowed(ctx,n,d)); });
+}
+function mixCustomPlate(ctx,d,meal,pl,lang){
+  lang=lang||'el';
+  var fp=+pl.fp||1, fc=+pl.fc||1, ex=mixZero(), xs=[];
+  (pl.x||[]).forEach(function(x){
+    if(!FOODS[x.n]||!(x.g>0)) return;
+    var mac=mixMac(x.n,x.g), f={n:x.n,g:x.g};
+    var q=(lang!=='el'&&typeof mixIdeaQtyLang==='function')?mixIdeaQtyLang(f,lang):mixIdeaQty(f,'el');
+    xs.push({n:x.n,g:x.g,mac:mac,main:q}); ex=mixAdd(ex,mac);
+  });
+  var cq=null;
+  if(pl.carb){ cq=mixCarbPortion(pl.carb,Math.max(MIX_VEG.c+5,meal.c*fc-ex.c),lang); if(!cq) return null; }
+  var pq=mixProteinPortion(pl.prot,meal.p*fp,(cq?cq.mac.p:0)+ex.p,lang,0.5*fp); if(!pq) return null;
+  var base=mixAdd(mixAdd(pq.mac,cq?cq.mac:mixZero()),ex);
+  base=mixAdd(base,{p:MIX_VEG.p,c:MIX_VEG.c,f:MIX_VEG.f,k:MIX_VEG.p*4+MIX_VEG.c*4+MIX_VEG.f*9});
+  var sp=Math.max(0,Math.min(2,mixHalf((meal.f-base.f)/MIX_OIL_G)));
+  var fat=mixFatFor(ctx,d,sp,lang), tot=mixAdd(base,fat.mac);
+  var foods=pq.foods.slice(); if(cq){ foods.push([cq.n,cq.g]); if(cq.fruit) foods.push([cq.fruit.n,cq.fruit.g]); }
+  xs.forEach(function(x){ foods.push([x.n,x.g]); }); if(fat.n) foods.push([fat.n,fat.g]);
+  var t={}; if(pl.prot!==MIX_OMELETTE.key&&mixIsFish(pl.prot)) t.fi=1; if(mixIsRedMeat(pl.prot)) t.rm=1;
+  return {prot:pq,carb:cq,x:xs,fat:fat,tot:tot,foods:foods,t:t,ok:mixPlateOk(tot,meal,mixFishFat(pq))};
+}
+// Μία γραμμή κειμένου για το πιάτο (editor / PDF / link): «Κοτόπουλο 130 g ψημένο + Πατάτες 200 g + Φέτα 30 g · ¼ κ.σ. ελαιόλαδο»
+function mixCustomPlateTxt(cp,lang){
+  var parts=[mixFoodName(cp.prot.n,lang)+' '+cp.prot.main];
+  if(cp.carb) parts.push(mixFoodName(cp.carb.n,lang)+' '+cp.carb.main+(cp.carb.fruit?' '+mixT(lang).plusFruit:''));
+  cp.x.forEach(function(x){ parts.push(mixFoodName(x.n,lang)+' '+x.main); });
+  return parts.join(' + ')+' · '+cp.fat.txt;
+}
+
 // ── Το μενού του πελάτη ─────────────────────────────────────────────────────
 function mixPlantFirst(c){ return c.dietType==='vegan'||c.dietType==='vegetarian'||c.dietType==='orthodox_fasting'; }
 // Προεπιλογή: τα ⭐ που επιτρέπονται τουλάχιστον μία μέρα (+ φυτικές για χορτοφάγους/vegan/νηστεία)
@@ -442,6 +490,9 @@ function mixBuildWeek(c,lang){
       m.legumes=(menu.legume||[]).filter(function(n){ return mixAllowed(ctx,n,d); })
         .map(function(n){ var lp=mixLegumePlate(ctx,d,m,n,lang,menu); if(lp){ lp.ok=mixPlateOk(lp.tot,m,lp.add?mixFishFat(lp.add):0); } return lp; }).filter(Boolean);
       m.fat=mixFatFor(ctx,d,1,lang);
+      // 📌 πιάτα του πελάτη που ισχύουν σε αυτό το γεύμα (ποσότητες από τους στόχους ΤΗΣ μέρας)
+      m.plates=(menu.plates||[]).filter(function(pl){ return mixPlateApplies(ctx,pl,m,d); })
+        .map(function(pl){ return {pl:pl,cp:mixCustomPlate(ctx,d,m,pl,lang)}; }).filter(function(x){ return x.cp; });
       // έλεγχος όλων των συνδυασμών πρωτεΐνη × υδατάνθρακας για αυτό το γεύμα
       prots.forEach(function(pn){ carbs.forEach(function(cn){
         var pair=pn+'|'+cn; if(hidden.indexOf(pair)!==-1) return;

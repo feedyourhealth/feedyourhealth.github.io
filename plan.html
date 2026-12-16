@@ -601,6 +601,11 @@
   .mx-hand ul{margin:0;padding-left:18px}
   .mx-idea{display:flex;align-items:center;gap:8px;background:var(--tint2);border-radius:10px;padding:8px 10px;font-size:13px}
   .mx-idea .tx{flex:1}.mx-idea.on{outline:2px solid var(--teal)}
+  .mx-pp{display:flex;flex-direction:column;gap:2px;background:var(--card);border:1.5px solid var(--teal);border-radius:12px;padding:10px 12px;font-size:13px}
+  .mx-pp.on{background:var(--tint2)}
+  .mx-pp-t{font-size:10.5px;font-weight:700;letter-spacing:.04em;color:var(--teal);text-transform:uppercase}
+  .mx-pp ul{margin:4px 0 8px;padding-left:2px;list-style:none;display:flex;flex-direction:column;gap:3px}
+  .mx-pp-or{text-align:center;font-size:12px;color:var(--muted)}
   @media (prefers-color-scheme: dark){:where(:root:not([data-theme="light"])) .mx-tag{background:#1b2a3d;color:#8ab4f8}:where(:root:not([data-theme="light"])) .mx-tag-post,:where(:root:not([data-theme="light"])) .mx-tag-mid{background:var(--tint2);color:var(--ok)}:where(:root:not([data-theme="light"])) .mx-sp{color:#8ab4f8}:where(:root:not([data-theme="light"])) .mx-tile small.w,:where(:root:not([data-theme="light"])) .mx-warnline{color:#f0b35a}}
   :where(:root[data-theme="dark"]) .mx-tag{background:#1b2a3d;color:#8ab4f8} :where(:root[data-theme="dark"]) .mx-tag-post,:where(:root[data-theme="dark"]) .mx-tag-mid{background:var(--tint2);color:var(--ok)} :where(:root[data-theme="dark"]) .mx-sp{color:#8ab4f8} :where(:root[data-theme="dark"]) .mx-tile small.w,:where(:root[data-theme="dark"]) .mx-warnline{color:#f0b35a}
   /* 🧒 Έφηβοι (<17) & 👪 link γονιού — βλ. «TEEN» στο script. Σκούρο teal hero + ένα κίτρινο «ενέργεια» accent,
@@ -3408,7 +3413,7 @@ function shortDay(l){return (l||'').slice(0,3)}
 // Ίδιο σχήμα days[].meals με το ημερήσιο, ώστε Αρχική/σκορ/σερί/check-in να μένουν ίδια.
 // «Αυτό έφαγα» → meals map {mx:1,n,d,s,o,f,k,m,t} (truthy· v.mx = δεν είναι «αντικατάσταση»).
 const MIX_I18N={
-  el:{nav_menu:'Μενού',subMenu:'Διάλεξε — οι ποσότητες είναι ήδη μετρημένες για σένα',week:'Αυτή την εβδομάδα',
+  el:{ppTitle:'📌 Πρόταση για σένα',ppOr:'— ή φτιάξε το δικό σου πιάτο —',nav_menu:'Μενού',subMenu:'Διάλεξε — οι ποσότητες είναι ήδη μετρημένες για σένα',week:'Αυτή την εβδομάδα',
     fish:'Ψάρι',legumes:'Όσπρια',red:'Κόκκινο κρέας',upTo:'έως',build:'Φτιάξε το πιάτο σου',pickIdea:'Διάλεξε μία ιδέα',
     plateTab:'🍽️ Πιάτο',legTab:'🫘 Όσπρια',protein:'① Πρωτεΐνη',carb:'② Υδατάνθρακας',legume:'Διάλεξε όσπριο',
     vegFat:'③ Λαχανικά · ④ Λίπος',more:'🔍 Περισσότερα ({n})',less:'Λιγότερα',search:'Αναζήτηση…',noFound:'Δεν βρέθηκε',
@@ -3419,7 +3424,7 @@ const MIX_I18N={
     noIdeas:'Δεν υπάρχουν έτοιμες ιδέες για αυτό το γεύμα.',pre:'πριν την προπόνηση',post:'μετά την προπόνηση',mid:'ανάμεσα στις προπονήσεις',
     tapBuild:'Φτιάξε το πιάτο σου →',tapIdea:'Διάλεξε ιδέα →',or:'ή',
     futureNote:'Μελλοντική μέρα: δες τι μπορείς να φας. Το «Αυτό έφαγα» ανοίγει την ίδια μέρα.',similar:'κάτι παρόμοιο',fishFat:'🐟 Το επιπλέον λίπος είναι από το ψάρι (ωμέγα-3) — είναι εντάξει.'},
-  en:{nav_menu:'Menu',subMenu:'Pick what you like — the amounts are measured for you',week:'This week',
+  en:{ppTitle:'📌 Suggested for you',ppOr:'— or build your own plate —',nav_menu:'Menu',subMenu:'Pick what you like — the amounts are measured for you',week:'This week',
     fish:'Fish',legumes:'Legumes',red:'Red meat',upTo:'up to',build:'Build your plate',pickIdea:'Pick one idea',
     plateTab:'🍽️ Plate',legTab:'🫘 Legumes',protein:'① Protein',carb:'② Carbs',legume:'Pick a legume',
     vegFat:'③ Veg · ④ Fat',more:'🔍 More ({n})',less:'Less',search:'Search…',noFound:'Nothing found',
@@ -3430,7 +3435,7 @@ const MIX_I18N={
     noIdeas:'No ready ideas for this meal.',pre:'before training',post:'after training',mid:'between sessions',
     tapBuild:'Build your plate →',tapIdea:'Pick an idea →',or:'or',
     futureNote:'Future day: see what you can eat. “I ate this” opens on the day itself.',similar:'something similar',fishFat:'🐟 The extra fat comes from the fish (omega-3) — that is fine.'},
-  ru:{nav_menu:'Меню',subMenu:'Выбирайте — порции уже рассчитаны для вас',week:'На этой неделе',
+  ru:{ppTitle:'📌 Предложение для вас',ppOr:'— или соберите свою тарелку —',nav_menu:'Меню',subMenu:'Выбирайте — порции уже рассчитаны для вас',week:'На этой неделе',
     fish:'Рыба',legumes:'Бобовые',red:'Красное мясо',upTo:'до',build:'Соберите тарелку',pickIdea:'Выберите один вариант',
     plateTab:'🍽️ Тарелка',legTab:'🫘 Бобовые',protein:'① Белок',carb:'② Углеводы',legume:'Выберите бобовые',
     vegFat:'③ Овощи · ④ Жиры',more:'🔍 Ещё ({n})',less:'Меньше',search:'Поиск…',noFound:'Ничего не найдено',
@@ -3441,7 +3446,7 @@ const MIX_I18N={
     noIdeas:'Для этого приёма пищи нет готовых вариантов.',pre:'до тренировки',post:'после тренировки',mid:'между тренировками',
     tapBuild:'Соберите тарелку →',tapIdea:'Выберите вариант →',or:'или',
     futureNote:'Будущий день: можно посмотреть, что есть. «Я это съел(а)» доступно в сам день.',similar:'что-то похожее',fishFat:'🐟 Дополнительный жир — из рыбы (омега-3), это нормально.'},
-  tr:{nav_menu:'Menü',subMenu:'Seç — miktarlar senin için hesaplandı',week:'Bu hafta',
+  tr:{ppTitle:'📌 Senin için öneri',ppOr:'— ya da kendi tabağını oluştur —',nav_menu:'Menü',subMenu:'Seç — miktarlar senin için hesaplandı',week:'Bu hafta',
     fish:'Balık',legumes:'Baklagiller',red:'Kırmızı et',upTo:'en fazla',build:'Tabağını oluştur',pickIdea:'Bir fikir seç',
     plateTab:'🍽️ Tabak',legTab:'🫘 Baklagil',protein:'① Protein',carb:'② Karbonhidrat',legume:'Baklagil seç',
     vegFat:'③ Sebze · ④ Yağ',more:'🔍 Daha fazla ({n})',less:'Daha az',search:'Ara…',noFound:'Bulunamadı',
@@ -3601,6 +3606,14 @@ function viewMix(){
     }
     if(m.mix==='plate'){
       const q=mxQ(m), s=mxSel(key,q);
+      // 📌 πιάτα του πελάτη (συγκεκριμένοι συνδυασμοί του διαιτολόγου) — πρώτα, πάνω από το «φτιάξε»
+      (m.pp||[]).forEach((pp,pi)=>{
+        const on=picked&&picked.mx&&picked.pp===pp[0];
+        h+='<div class="mx-pp'+(on?' on':'')+'"><span class="mx-pp-t">'+esc(MT('ppTitle'))+'</span><b>'+esc(pp[1])+'</b> <span class="mx-k">· '+nfmt(pp[3][3])+' kcal</span><ul>'
+          +pp[2].filter(l=>l[1]).map(l=>'<li>'+esc(l[0])+' '+esc(l[1])+(l[2]?' <b>'+esc(l[2])+'</b>':'')+'</li>').join('')+'</ul>'
+          +(isFuture?'':'<button type="button" class="mx-btn'+(on?' sec':'')+'" data-mxa="pp" data-pi="'+pi+'">'+esc(on?'✓ '+MT('ateBanner'):MT('ate'))+'</button>')+'</div>';
+      });
+      if((m.pp||[]).length) h+='<div class="mx-pp-or">'+esc(MT('ppOr'))+'</div>';
       h+='<h3 class="mx-h">🍽️ '+esc(MT('build'))+' <small>'+esc(m.time||'')+' '+esc(m.label||'')+'</small></h3>';
       if(q.l.length) h+='<div class="mx-seg"><button type="button" class="'+(s.mode==='plate'?'on':'')+'" data-mxa="mode" data-v="plate">'+esc(MT('plateTab'))+'</button>'
         +'<button type="button" class="'+(s.mode==='leg'?'on':'')+'" data-mxa="mode" data-v="leg">'+esc(MT('legTab'))+'</button></div>';
@@ -3650,6 +3663,13 @@ function viewMix(){
         const pl=mxPlate(q,s,m,day); if(!pl)return;
         setPick({mx:1,n:pl.el,d:pl.name,s:m.slot||m.label||'',o:'',f:pl.f,k:Math.round(pl.mac[3]),
           m:{p:Math.round(pl.mac[0]),c:Math.round(pl.mac[1]),f:Math.round(pl.mac[2])},t:pl.t});
+        return;
+      }
+      if(a==='pp'){
+        const pp=(m.pp||[])[+b.dataset.pi]; if(!pp)return;
+        if(picked&&picked.mx&&picked.pp===pp[0]){ setPick(false); return; }
+        setPick({mx:1,pp:pp[0],n:pp[6],d:pp[1],s:m.slot||m.label||'',o:'',f:pp[4]||[],k:Math.round(pp[3][3]),
+          m:{p:Math.round(pp[3][0]),c:Math.round(pp[3][1]),f:Math.round(pp[3][2])},t:pp[5]||{}});
         return;
       }
       if(a==='idea'){
