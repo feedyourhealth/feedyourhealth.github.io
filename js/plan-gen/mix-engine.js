@@ -371,6 +371,20 @@ function mixIdeaPool(c){
       });
     }
   }
+  // επιπλέον ιδέες Μενού (MIX_EXTRA_IDEAS): στη θέση 2, ώστε να χωρούν στις 6 που δείχνει το link·
+  // αν υπάρχει ήδη ίδιος συνδυασμός πιο κάτω, ανεβαίνει εκεί
+  if(typeof MIX_EXTRA_IDEAS!=='undefined'){
+    ['breakfast','snack'].forEach(function(slot){
+      (MIX_EXTRA_IDEAS[slot]||[]).forEach(function(foods){
+        foods=foods.filter(function(f){ return FOODS[f.n]&&f.g>0; });
+        if(!foods.length) return;
+        var key=slot+':'+mixIdeaKey(foods), arr=pool[slot], idea=null;
+        for(var i=0;i<arr.length;i++) if(arr[i].key===key){ if(i<5) return; idea=arr.splice(i,1)[0]; break; }
+        if(!idea){ seen[key]=1; idea={key:key,src:'extra',foods:foods.map(function(f){return {n:f.n,g:f.g};})}; }
+        arr.splice(Math.min(2,arr.length),0,idea);
+      });
+    });
+  }
   var favs=(typeof getFavoriteMeals==='function')?getFavoriteMeals():[];
   (favs||[]).forEach(function(f){
     if(f.name==='Πρωινό') add('breakfast',f.foods,'fav');
