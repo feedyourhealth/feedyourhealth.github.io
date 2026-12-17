@@ -205,11 +205,21 @@
       // του νέου link να βγουν με βάση τις προτιμήσεις του (clientAltPreferences, meal-library.js).
       // Αν η ανάγνωση αποτύχει, η δημοσίευση συνεχίζει κανονικά με ό,τι υπάρχει ήδη στο cache.
       // 👎 2026-11-17: και φρέσκα «Όχι για μένα» (client_alt_reject), ώστε να μην ξαναπροταθούν.
-      return Promise.all([this.refreshMealLogFor(c), this.refreshAltRejectFor(c)]).then(function(){
+      // ⏱️ 2026-12-17: όταν η βάση δεν απαντά (Supabase 522, βλ. outage 11-19/12-17) τα αιτήματα κρέμονταν
+      // για πάντα και το modal έμενε στο «Δημοσίευση…» χωρίς μήνυμα. Οι προτιμήσεις είναι προαιρετικές
+      // (μετά από 8″ συνεχίζουμε με το cache)· session + εγγραφή έχουν όριο και βγάζουν καθαρό σφάλμα.
+      var DB_DOWN='Η βάση δεν απαντά αυτή τη στιγμή — ο σύνδεσμος ΔΕΝ στάλθηκε. Δοκίμασε ξανά σε λίγα λεπτά.';
+      var limit=function(p,ms,onTimeout){
+        return new Promise(function(resolve,reject){
+          var done=false, t=setTimeout(function(){ if(done) return; done=true; if(onTimeout instanceof Error) reject(onTimeout); else resolve(onTimeout); },ms);
+          Promise.resolve(p).then(function(v){ if(done) return; done=true; clearTimeout(t); resolve(v); },function(e){ if(done) return; done=true; clearTimeout(t); reject(e); });
+        });
+      };
+      return limit(Promise.all([this.refreshMealLogFor(c), this.refreshAltRejectFor(c)]),8000,null).then(function(){
         snap=self._buildSnapshot(c);
         // Ξαναέλεγξε το session ΠΡΙΝ γράψεις — αν έχει λήξει στο παρασκήνιο (π.χ. καρτέλα ανοιχτή πολλή ώρα),
         // εδώ το πιάνουμε και δίνουμε καθαρό μήνυμα αντί για ακατανόητο σφάλμα RLS από τη βάση.
-        return self.sb.auth.getSession();
+        return limit(self.sb.auth.getSession(),15000,new Error(DB_DOWN));
       }).then(function(res){
         var session=(res&&res.data)?res.data.session:null;
         if(!session || !session.user){
@@ -220,7 +230,7 @@
         var doWrite=function(tok,isRetry){
           var expiresAt=new Date(Date.now()+self.LINK_EXPIRE_DAYS*86400000).toISOString();
           var row={token:tok, dietitian_id:session.user.id, snapshot:snap, client_name:c.name||'', updated_at:new Date().toISOString(), expires_at:expiresAt};
-          return self.sb.from('shared_plans').upsert(row,{onConflict:'token'}).then(function(res2){
+          return limit(self.sb.from('shared_plans').upsert(row,{onConflict:'token'}),25000,new Error(DB_DOWN)).then(function(res2){
             if(res2.error){
               var isRlsErr=/row-level security/i.test(res2.error.message||'');
               // Αν αποτύχει λόγω κανόνα ασφαλείας ΚΑΙ δεν έχουμε ξαναδοκιμάσει ήδη: ίσως το υπάρχον token
@@ -239,6 +249,7 @@
               // Οποιοδήποτε άλλο σφάλμα (δίκτυο, άλλος περιορισμός της βάσης) — μεταφρασμένο μήνυμα
               // αντί για το ακατέργαστο res2.error να φτάσει αυτούσιο (συχνά στα αγγλικά) σε
               // ελληνικό toast (audit finding Ε9). Το τεχνικό μήνυμα μένει σε παρένθεση για debugging.
+              if(/failed to fetch|networkerror|load failed|timeout|\b52\d\b/i.test(res2.error.message||'')) throw new Error(DB_DOWN);
               throw new Error('Απέτυχε η δημοσίευση του πλάνου. Δοκίμασε ξανά.'+(res2.error.message?' ['+res2.error.message+']':''));
             }
             c._publishedPlanHash=self._planHashFor(c);   // ώστε να ξέρουμε αν ο σύνδεσμος «μπαγιατεύει» μετά από επόμενη επεξεργασία
