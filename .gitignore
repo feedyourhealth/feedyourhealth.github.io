@@ -71,3 +71,6 @@ TEST_SUMMARY.md
 SETUP_GITHUB.sh
 update.bat
 update.sh
+# System overview / architecture map (2026-12-17): local reference only —
+# describes tables, RPCs and link/token design, so never publish it.
+docs/SYSTEM_OVERVIEW.md
