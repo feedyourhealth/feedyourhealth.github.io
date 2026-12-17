@@ -281,7 +281,7 @@ var MED_GRAIN_SWAP={
 };
 var FYH_SNACK_NAMES={
   'Dark Choc Oat Bites':1,'Energy Bites (FYH)':1,'PB Coconut Truffles':1,
-  'PB Protein Bars':1,'Muffins Μύρτιλου':1,'Γκρανόλα χωρίς ζάχαρη':1,
+  'PB Protein Bars':1,'Protein Cookies Σοκολάτας (FYH)':1,'Muffins Μύρτιλου':1,'Γκρανόλα χωρίς ζάχαρη':1,
   'Protein Pancakes (FYH)':1,'Μπανανόψωμο':1,
   'Endurance Bar Φράουλα (CrudeSnacks)':1,'Endurance Bar Σοκολάτα (CrudeSnacks)':1,
   'Ultra Bar Φράουλα & Τζίντζερ (CrudeSnacks)':1,'Ultra Bar Σοκολάτα (CrudeSnacks)':1

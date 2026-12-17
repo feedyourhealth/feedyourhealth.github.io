@@ -310,6 +310,10 @@ var FOODS={
 'Dark Choc Oat Bites':{k:268,p:8.5,c:34,f:12,fi:4.5,cat:'Συνταγές FYH',en:'Dark Choc Oat Bites',ru:'Овсяные шарики с тёмным шоколадом',tr:'Bitter Çikolatalı Yulaf Topları'},
 'PB Coconut Truffles':{k:430,p:8,c:28,f:34,fi:3.0,cat:'Συνταγές FYH',en:'PB Coconut Truffles',ru:'Трюфели арахис-кокос',tr:'Fıstık Ezmeli Hindistan Cevizi Trüfü'},
 'Energy Bites (FYH)':{k:360,p:7,c:58,f:12,fi:5.5,cat:'Συνταγές FYH',en:'Energy Bites (FYH)',ru:'Энергетические шарики (FYH)',tr:'Enerji Topları (FYH)'},
+// ✅ 2026-12-17: Protein chocolate-chip cookies — συνταγή FYH (feedyourhealth.org/post/protein-chocolate-chip-cookies). Υλικά: 68g πρωτεΐνη αμυγδάλου Amino Animo,
+// 34g αλεύρι ολικής, 2 αυγά (~110g), 1 κ.σ. ελαιόλαδο (14g), 85g μέλι, 125g φυστικοβούτυρο, ~50g σταγόνες μαύρης σοκολάτας (η συνταγή δεν δίνει ποσότητα — εκτίμηση).
+// Ωμή ζύμη 486g → ~447g ψημένα (−8% νερό) → 13 cookies × ~35g. Τιμές ανά 100g ψημένου = άθροισμα FOODS / 447g (≈150 kcal, 7g πρωτ. ανά cookie).
+'Protein Cookies Σοκολάτας (FYH)':{k:435,p:20.5,c:33,f:27,fi:3.7,cat:'Συνταγές FYH',containsCats:['Αυγά/Γαλακτ.'],en:'Protein Chocolate-Chip Cookies (FYH)',ru:'Протеиновое печенье с шоколадом (FYH)',tr:'Çikolata Parçacıklı Protein Kurabiye (FYH)'},
 'PB Protein Bars':{k:370,p:15,c:35,f:19,fi:3.5,cat:'Συνταγές FYH',en:'PB Protein Bars',ru:'Протеиновые батончики с арахисовой пастой',tr:'Fıstık Ezmeli Protein Bar'},
 // ✅ 2026-08-27: CrudeSnacks Endurance Bar & Ultra Bar (brand: CrudeSnacks· τηρούνται στην κατηγορία 'Συνταγές FYH') — μακροθρεπτικά ανά 100g από τις επίσημες ετικέτες.
 // Endurance: μπάρα 40g → 158kcal, 2.5g πρωτ., 30.2g υδατ. (19.2g σάκχ.), 2.5g λίπος, 2.7g ίνες → ×2.5 για 100g.

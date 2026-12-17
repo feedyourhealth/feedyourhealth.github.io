@@ -117,7 +117,7 @@ var NA_SF={
   'Κοτόπουλο Pesto & Φέτα':[450,4.0], 'Pancakes Κυριακής (FYH)':[300,2.0], 'Protein Pancakes (FYH)':[250,1.2],
   'Σαλάτα Φακής Μεσογειακή':[250,1.3], 'Μπουλγκούρ-Κινόα Κοτόπουλο':[250,1.2], 'Ψάρι στο Φούρνο (FYH)':[250,1.7],
   'Ρύζι-Φακές Stir Fry':[300,0.4], 'Γκρανόλα χωρίς ζάχαρη':[30,4.0], 'Μπανανόψωμο':[250,2.5], 'Muffins Μύρτιλου':[250,1.5],
-  'Dark Choc Oat Bites':[50,5.0], 'PB Coconut Truffles':[100,15], 'Energy Bites (FYH)':[50,3.0], 'PB Protein Bars':[150,4.0],
+  'Dark Choc Oat Bites':[50,5.0], 'PB Coconut Truffles':[100,15], 'Energy Bites (FYH)':[50,3.0], 'PB Protein Bars':[150,4.0], 'Protein Cookies Σοκολάτας (FYH)':[220,6.9],
   'Σάλτσα Ντομάτας (FYH)':[300,1.6],
   // Μπάρες (ετικέτα: αλάτι ~0,3–0,6 g/100g)
   'Endurance Bar Φράουλα (CrudeSnacks)':[100,1.5], 'Endurance Bar Σοκολάτα (CrudeSnacks)':[100,1.5],
