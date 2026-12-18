@@ -59,6 +59,48 @@ function clientGoalDelta(c){
   var def={mild:-250,loss:-500,maintain:0,gain:300};
   return def[c.goal]||0;
 }
+// ── H3 (protocol review 2026-12-18): πρωτεΐνη σε g/kg βάρους αναφοράς ─────────────────────────────
+// Jäger 2017 (ISSN position stand: protein and exercise, JISSN 14:20)· Thomas 2016 (ACSM/AND/DC,
+// MSSE 48:543): οι ανάγκες σε πρωτεΐνη εκφράζονται σε g/kg, όχι σε % θερμίδων — με % ένας
+// μεγαλόσωμος πελάτης παίρνει υπερβολική και ένας μικρόσωμος σε έλλειμμα ανεπαρκή.
+// Βάρος αναφοράς: πραγματικό (εγκυμοσύνη: προ εγκυμοσύνης). Το H4 θα προσθέσει το προσαρμοσμένο για BMI≥30.
+function proteinRefWeight(c){
+  if(c && c.pregnant && c.prePregnancyWeight>0) return {kg:+c.prePregnancyWeight, basis:'προ εγκυμοσύνης'};
+  return {kg:(c&&c.weight>0)?+c.weight:0, basis:'πραγματικό'};
+}
+// Εύρος g/kg του preset (ή του αθλήματος) — null για «Προσαρμοσμένο». Ένα ρητό preset ≠ balanced
+// κερδίζει· αλλιώς μετρά το άθλημα· αλλιώς balanced.
+function proteinRangeFor(c){
+  if(!c) return null;
+  var MP=(typeof MACRO_PRESETS!=='undefined')?MACRO_PRESETS:{}, SP=(typeof SPORT_PROFILES!=='undefined')?SPORT_PROFILES:{};
+  var pr=c.macroPreset||'balanced';
+  if(pr==='custom') return null;
+  function mk(g,label){ return g?{lo:g.lo,hi:g.hi,def:g.def,label:label}:null; }
+  if(MP[pr] && pr!=='balanced' && MP[pr].pGkg) return mk(MP[pr].pGkg, MP[pr].label);
+  if(c.sport && SP[c.sport] && SP[c.sport].pGkg) return mk(SP[c.sport].pGkg, SP[c.sport].name);
+  if(SP[pr] && SP[pr].pGkg) return mk(SP[pr].pGkg, SP[pr].name);
+  if(MP.balanced && MP.balanced.pGkg) return mk(MP.balanced.pGkg, MP.balanced.label);
+  return {lo:0.8,hi:1.2,def:1.0,label:'Ισορροπημένο'};
+}
+// Πηγή του g/kg: 'renal' (νεφρικό — υπερισχύει του preset), 'manual' (πληκτρολογημένο), 'reviewed'
+// (ο διαιτολόγος κράτησε την τιμή μετά τον έλεγχο), 'migrated' (μετατροπή από το παλιό %),
+// 'preset' (προεπιλογή preset/αθλήματος), 'legacy' (παλιός πελάτης, όχι ακόμα μετατροπή → ίδια γραμμάρια με πριν).
+function clientProteinInfo(c){
+  var range=proteinRangeFor(c);
+  var renal=!!(c && c.medConditions && c.medConditions.renal);
+  var repro=!!(c && (c.pregnant || c.lactating));
+  // KDIGO 2024: 0.8 g/kg — εκτός αν ο διαιτολόγος έγραψε δική του τιμή· σε εγκυμοσύνη/θηλασμό καμία
+  // αυτόματη αλλαγή (απαιτείται νεφρολόγος/μαιευτήρας — βλ. H5).
+  if(renal && !repro && c.protGkgSrc!=='manual') return {gkg:0.8, src:'renal', range:range};
+  if(c && c.protGkg>0) return {gkg:+c.protGkg, src:c.protGkgSrc||'migrated', range:range};
+  // Προεπιλογή preset — ποτέ κάτω από το ελάχιστο εγκυμοσύνης 1.1 / θηλασμού 1.3 g/kg (IOM DRI)
+  if(c && c.protGkgSrc==='preset'){
+    var def=range?range.def:1.0;
+    if(c.pregnant) def=Math.max(def,1.1); else if(c.lactating) def=Math.max(def,1.3);
+    return {gkg:def, src:'preset', range:range};
+  }
+  return {gkg:null, src:'legacy', range:range};
+}
 function calcTDEE(c){
   var bmr;
   var t={}; // Initialize tracking object for BMR method and FFM
@@ -249,15 +291,33 @@ function calcTDEE(c){
   // 🤱 Θηλασμός: +700 ml/ημ. (περίπου όσο το γάλα που παράγεται — IOM AI νερού 3.8 vs 2.7 L)
   if(lactInfo) baseHydration+=700;
   var trainHydration=Math.round(baseHydration+maxTrainHrs*500);
-  // Macro split from preset (default 25/25/50)
-  var pPct=(c.macroP!=null?c.macroP:25)/100;
-  var fPct=(c.macroF!=null?c.macroF:25)/100;
-  var cPct=(c.macroC!=null?c.macroC:50)/100;
-  var protG=Math.round(target*pPct/4);
-  var fatG=Math.round(target*fPct/9);
-  // Calculate carbs as difference to maintain exact calorie matching
-  var carbG=Math.max(0,Math.round((target-protG*4-fatG*9)/4)); // floor at 0 — defense-in-depth against p%+f% together exceeding 100
-  var protGperKg=c.weight>0?+(protG/c.weight).toFixed(2):0;
+  // H3 (2026-12-18) — protein-first: 1) πρωτεΐνη = g/kg × βάρος αναφοράς (Jäger 2017· Thomas 2016)
+  // 2) λίπος = % θερμίδων, με κατώφλι max(20% kcal, 0.5 g/kg πραγματικού βάρους) 3) υδατάνθρακες = υπόλοιπο.
+  // Παλιός πελάτης χωρίς g/kg ('legacy'): ίδια γραμμάρια με πριν (target × macroP%), ώσπου η εφάπαξ
+  // μετατροπή (runProteinGkgMigration) να αποθηκεύσει το αντίστοιχο g/kg.
+  var pRef=proteinRefWeight(c);
+  var pInfo=clientProteinInfo(c);
+  var protG;
+  if(pInfo.gkg!=null && pRef.kg>0) protG=Math.round(pInfo.gkg*pRef.kg);
+  else protG=Math.round(target*((c.macroP!=null?c.macroP:25)/100)/4);
+  var fPctIn=(c.macroF!=null?c.macroF:25)/100;
+  var fatFloorG=Math.max(Math.round(target*0.20/9), Math.round(0.5*(c.weight||0)));
+  var fatG, carbG;
+  if(c.dietType==='keto'){
+    // Κετογονική: οι υδατάνθρακες μένουν σταθερό χαμηλό % (macroC, προεπιλογή 15) και το λίπος παίρνει το υπόλοιπο.
+    carbG=Math.round(target*((c.macroC!=null?c.macroC:15)/100)/4);
+    fatG=Math.max(fatFloorG, Math.round((target-protG*4-carbG*4)/9));
+  } else {
+    fatG=Math.max(Math.round(target*fPctIn/9), fatFloorG);
+    carbG=Math.max(0,Math.round((target-protG*4-fatG*9)/4)); // floor at 0 — βλ. προειδοποίηση «υδατάνθρακες = 0»
+  }
+  var pPct=target>0?protG*4/target:0, fPct=target>0?fatG*9/target:0, cPct=target>0?carbG*4/target:0;
+  var protGperKg=pRef.kg>0?+(protG/pRef.kg).toFixed(2):0;   // g/kg ΒΑΡΟΥΣ ΑΝΑΦΟΡΑΣ
+  var pGkgEff=pInfo.gkg!=null?pInfo.gkg:protGperKg;
+  var pRange=pInfo.range;
+  var pOutOfRange=!!(pRange && ['manual','reviewed','renal'].indexOf(pInfo.src)===-1
+    && (pGkgEff<pRange.lo-0.005 || pGkgEff>pRange.hi+0.005));
+  var renalOn=!!(c.medConditions && c.medConditions.renal);
   // Energy Availability = (target intake - exercise kcal) / LBM — RED-S screening
   var lbmForEA=c.lbm>0?c.lbm:0;
   if(!lbmForEA&&c.weightLog&&c.weightLog.length){
@@ -274,8 +334,16 @@ function calcTDEE(c){
   if(hasDoubleCountingRisk){
     warnings.push({type:'alert',msg:'⚠️ Double Counting Risk: Χρησιμοποιείτε ΑΜΦΟΤΕΡΑ Activity Factor (×'+totalMultiplier+') ΚΑΙ MET activities. Αυτό μπορεί να υπερεκτιμήσει τον TDEE κατά 300-500 kcal. Πρόταση: Θέστε Activity="Sedentary" (1.2) όταν χρησιμοποιείτε MET.'});
   }
-  if(protGperKg<1.2){
+  // H3: η προειδοποίηση «χαμηλή για απώλεια» μόνο σε στόχο απώλειας και ποτέ με νεφρικό (KDIGO 2024: 0.8 g/kg).
+  if(protGperKg<1.2 && goalDelta<0 && !renalOn){
     warnings.push({type:'warn',msg:'⚠️ Πρωτείνη χαμηλή: '+protGperKg+'g/kg (ελάχιστο 1.2 για απώλεια)'});
+  }
+  if(renalOn && protGperKg>1.3){
+    warnings.push({type:'alert',msg:'🫘 Νεφρική επιβάρυνση: πρωτεΐνη '+protGperKg+' g/kg — πάνω από το όριο 1.3 g/kg (KDIGO 2024).'});
+  }
+  // H3: πρωτεΐνη + λίπος ξεπερνούν τις θερμίδες → οι υδατάνθρακες κόβονται στο 0 και το πλάνο δεν «κλείνει».
+  if(protG*4+fatG*9>target){
+    warnings.push({type:'alert',msg:'🔴 Πρωτεΐνη ('+protG+'g) + λίπος ('+fatG+'g) = '+(protG*4+fatG*9)+' kcal, πάνω από τον στόχο '+target+' kcal — οι υδατάνθρακες βγαίνουν 0. Μείωσε το g/kg πρωτεΐνης ή το % λίπους.'});
   }
   if(protGperKg>3.0){
     warnings.push({type:'warn',msg:'⚠️ Πρωτείνη υψηλή: '+protGperKg+'g/kg (μέγιστο 3.0)'});
@@ -332,7 +400,7 @@ function calcTDEE(c){
   if(c.pregnant){
     var pregWforProt=(c.prePregnancyWeight>0)?c.prePregnancyWeight:c.weight;
     var pregProtGperKg=pregWforProt>0?+(protG/pregWforProt).toFixed(2):0;
-    if(pregProtGperKg<1.1){
+    if(protG<Math.round(1.1*pregWforProt)){   // σε γραμμάρια — αποφεύγει το 70 g / 64 kg = 1.09 από στρογγυλοποίηση
       warnings.push({type:'warn',msg:'🤰 Πρωτεΐνη κάτω από τον στόχο εγκυμοσύνης: '+pregProtGperKg+'g/kg (ελάχιστο 1.1 g/kg βάρους προ εγκυμοσύνης, ACOG/IOM)'});
     }
     if(!pregTri){
@@ -346,7 +414,7 @@ function calcTDEE(c){
   }
   // 🤱 Θηλασμός: πρωτεΐνη ≥1.3 g/kg (IOM RDA θηλασμού ≈ +25 g/ημ. πάνω από τη βάση)
   if(lactInfo){
-    if(c.weight>0 && protG/c.weight<1.3){
+    if(c.weight>0 && protG<Math.round(1.3*c.weight)){
       warnings.push({type:'warn',msg:'🤱 Πρωτεΐνη κάτω από τον στόχο θηλασμού: '+protGperKg+'g/kg (ελάχιστο 1.3 g/kg, IOM — περίπου +25 g/ημ.)'});
     }
     if(!lactInfo.dateKnown){
@@ -359,7 +427,7 @@ function calcTDEE(c){
   return{bmr:Math.round(bmr),tdee:tdee,target:target,
     restTarget:restTarget,trainTarget:trainTarget,trainTargetByDay:trainTargetByDay,
     p:protG,f:fatG,carb:carbG,
-    pPct:Math.round(pPct*100),fPct:Math.round(fPct*100),cPct:Math.round(cPct*100),
+    pPct:Math.round(pPct*100),fPct:Math.round(fPct*100),cPct:Math.round(cPct*100),fPctExact:fPct,
     hydBase:baseHydration,hydTrain:trainHydration,
     exerciseDaily:exerciseKcal,exerciseWeekly:metKcal.weekly,
     perTrainDay:metKcal.perTrainDay,byDay:metKcal.byDay,byDayGross:metKcal.byDayGross,usedMET:usedMET,
@@ -367,6 +435,7 @@ function calcTDEE(c){
     pregTrimester:pregTri,pregAdd:pregAdd,lactAdd:lactAdd,lactInfo:lactInfo,
     goalDelta:goalDelta,kcalFloor:bmrFloor,
     protGperKg:protGperKg,ea:ea,lbmForEA:lbmForEA,warnings:warnings,
+    pGkg:pGkgEff,pSrc:pInfo.src,pRefKg:pRef.kg,pRefBasis:pRef.basis,pRange:pRange,pOutOfRange:pOutOfRange,fatFloorG:fatFloorG,
     bmrMethod:t.bmrMethod||'Mifflin-St Jeor',ffmUsed:t.ffmUsed||null,usedRMR:t.usedRMR||false,
     bmrEq:t.bmrEq||null,bmrReason:t.bmrReason||'',ffmSrc:t.ffmSrc||'',bmrWarnings:bmrWarnings,
     incomplete:!!t.incomplete};

@@ -45,7 +45,7 @@ try:
         r = T('(()=>{var c=JSON.parse(JSON.stringify(clients.find(x=>x.id==="cp"))); var t=calcTDEE(c); return {min:Math.min.apply(null,t.trainTargetByDay), target:t.target, add:t.pregAdd, gd:t.goalDelta, floor:t.kcalFloor, w:t.warnings.map(w=>w.msg).join(" | ")};})()')
         check(r['min'] >= 1800 and r['floor'] == 1800, f"pregnant −500: every day ≥1800 (min {r['min']}, target {r['target']}, +{r['add']})")
         check('κατώτατο όριο των 1800' in r['w'], 'warning says the 1800 floor was applied')
-        r = T('(()=>{var c=JSON.parse(JSON.stringify(clients.find(x=>x.id==="cl"))); c.goal="0"; c.macroP=12; var t=calcTDEE(c); var c0=JSON.parse(JSON.stringify(c)); c0.lactating=false; var t0=calcTDEE(c0); return {add:t.lactAdd, diff:t.restTarget-t0.restTarget, r1:t.restTarget, r0:t0.restTarget, tdee1:t.tdee, tdee0:t0.tdee, bmr1:t.bmr, bmr0:t0.bmr, hyd:t.hydBase-t0.hydBase, w:t.warnings.map(w=>w.msg).join(" | ")};})()')
+        r = T('(()=>{var c=JSON.parse(JSON.stringify(clients.find(x=>x.id==="cl"))); c.goal="0"; c.protGkg=1.0; c.protGkgSrc="manual"; var t=calcTDEE(c); var c0=JSON.parse(JSON.stringify(c)); c0.lactating=false; var t0=calcTDEE(c0); return {add:t.lactAdd, diff:t.restTarget-t0.restTarget, r1:t.restTarget, r0:t0.restTarget, tdee1:t.tdee, tdee0:t0.tdee, bmr1:t.bmr, bmr0:t0.bmr, hyd:t.hydBase-t0.hydBase, w:t.warnings.map(w=>w.msg).join(" | ")};})()')
         check(r['add'] == 330 and r['r1'] == max(r['r0']+330, 1800), f"lactating 3 weeks: +330 kcal (diff {r['diff']}: {r['r0']}→{r['r1']}, tdee {r['tdee0']}/{r['tdee1']}, bmr {r['bmr0']}/{r['bmr1']})")
         check(r['hyd'] == 700, f"hydration +700 ml ({r['hyd']})")
         check('Πρωτεΐνη κάτω από τον στόχο θηλασμού' in r['w'], 'protein <1.3 g/kg warning')

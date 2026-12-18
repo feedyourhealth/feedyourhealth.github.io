@@ -72,6 +72,9 @@ function setDietType(dtype){
   c.dietType=dtype;
   // If keto is selected, automatically set keto macros (Π25/Λ60/Υ15)
   if(dtype==='keto'){
+    // H3: η πρωτεΐνη μένει στο τρέχον g/kg (παγώνει ως χειροκίνητη, αφού το 'custom' δεν έχει εύρος)·
+    // υδατάνθρακες σταθερό 15%, λίπος = υπόλοιπο (calcTDEE, κλάδος keto).
+    try{ var _kt=calcTDEE(c); if(_kt && _kt.pGkg>0){ c.protGkg=+(+_kt.pGkg).toFixed(2); c.protGkgSrc='manual'; } }catch(e){}
     c.macroPreset='custom';
     c.macroP=25;
     c.macroF=60;
@@ -95,8 +98,41 @@ function setMacroPreset(k){
   c.macroPreset=k;
   c._macroPresetManual=true;  // real dietitian click — protects this choice from applyGoalMacros()'s smart default
   c.macroP=pr.p;c.macroF=pr.f;c.macroC=pr.c;
+  // H3: η πρωτεΐνη παίρνει την προεπιλογή g/kg του preset (ή του αθλήματος, βλ. proteinRangeFor)
+  if(k!=='custom'){ c.protGkg=null; c.protGkgSrc='preset'; }
   save();
   onClientChange();  // ← TRIGGER CASCADE RECALCULATION
+}
+// H3 (2026-12-18): πρωτεΐνη σε g/kg βάρους αναφοράς — χειροκίνητη τιμή (υπερισχύει του preset, όχι εύρος-έλεγχος).
+function setProteinGkg(val){
+  var c=getC();if(!c)return;
+  var v=parseFloat(String(val).replace(',','.'));
+  if(!(v>0)) return;
+  c.protGkg=Math.round(Math.max(0.5,Math.min(3.5,v))*100)/100;
+  c.protGkgSrc='manual';
+  save();
+  onClientChange();
+}
+// Λίπος % θερμίδων (ελάχιστο 20% — Η3· το calcTDEE εφαρμόζει και 0.5 g/kg)
+function setFatPct(val){
+  var c=getC();if(!c)return;
+  var v=parseInt(val,10);
+  if(!(v>0)) return;
+  c.macroF=Math.max(20,Math.min(70,v));
+  save();
+  onClientChange();
+}
+// «εκτός εύρους preset — έλεγξε»: → προεπιλογή του preset, ή κράτα την τρέχουσα τιμή (σβήνει τη σήμανση)
+function proteinUsePresetDefault(){
+  var c=getC();if(!c)return;
+  c.protGkg=null; c.protGkgSrc='preset';
+  save(); onClientChange();
+}
+function proteinKeepReviewed(){
+  var c=getC();if(!c)return;
+  var t=calcTDEE(c);
+  c.protGkg=+(+t.pGkg).toFixed(2); c.protGkgSrc='reviewed';
+  save(); onClientChange();
 }
 
 function setMacroCustom(key,val){
@@ -710,7 +746,7 @@ function applyGoalMacros(goalType) {
   if(!c.sport && (!c.macroPreset || (c.macroPreset==='balanced' && !c._macroPresetManual))){
     var defPreset=DEFAULT_MACRO_PRESET_BY_GOAL[goalType];
     var defPr=defPreset&&MACRO_PRESETS[defPreset];
-    if(defPr){ c.macroPreset=defPreset; c.macroP=defPr.p; c.macroF=defPr.f; c.macroC=defPr.c; }
+    if(defPr){ c.macroPreset=defPreset; c.macroP=defPr.p; c.macroF=defPr.f; c.macroC=defPr.c; c.protGkg=null; c.protGkgSrc='preset'; }
   }
 
   // Update display

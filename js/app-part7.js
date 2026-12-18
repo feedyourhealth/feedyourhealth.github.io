@@ -102,6 +102,9 @@
       catch(e){ console.error('[MIGRATION] allergen lists', e); }
       try{ if(typeof runFoodRenameMigration==='function') runFoodRenameMigration(); }
       catch(e){ console.error('[MIGRATION] food renames', e); }
+      // H3 (2026-12-18): εφάπαξ μετατροπή πρωτεΐνης % → g/kg (ίδια γραμμάρια) — βλ. day-targets.js
+      try{ if(typeof runProteinGkgMigration==='function') runProteinGkgMigration(); }
+      catch(e){ console.error('[MIGRATION] protein g/kg', e); }
     },
 
     // Το cloud blob ήρθε αφού ο χρήστης έβλεπε ήδη το cache — συγχρόνισε την οθόνη.

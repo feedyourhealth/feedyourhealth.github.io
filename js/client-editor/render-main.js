@@ -74,6 +74,9 @@ function applyClientPreset(key){
     c.macroP=p.macroP;
     c.macroF=p.macroF;
     c.macroC=p.macroC;
+    // H3: πρωτεΐνη από το εύρος g/kg του αντίστοιχου preset
+    c.macroPreset={martial:'martial',runner:'endurance',loss:'loss',preg:'balanced'}[key]||c.macroPreset||'balanced';
+    c.protGkg=null; c.protGkgSrc='preset';
     if(p.pregnant)c.pregnant=true;
     // ✅ "Απώλεια βάρους" is literally named after its goal, but until now the preset only set
     // activity/dietType/macros — c.goalMain/c.goal (what the ΚΥΡΙΟΣ ΣΤΟΧΟΣ radio + validateClientData

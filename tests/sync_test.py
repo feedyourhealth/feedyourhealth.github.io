@@ -11,7 +11,7 @@ U1, U2 = 'user-111', 'user-222'
 fails, errors = [], []
 
 def cl(i, name):
-    return {'id': i, 'name': name, 'sex': 'F', 'age': 30, 'weight': 65, 'height': 165, 'activity': 'mod', 'goal': 'maintain', 'allergenListsVer': 2}
+    return {'id': i, 'name': name, 'sex': 'F', 'age': 30, 'weight': 65, 'height': 165, 'activity': 'mod', 'goal': 'maintain', 'allergenListsVer': 2, 'protGkgSrc': 'preset'}
 
 def blob(clients):
     return {'clients': clients, 'customTemplates': [], 'savedCombos': [], 'tipsLibrary': [], 'clinicContact': {'wa': '', 'tel': '', 'email': ''}, 'updatedAt': '2026-10-01T00:00:00Z'}

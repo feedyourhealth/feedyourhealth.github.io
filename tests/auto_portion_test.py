@@ -139,7 +139,7 @@ try:
               'plain re-render: no change, no toast, no banner')
 
         print('5. Πρωτεΐνη σταθερή κάθε μέρα με MET (εβδομάδα δρομέα με μαραθώνιο)')
-        J('''(()=>{var c=clients.find(x=>x.id==="mi");c.activity="sed";c.eventDate=null;c.macroP=20;c.macroF=25;c.macroC=55;
+        J('''(()=>{var c=clients.find(x=>x.id==="mi");c.activity="sed";c.eventDate=null;c.macroP=20;c.macroF=25;c.macroC=55;c.protGkg=1.6;c.protGkgSrc="manual";
           c.metActivities=[{id:"run_10",name:"Τρέξιμο 10 km/h",met:9.8,mins:30,time:"05:00",days:[1]},
             {id:"run_10",name:"Τρέξιμο 10 km/h",met:9.8,mins:70,time:"05:00",days:[2,3]},
             {id:"run_10",name:"Τρέξιμο 10 km/h",met:9.8,mins:40,time:"05:00",days:[5]},
