@@ -6,6 +6,7 @@
   sync_test.py        cloud sync: stale/dirty cache, conflicts, other account, failed load
   protein_migration_test.py  H3 one-time protein % → g/kg migration: once, grams kept, never overwrites, no other field
   renal_h5_test.py           H5 renal: 0.8 g/kg default + manual, Na 2000, no auto hydration, supp warning app/PDF/link
+  diabetes_h6_test.py        H6 diabetes: no auto macro %, soft 40-50% carbs, GDM 175 g floor, carb-load cap 50%
   snapshot_storage_test.py  snapshots in IndexedDB (not localStorage), legacy move, quota toast once
   backup_restore_test.py  backup file holds everything; import restores all of it (replace/merge, old files)
   favorites_sync_test.py  ⭐ favourite meals ride the cloud blob (old blob keeps local, new PC downloads)
@@ -55,7 +56,7 @@ import subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-TESTS = ['version_check_test.py', 'smoke_test.py', 'smoke_html_test.py', 'sync_test.py', 'protein_migration_test.py', 'renal_h5_test.py', 'snapshot_storage_test.py', 'backup_restore_test.py', 'favorites_sync_test.py', 'allergen_test.py', 'allergy_ui_test.py', 'repro_test.py', 'clinical_test.py', 'household_test.py', 'food_diary_test.py', 'food_diary_photos_goals_test.py', 'diary_csp_test.py', 'diary_photo_cleanup_test.py', 'waiting_test.py', 'lifecycle_test.py', 'client_tabs_test.py', 'overview_test.py', 'plan_history_test.py', 'plan_history_athlete_test.py', 'progress_insights_test.py', 'alt_preferences_test.py', 'alt_variety_test.py', 'alt_reject_test.py', 'auto_portion_test.py', 'quick_measure_test.py', 'workout_log_test.py', 'notifications_test.py', 'notif_digest_test.py', 'usage_proposals_test.py', 'trainers_test.py', 'weighin_test.py', 'trainer_team_test.py', 'trainer_followups_test.py', 'trainer_workflow_test.py', 'mix_menu_test.py', 'mix_link_test.py', 'mix_progress_test.py', 'former_search_test.py', 'theme_toggle_test.py', 'client_errors_test.py', 'push_notify_test.py', 'push_link_test.py', 'announcements_test.py']
+TESTS = ['version_check_test.py', 'smoke_test.py', 'smoke_html_test.py', 'sync_test.py', 'protein_migration_test.py', 'renal_h5_test.py', 'diabetes_h6_test.py', 'snapshot_storage_test.py', 'backup_restore_test.py', 'favorites_sync_test.py', 'allergen_test.py', 'allergy_ui_test.py', 'repro_test.py', 'clinical_test.py', 'household_test.py', 'food_diary_test.py', 'food_diary_photos_goals_test.py', 'diary_csp_test.py', 'diary_photo_cleanup_test.py', 'waiting_test.py', 'lifecycle_test.py', 'client_tabs_test.py', 'overview_test.py', 'plan_history_test.py', 'plan_history_athlete_test.py', 'progress_insights_test.py', 'alt_preferences_test.py', 'alt_variety_test.py', 'alt_reject_test.py', 'auto_portion_test.py', 'quick_measure_test.py', 'workout_log_test.py', 'notifications_test.py', 'notif_digest_test.py', 'usage_proposals_test.py', 'trainers_test.py', 'weighin_test.py', 'trainer_team_test.py', 'trainer_followups_test.py', 'trainer_workflow_test.py', 'mix_menu_test.py', 'mix_link_test.py', 'mix_progress_test.py', 'former_search_test.py', 'theme_toggle_test.py', 'client_errors_test.py', 'push_notify_test.py', 'push_link_test.py', 'announcements_test.py']
 
 failed = []
 for name in TESTS:

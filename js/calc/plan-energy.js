@@ -395,6 +395,9 @@ function calcTDEE(c){
   if(hasDoubleCountingRisk){
     warnings.push({type:'alert',msg:'⚠️ Double Counting Risk: Χρησιμοποιείτε ΑΜΦΟΤΕΡΑ Activity Factor (×'+totalMultiplier+') ΚΑΙ MET activities. Αυτό μπορεί να υπερεκτιμήσει τον TDEE κατά 300-500 kcal. Πρόταση: Θέστε Activity="Sedentary" (1.2) όταν χρησιμοποιείτε MET.'});
   }
+  // H6: διαβήτης → υδατάνθρακες 40–50% ως ήπια προειδοποίηση (ποτέ αυτόματη αλλαγή)
+  var diabCarbW=(typeof getDiabetesCarbWarning==='function')?getDiabetesCarbWarning(c,carbG,target):null;
+  if(diabCarbW) warnings.push({type:'warn',msg:diabCarbW.msg});
   // H3: η προειδοποίηση «χαμηλή για απώλεια» μόνο σε στόχο απώλειας και ποτέ με νεφρικό (KDIGO 2024: 0.8 g/kg).
   if(protGperKg<1.2 && goalDelta<0 && !renalOn){
     warnings.push({type:'warn',msg:'⚠️ Πρωτείνη χαμηλή: '+protGperKg+'g/kg (ελάχιστο 1.2 για απώλεια)'});

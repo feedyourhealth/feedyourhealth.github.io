@@ -336,20 +336,11 @@ function saveMedicalConditions(){
   var medsEl=document.getElementById('medications-modal');
   if(medsEl) c.medications=medsEl.value.trim();
 
-  // ⚕️ Give the client a correct starting macro-% distribution, but only when one of the conditions that was
-  // JUST turned on (off→on) actually specifies a macro target itself (e.g. Διαβήτης). Otherwise leave macros
-  // untouched — adding an unrelated condition (e.g. Υπέρταση, which has no macro target) must not silently
-  // overwrite a manual edit the dietitian already made in Κατανομή Μακροθρεπτικών.
-  var newlyActivatedWithMacroTarget=Object.keys(c.medConditions).some(function(k){
-    if(!c.medConditions[k] || prevConditions[k]) return false; // not a fresh off→on transition
-    var p=getProtocol(k);
-    return !!(p && p.restrictions && (p.restrictions.carbPercentage!=null || p.restrictions.proteinPercentage!=null));
-  });
-  var macrosApplied=(newlyActivatedWithMacroTarget && typeof applyProtocolMacros==='function')?applyProtocolMacros(c):false;
-
+  // H6: οι συνθήκες ΔΕΝ αλλάζουν πια τα μακροθρεπτικά (η πρωτεΐνη έρχεται από το g/kg· ο διαβήτης δίνει
+  // μόνο ήπια προειδοποίηση υδατανθράκων).
   save();
   closeMedicalConditionsModal();
-  showSuccessToast(macrosApplied?'✅ Ιατρικές συνθήκες αποθηκεύτηκαν! Τα μακροθρεπτικά ενημερώθηκαν βάσει πρωτοκόλλου.':'✅ Ιατρικές συνθήκες αποθηκεύτηκαν!');
+  showSuccessToast('✅ Ιατρικές συνθήκες αποθηκεύτηκαν!');
   renderMain();
   // 🔴 Μόλις σημειωθεί «Απών» κύκλος με στόχο απώλειας: πρόταση για Διατήρηση (ίδιο μοτίβο με
   // reproOfferMaintenance). Αν αρνηθεί, θα ξαναρωτηθεί στη «Δημιουργία πλάνου» (getRedsFlags).

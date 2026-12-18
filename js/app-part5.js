@@ -420,10 +420,10 @@ var MEDICAL_PROTOCOLS = {
       // substring και στις 'Μελιτζάνες' (και σε κάθε συνταγή με μελιτζάνα) — έβγαζε μελιτζάνα από
       // το πλάνο κάθε διαβητικού.
       avoidFoods: ['Σοκολάτα', 'Γλυκίσματα', 'Αναψυκτικά', 'Γλυκά δημητριακά', 'Μέλι άβραστο', 'Σάλτσα σόγιας-μελιού'],
-      reduceCarbs: true,
-      carbPercentage: 40,
-      increaseProtein: true,
-      proteinPercentage: 35,
+      // H6 (2026-12-18): ΚΑΝΕΝΑ αυτόματο % μακροθρεπτικών. Η πρωτεΐνη έρχεται από το g/kg (H3/H4).
+      // Υδατάνθρακες 40–50% = ήπια προειδοποίηση μόνο (ADA 2019 consensus: χωρίς ιδανικό ποσοστό, ποιότητα πρώτα).
+      softCarbPct: {lo: 40, hi: 50},
+      carbLoadCapPct: 50,   // ανώτατο % υδατανθράκων στις ημέρες carb-loading
       preferFiber: true,
       minFiberGrams: 30
     },
@@ -441,7 +441,7 @@ var MEDICAL_PROTOCOLS = {
       {from:'Τορτίλια (large)', to:'Τορτίλια ολικής άλεσης (Alphamega)'}
     ],
     supplements: ['Μαγνήσιο', 'Χρώμιο', 'Ψευδάργυρος'],
-    notes: 'Σταθερή ζάχαρη αίματος. Αποφύγετε γρήγορες αλλαγές γευμάτων.',
+    notes: 'Σταθερή ζάχαρη αίματος. Αποφύγετε γρήγορες αλλαγές γευμάτων. Υδατάνθρακες ~40–50% ως οδηγός (όχι κλείδωμα): ολικής άλεσης, όσπρια, λαχανικά, ίνες ≥30 g/ημ.· λίγα πρόσθετα σάκχαρα.',
     sources: [
       { name: 'American Diabetes Association (ADA)', url: 'https://www.diabetes.org/nutrition', official: true },
       { name: 'NIH - Diabetes Nutrition Guidelines', url: 'https://www.niddk.nih.gov/health-information/diabetes', official: true },
@@ -1051,55 +1051,33 @@ function getProtocolAvoidFoods(client) {
   return avoid;
 }
 
-// Sets the client's macro-% distribution (c.macroP/F/C) from any active protocol that specifies one
-// (currently only Διαβήτης: carbPercentage/proteinPercentage). If more than one active protocol specifies
-// a target, the most restrictive wins (lowest carb%, highest protein%; remainder to fat).
-// This is a one-time starting point applied when protocols are saved — NOT continuously enforced,
-// so the dietitian can freely edit it afterward in Κατανομή Μακροθρεπτικών without it snapping back.
-// Returns true if it changed anything (so callers can tailor their confirmation message).
-function applyProtocolMacros(client) {
-  var carbCandidates = [], proteinCandidates = [];
-  getActiveProtocols(client).forEach(function(protocol) {
-    var r = protocol.restrictions || {};
-    if (r.carbPercentage != null) carbCandidates.push(r.carbPercentage);
-    if (r.proteinPercentage != null) proteinCandidates.push(r.proteinPercentage);
-  });
-  if (!carbCandidates.length && !proteinCandidates.length) return false;
+// H6 (2026-12-18): η applyProtocolMacros (Διαβήτης → πρωτεΐνη 35% / υδατ. 40%) αφαιρέθηκε. Η πρωτεΐνη
+// έρχεται από το g/kg βάρους αναφοράς (H3/H4)· οι υδατάνθρακες του διαβήτη είναι ήπια προειδοποίηση
+// (getDiabetesCarbWarning).
 
-  var carbPct = carbCandidates.length ? Math.min.apply(null, carbCandidates) : (client.macroC != null ? client.macroC : 50);
-  var proteinPct = proteinCandidates.length ? Math.max.apply(null, proteinCandidates) : (client.macroP != null ? client.macroP : 25);
-
-  // 🛡️ Το λιπαρό πρέπει να έχει minimum 10% (κλινικό κατώφλι) ΚΑΙ το άθροισμα να είναι πάντα
-  // ακριβώς 100% — αν carbPct+proteinPct ξεπερνά το 90 (π.χ. δύο ενεργά πρωτόκολλα μαζί με
-  // υψηλά και τα δύο %), τα δύο αυτά ποσοστά scale down αναλογικά ώστε να χωρέσει το λιπαρό
-  // floor, αντί να αφήσουμε το άθροισμα να ξεφύγει πάνω από 100%. Χωρίς αυτό, το εμφανιζόμενο
-  // "Υ:X%" θα διαφωνούσε με τα πραγματικά γραμμάρια carbs — το calcTDEE υπολογίζει πάντα τους
-  // carbs ως υπόλοιπο θερμίδων (target-πρωτεΐνη-λιπαρά), όχι από το ίδιο το αποθηκευμένο %.
-  var fatPct = 100 - carbPct - proteinPct;
-  if (fatPct < 10) {
-    var pctSum = carbPct + proteinPct;
-    fatPct = 10;
-    carbPct = pctSum > 0 ? Math.round(90 * carbPct / pctSum) : 45;
-    proteinPct = 90 - carbPct;
-  }
-
-  client.macroPreset = 'custom';
-  client.macroP = proteinPct;
-  client.macroC = carbPct;
-  client.macroF = fatPct;
-  return true;
-}
-
-// Lowest carbPercentage among all active protocols (most restrictive), or null if none define one.
-// Used to cap carb-loading (see makeDayTgtDefaults in app-part2.js) so an event-prep carb boost never
-// silently exceeds a clinical limit — e.g. Διαβήτης — on those days. The protocol always wins.
+// Ανώτατο % υδατανθράκων για τις ημέρες carb-loading (Διαβήτης: 50%) — το μικρότερο από τα ενεργά
+// πρωτόκολλα, ή null. Ο στόχος 10 g/kg του carb-loading δεν ξεπερνά ποτέ αυτό το όριο.
 function getProtocolCarbCapPct(client) {
   var candidates = [];
   getActiveProtocols(client).forEach(function(protocol) {
     var r = protocol.restrictions || {};
-    if (r.carbPercentage != null) candidates.push(r.carbPercentage);
+    if (r.carbLoadCapPct != null) candidates.push(r.carbLoadCapPct);
   });
   return candidates.length ? Math.min.apply(null, candidates) : null;
+}
+// 🩺 Διαβήτης: ήπια προειδοποίηση αν οι υδατάνθρακες είναι εκτός 40–50% των θερμίδων. Όχι σε εγκυμοσύνη
+// (εκεί ισχύει το κατώτατο 175 g/ημ. — GDM). Επιστρέφει {msg, pct} ή null.
+function getDiabetesCarbWarning(c, carbG, kcal) {
+  if (!c || !c.medConditions || !c.medConditions.diabetes || c.pregnant || !(kcal > 0)) return null;
+  var p = PROTOCOLS_SOFT_CARB();
+  var pct = Math.round(carbG * 4 / kcal * 100);
+  if (pct >= p.lo && pct <= p.hi) return null;
+  return {pct: pct, msg: '🩺 Διαβήτης: υδατάνθρακες ' + pct + '% (' + carbG + ' g) — οδηγός ' + p.lo + '–' + p.hi + '%. '
+    + 'Ήπια σύσταση, όχι όριο: ποιότητα πρώτα — ολικής άλεσης, όσπρια, λαχανικά, ίνες ≥30 g/ημ., λίγα πρόσθετα σάκχαρα.'};
+}
+function PROTOCOLS_SOFT_CARB() {
+  var r = (typeof MEDICAL_PROTOCOLS !== 'undefined' && MEDICAL_PROTOCOLS.diabetes && MEDICAL_PROTOCOLS.diabetes.restrictions) || {};
+  return r.softCarbPct || {lo: 40, hi: 50};
 }
 
 // 🌾 Στόχος ινών/ημ. από ενεργά πρωτόκολλα (Διαβήτης, Χοληστερόλη: 30g) — το μεγαλύτερο κερδίζει.
