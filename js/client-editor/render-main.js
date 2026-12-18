@@ -135,10 +135,16 @@ function refreshGenChecklist(){
 // 🏷 Κεφαλίδα πελάτη σε μία γραμμή chips (2026-11-22) — αντικαθιστά τη λωρίδα των 7 καρτών των Στοιχείων.
 // Κρατάει τα ίδια ids (header-measures/-goal/-sport/-diet/-exclude/-bloodtest/-allergy-wrap) ώστε
 // οι ζωντανές ενημερώσεις (form-controls.js, exclusions.js refreshAllergyUI) να δουλεύουν όπως πριν.
+function missingDataChipsHtml(c){
+  var w=(typeof missingDataWarnings==='function')?missingDataWarnings(c):[];
+  return w.map(function(x){ return '<span class="cchip warn cchip-missing" data-missing="'+x.key+'" title="'+esc(x.msg)+'">⚠️ '+esc(x.short)+'</span>'; }).join('');
+}
 function clientChipsHtml(c){
   function chip(inner,cls,attrs){ return '<span class="cchip'+(cls?' '+cls:'')+'"'+(attrs||'')+'>'+inner+'</span>'; }
   var out=[];
   var bmi=(c.weight&&c.height)?Math.round(c.weight/((c.height/100)*(c.height/100))*10)/10:null;
+  // Re-review #4: ελλιπή στοιχεία (ηλικία/ύψος) — badge, όχι popup στη δημιουργία πλάνου
+  out.push('<span id="header-missing" style="display:contents">'+missingDataChipsHtml(c)+'</span>');
   out.push(chip('⚖️ <span id="header-measures">'+(c.weight||'—')+'kg / '+(c.height||'—')+'cm'+(bmi?' (BMI: '+bmi+')':'')+'</span>'+((c.bf>0)?' · '+String(c.bf).replace('.',',')+'% λίπος':'')));
   var wl=(c.weightLog||[]).filter(function(e){ return e&&e.weight; });
   if(wl.length>=2){
@@ -441,7 +447,7 @@ function renderMain(){
         +'<select id="inp-bmr-eq" onchange="setBmrEquation(this.value)"'+(locked?' disabled title="Δεν εφαρμόζεται: '+esc(why)+'"':'')+' style="font-size:12px;padding:3px 6px;border-radius:4px;border:1px solid #cfe0dc">'
         +o('auto','Αυτόματη')+o('mifflin','Mifflin-St Jeor')+o('katch','Katch-McArdle')+o('cunningham','Cunningham')
         +'</select></label>'
-        +'<div style="font-weight:400;margin-top:6px">Υπολογίζεται με: <b>'+esc(t.bmrMethod||'')+'</b> = '+(t.incomplete?'—':t.bmr+' kcal')
+        +'<div style="font-weight:400;margin-top:6px">Υπολογίζεται με: <b>'+esc(bmrMethodLabel(t))+'</b> = '+(t.incomplete?'—':t.bmr+' kcal')
         +(why?' <span style="color:#5b6b67">('+esc(why)+ffm+')</span>':'')+'</div>'
         +(t.bmrWarnings||[]).map(function(w){return '<div style="font-weight:600;margin-top:6px;color:#b45309">'+esc(w.msg)+'</div>';}).join('')
         +'</div>';

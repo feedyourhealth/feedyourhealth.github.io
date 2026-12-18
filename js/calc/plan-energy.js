@@ -111,6 +111,22 @@ function proteinRefWeight(c){
   }
   return out;
 }
+// Re-review #8 (L12): ΕΤΙΚΕΤΑ εξίσωσης για οθόνη/PDF — <18 = «FAO/WHO/UNU 1985» (οι συντελεστές είναι αυτοί).
+// Το αποθηκευμένο t.bmrMethod ΔΕΝ αλλάζει (το διαβάζει το «Οι στόχοι άλλαξαν» — _poBmrMethod).
+function bmrMethodLabel(t){
+  if(!t) return 'Mifflin-St Jeor';
+  if(t.isMinor && !t.usedRMR && t.bmrMethod==='Schofield (παιδιά/έφηβοι)') return 'FAO/WHO/UNU 1985';
+  return t.bmrMethod||'Mifflin-St Jeor';
+}
+// Re-review #4: ελλιπή στοιχεία (ηλικία/ύψος) — μη-μπλοκαριστικές ενδείξεις. Ύψος μόνο όταν υπάρχει βάρος
+// (ο νέος, άδειος πελάτης δεν «φωνάζει»). [{type, key, short, msg}]
+function missingDataWarnings(c){
+  var out=[];
+  if(!c) return out;
+  if(!(c.age>0)) out.push({type:'warn',key:'age',short:'Λείπει ημ. γέννησης',msg:'⚠️ Λείπει ημερομηνία γέννησης — ο υπολογισμός γίνεται ως ενήλικας.'});
+  if(c.weight>0 && !(c.height>0)) out.push({type:'warn',key:'height',short:'Λείπει ύψος',msg:'⚠️ Λείπει ύψος — πρωτεΐνη σε πραγματικό βάρος (δεν υπολογίζεται ΔΜΣ / βάρος αναφοράς).'});
+  return out;
+}
 // Εύρος g/kg του preset (ή του αθλήματος) — null για «Προσαρμοσμένο». Ένα ρητό preset ≠ balanced
 // κερδίζει· αλλιώς μετρά το άθλημα· αλλιώς balanced.
 function proteinRangeFor(c){
@@ -136,9 +152,12 @@ function clientProteinInfo(c){
   var minor=!!(c && c.age>0 && c.age<18);
   // Review M-3: εγκυμοσύνη/θηλασμός → το εύρος δεν πέφτει κάτω από το ελάχιστο 1.1 / 1.3 g/kg (IOM DRI)·
   // έτσι η προεπιλογή (που ανεβαίνει στο ελάχιστο) δεν σημαίνεται «εκτός εύρους».
+  // Re-review #2: το πάνω όριο ≥ ελάχιστο + 0.4 (όχι εύρος μιας τιμής 1,3–1,3) → εγκυμοσύνη 1.1–1.5,
+  // θηλασμός 1.3–1.7 στα presets 0.8–1.2· η ετικέτα δείχνει γιατί μετακινήθηκε το εύρος.
   var reproFloor=(c && c.pregnant)?1.1:((c && c.lactating)?1.3:0);
   if(range && reproFloor){
-    range={lo:Math.max(range.lo,reproFloor), hi:Math.max(range.hi,reproFloor), def:Math.max(range.def,reproFloor), label:range.label, reproFloor:reproFloor};
+    range={lo:Math.max(range.lo,reproFloor), hi:Math.max(range.hi,Math.round((reproFloor+0.4)*10)/10), def:Math.max(range.def,reproFloor),
+      label:range.label+(c.pregnant?' (εγκυμοσύνη)':' (θηλασμός)'), reproFloor:reproFloor};
   }
   // KDIGO 2024: 0.8 g/kg — εκτός αν ο διαιτολόγος έγραψε δική του τιμή· σε εγκυμοσύνη/θηλασμό καμία
   // αυτόματη αλλαγή (απαιτείται νεφρολόγος/μαιευτήρας — βλ. H5).
@@ -410,13 +429,10 @@ function calcTDEE(c){
   if(protGperKg<1.2 && goalDelta<0 && !renalOn){
     warnings.push({type:'warn',msg:'⚠️ Πρωτείνη χαμηλή: '+protGperKg+'g/kg (ελάχιστο 1.2 για απώλεια)'});
   }
-  // Review M-2: λείπει ηλικία/ύψος → ορατή προειδοποίηση αντί για σιωπηλή προεπιλογή
-  if(!(c.age>0)){
-    warnings.push({type:'warn',msg:'⚠️ Λείπει ημερομηνία γέννησης — ο υπολογισμός γίνεται ως ενήλικας.'});
-  }
-  if(c.weight>0 && !(c.height>0)){
-    warnings.push({type:'warn',msg:'⚠️ Λείπει ύψος — πρωτεΐνη σε πραγματικό βάρος (δεν υπολογίζεται ΔΜΣ / βάρος αναφοράς).'});
-  }
+  // Review M-2: λείπει ηλικία/ύψος → ορατή προειδοποίηση αντί για σιωπηλή προεπιλογή.
+  // Re-review #4: ΧΩΡΙΣ μπλοκάρισμα — σε ξεχωριστό dataWarnings (badge στον πελάτη + λίστα ευρημάτων),
+  // όχι στο warnings που γίνεται confirm στη δημιουργία πλάνου (calorieConsistencyCheck).
+  var dataWarnings=missingDataWarnings(c);
   var renalMinor=renalOn && isMinor && !(c.pregnant || c.lactating);
   if(renalMinor){
     warnings.push({type:'alert',msg:'🫘 Ανήλικος με νεφρική επιβάρυνση — απαιτείται νεφρολόγος. Καμία αυτόματη αλλαγή πρωτεΐνης ή νατρίου (παιδική ΧΝΝ: η πρωτεΐνη δεν περιορίζεται λόγω ανάπτυξης· μπορεί να υπάρχει απώλεια αλατιού).'});
@@ -525,7 +541,7 @@ function calcTDEE(c){
     isMinor:isMinor,growthAdd:growthAdd,neat:neat,
     pregTrimester:pregTri,pregAdd:pregAdd,lactAdd:lactAdd,lactInfo:lactInfo,
     goalDelta:goalDelta,kcalFloor:bmrFloor,
-    protGperKg:protGperKg,ea:ea,lbmForEA:lbmForEA,warnings:warnings,
+    protGperKg:protGperKg,ea:ea,lbmForEA:lbmForEA,warnings:warnings,dataWarnings:dataWarnings,
     pGkg:pGkgEff,pSrc:pInfo.src,pRefKg:pRef.kg,pRefBasis:pRef.basis,pRefMode:pRef.mode,pRefObese:pRef.obese,pRefAuto:pRef.auto,pRefNote:pRef.note,pRefActualKg:pRef.actualKg,pRefBmi:pRef.bmi,pRefIbw:pRef.ibw,pRange:pRange,pOutOfRange:pOutOfRange,pRenalMinor:renalMinor,
     pNephroInactive:!!(!renalOn && c.protGkgSrc==='manual' && c.protGkgRenal && c.protGkg>0),fatFloorG:fatFloorG,
     bmrMethod:t.bmrMethod||'Mifflin-St Jeor',ffmUsed:t.ffmUsed||null,usedRMR:t.usedRMR||false,

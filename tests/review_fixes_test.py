@@ -13,6 +13,14 @@ M-3a Cached start: the client is rendered and save() runs BEFORE the cloud load 
 Low  recovery-drink CHO on actual weight · <18 caffeine without weight → no dose line · keto text for the
      protein+fat>target alert · Lipometria PDF for <18 shows «FAO/WHO/UNU 1985» · nephrologist value with renal
      turned off → «τιμή νεφρολόγου — νεφρικό ανενεργό».
+Re-review (2026-12-18, 53ba788..3bf80d8) — decisions 1-8:
+R1  <18 caffeine without weight: no «(βάσει ετικέτας προϊόντος)» in Word / Google Docs / PDF (adults keep the label).
+R2  Pregnancy / lactation range: lo=max(lo,floor), hi=max(hi,floor+0.4) → 1.1–1.5 / 1.3–1.7; label «(εγκυμοσύνη)/(θηλασμός)».
+R3  (renal AND <18) OR pregnancy → no automatic sodium limit from ANY protocol (incl. hypertension) + «σύμφωνα με τον γιατρό».
+R4  Missing age/height → non-blocking: dataWarnings + client badge, NOT in the plan-generation confirm.
+R5  Word / Google Docs: no empty supplements table (only the renal note).
+R6  Word / Google Docs: recommended supplements under the saved su.timing (same as the link).
+R8  Dietitian screen label «FAO/WHO/UNU 1985» for <18; stored bmrMethod unchanged.
 Uses the fake in-browser Supabase — never touches real data.
 """
 import json, re, subprocess, sys, time, urllib.request, io
@@ -72,6 +80,20 @@ CLIENTS = [
     cl('kt', 'Κετογονική', sex='M', age=40, height=178, weight=85, dietType='keto', macroPreset='custom', macroP=25, macroF=60, macroC=15,
        goal='-500', protGkg=3.5, protGkgSrc='manual'),   # 298 g + carbs 15% + fat floor 43 g > target
     cl('nf', 'Πρώην νεφρικός', sex='M', age=50, height=175, weight=80, protGkg=0.6, protGkgSrc='manual', protGkgRenal=True),
+    # Re-review fixtures
+    cl('ph', 'Έγκυος υπέρταση', sex='F', age=33, height=165, weight=72, prePregnancyWeight=66, pregnant=True, gestationalWeek=22,
+       medConditions={'hypertension': True}),
+    cl('rh', 'Νεφρικός ανήλικος υπέρταση', sex='M', age=15, height=170, weight=60, medConditions={'renal': True, 'hypertension': True}),
+    cl('ht', 'Υπέρταση ενήλικας', sex='M', age=55, height=175, weight=85, medConditions={'hypertension': True}),
+    cl('lh', 'Θηλάζουσα υπέρταση', sex='F', age=30, height=165, weight=65, lactating=True, lactationStartDate='2026-10-01',
+       medConditions={'hypertension': True}),
+    cl('l5', 'Θηλάζουσα 1.5', sex='F', age=29, height=170, weight=62, lactating=True, lactationStartDate='2026-10-01',
+       protGkg=1.5, protGkgSrc='migrated'),
+    cl('rc', 'Νεφρικός μόνο κρεατίνη', sex='M', age=50, height=178, weight=82, medConditions={'renal': True}, supps=[],
+       selectedSupplements=[{'supplement': 'Κρεατίνη Μονοϋδρική', 'dose': '3-5 g', 'info': ''}]),
+    cl('tm', 'Ώρα σύστασης', sex='F', age=40, height=165, weight=60, supps=['magn'],
+       selectedSupplements=[{'supplement': 'Βιταμίνη D3', 'dose': '1000 IU', 'info': '', 'timing': 'Μεσημεριανό'},
+                            {'supplement': 'Omega-3 (EPA+DHA)', 'dose': '1 g', 'info': ''}]),
 ]
 BLOB = {'clients': CLIENTS, 'customTemplates': [], 'savedCombos': [], 'tipsLibrary': [],
         'clinicContact': {'wa': '', 'tel': '', 'email': ''}, 'updatedAt': '2026-12-01T00:00:00Z'}
@@ -117,7 +139,8 @@ try:
         pg.wait_for_timeout(1000)
         J = lambda s: pg.evaluate(s)
         T = lambda cid: J('(function(){var c=clients.find(x=>x.id===%s),t=calcTDEE(c);return {p:t.p,src:t.pSrc,ref:t.pRefKg,mode:t.pRefMode,'
-                          'gkg:t.pGkg,out:t.pOutOfRange,range:t.pRange,nephro:t.pNephroInactive,w:t.warnings.map(function(w){return w.msg;})};})()' % json.dumps(cid))
+                          'gkg:t.pGkg,out:t.pOutOfRange,range:t.pRange,nephro:t.pNephroInactive,w:t.warnings.map(function(w){return w.msg;}),'
+                          'dw:(t.dataWarnings||[]).map(function(w){return w.msg;}),eq:t.bmrMethod};})()' % json.dumps(cid))
 
         def word(cid):
             J('window.__blobs=[]; selectClient(%s); exportWord()' % json.dumps(cid)); pg.wait_for_timeout(400)
@@ -191,12 +214,14 @@ try:
         print('M-2. Missing age = adult, missing height warning')
         t = T('na')
         check(t['mode'] == 'adjusted' and t['ref'] == 108.9, f"no age, BMI 44.7 → adjusted 108.9 kg (was: treated as minor → 153) ({t['mode']}, {t['ref']})")
-        check(any('Λείπει ημερομηνία γέννησης' in w for w in t['w']), 'warning «λείπει ημερομηνία γέννησης»')
+        check(any('Λείπει ημερομηνία γέννησης' in w for w in t['dw']), 'data warning «λείπει ημερομηνία γέννησης»')
+        check(not any('Λείπει' in w for w in t['w']), 'R4: missing age is NOT in the blocking warnings')
         check(J('isMinorClient(clients.find(x=>x.id==="na"))') is False, 'isMinorClient agrees: adult')
         t = T('nh')
-        check(any('Λείπει ύψος — πρωτεΐνη σε πραγματικό βάρος' in w for w in t['w']) and t['ref'] == 90, f"no height: warning + actual weight ({t['ref']})")
+        check(any('Λείπει ύψος — πρωτεΐνη σε πραγματικό βάρος' in w for w in t['dw']) and t['ref'] == 90, f"no height: data warning + actual weight ({t['ref']})")
+        check(not any('Λείπει' in w for w in t['w']), 'R4: missing height is NOT in the blocking warnings')
         t = T('a2')
-        check(not any('Λείπει' in w for w in t['w']), 'complete client: no missing-data warnings')
+        check(not any('Λείπει' in w for w in t['w'] + t['dw']), 'complete client: no missing-data warnings')
 
         print('M-3. Pregnancy / lactation floor in the range')
         t = T('lc')
@@ -233,6 +258,87 @@ try:
         J('window.__pdf=[]; selectClient("a2"); exportLipometriaPDF()'); pg.wait_for_timeout(800)
         lp = ''.join(J('window.__pdf'))
         check('FAO/WHO/UNU' not in lp and 'Cunningham' in lp, 'Lipometria PDF (adult athlete): its own equation (Cunningham)')
+
+        print('R1. <18 caffeine without weight: no label fallback in Word / Google Docs / PDF')
+        for kind, fn in (('Word', word), ('GDocs', gdocs)):
+            s = supp_part(fn('mw'))
+            check('Καφεΐνη' in s and 'βάσει ετικέτας' not in s, f'{kind} <18 no weight: caffeine without «(βάσει ετικέτας προϊόντος)» ({s[:160]!r})')
+            s = supp_part(fn('tm'))
+            check('Μαγνήσιο - (βάσει ετικέτας προϊόντος)' in s, f'{kind} adult: empty-dose supplement keeps the label fallback')
+        J('window.__pdf=[]; selectClient("mw"); exportPDF("el")'); pg.wait_for_timeout(800)
+        pdf = ''.join(J('window.__pdf'))
+        check('Καφεΐνη' in pdf and 'βάσει ετικέτας' not in pdf, 'PDF <18 no weight: caffeine without label fallback')
+        J('window.__pdf=[]; selectClient("tm"); exportPDF("el")'); pg.wait_for_timeout(800)
+        check('(βάσει ετικέτας προϊόντος)' in ''.join(J('window.__pdf')), 'PDF adult: empty-dose supplement keeps the label fallback')
+
+        print('R2. Pregnancy / lactation range = floor … floor+0.4, labelled')
+        t = T('lc')
+        check(t['range']['lo'] == 1.3 and t['range']['hi'] == 1.7 and t['range']['label'].endswith('(θηλασμός)'),
+              f"lactating balanced: 1.3–1.7 «… (θηλασμός)» ({t['range']})")
+        t = T('pg')
+        check(t['range']['lo'] == 1.1 and t['range']['hi'] == 1.5 and t['range']['label'].endswith('(εγκυμοσύνη)'),
+              f"pregnant balanced: 1.1–1.5 «… (εγκυμοσύνη)» ({t['range']})")
+        t = T('l5')
+        check(t['gkg'] == 1.5 and t['out'] is False, f"lactating migrated 1.5 g/kg: inside 1.3–1.7, not flagged ({t['gkg']}, {t['out']})")
+        t = T('a2')
+        check('εγκυμοσύνη' not in t['range']['label'] and 'θηλασμός' not in t['range']['label'], f"non-repro range label unchanged ({t['range']['label']})")
+        J('selectClient("lc"); renderMain(); swTab(1); var _b=document.getElementById("sec-macros-body"); if(!_b||_b.style.display==="none")toggleSec("macros");')
+        pg.wait_for_timeout(400)
+        check('(θηλασμός): 1,3' in J('document.getElementById("sec-macros").innerText'), 'macros screen shows «(θηλασμός): 1,3…»')
+
+        print('R3. Sodium: (renal AND <18) OR pregnancy → no automatic limit from ANY protocol')
+        NL = lambda cid: J('(function(){var L=getProtocolNutrientLimits(clients.find(x=>x.id==="%s"));return L?{na:L.na,doc:L.naDoctor||null}:null;})()' % cid)
+        L = NL('ph')
+        check(L and L['na'] is None and L['doc'] and L['doc']['reason'] == 'εγκυμοσύνη', f"pregnant + hypertension: no 2300 mg, doctor info ({L})")
+        L = NL('rh')
+        check(L and L['na'] is None and L['doc'] and 'νεφρική' in L['doc']['reason'], f"renal <18 + hypertension: no sodium limit, doctor info ({L})")
+        L = NL('ht')
+        check(L and L['na'] == 2300 and not L['doc'], f"adult hypertension: 2300 mg unchanged ({L})")
+        L = NL('lh')
+        check(L and L['na'] == 2300, f"lactating + hypertension: 2300 mg unchanged (only pregnancy blocks) ({L})")
+        L = NL('r1')
+        check(L and L['na'] == 2000 and not L['doc'], f"adult renal: 2000 mg unchanged ({L})")
+        J('selectClient("ph"); renderMain(); swTab(2);'); pg.wait_for_timeout(600)
+        inf = J('(document.querySelector(".na-doctor-info")||{}).innerText||""')
+        check('χωρίς αυτόματο όριο — σύμφωνα με τον γιατρό (εγκυμοσύνη)' in inf and '2300' not in inf, f"plan banner: doctor info, no 2300 limit ({inf!r})")
+
+        print('R4. Missing age / height: badge, not a plan-generation popup')
+        ok = J('(function(){var ok=false; window.__dlg=0; var o=window.showConfirmDialog; window.showConfirmDialog=function(){window.__dlg++;};'
+               'calorieConsistencyCheck(clients.find(x=>x.id==="nh"),function(){ok=true;}); window.showConfirmDialog=o; return {ok:ok,dlg:window.__dlg};})()')
+        check(ok['ok'] is True and ok['dlg'] == 0, f"no height: plan generation proceeds without a confirm dialog ({ok})")
+        J('selectClient("na"); renderMain();'); pg.wait_for_timeout(300)
+        bd = J('(document.getElementById("header-missing")||{}).innerText||""')
+        check('Λείπει ημ. γέννησης' in bd, f"client header badge «Λείπει ημ. γέννησης» ({bd!r})")
+        J('selectClient("nh"); renderMain();'); pg.wait_for_timeout(300)
+        check('Λείπει ύψος' in J('(document.getElementById("header-missing")||{}).innerText||""'), 'client header badge «Λείπει ύψος»')
+        J('selectClient("a2"); renderMain();'); pg.wait_for_timeout(300)
+        check(J('(document.getElementById("header-missing")||{}).innerText||""').strip() == '', 'complete client: no missing-data badge')
+
+        print('R5. Word / Google Docs: no empty supplements table')
+        for kind, fn in (('Word', word), ('GDocs', gdocs)):
+            s = supp_part(fn('rc'))
+            check('Μην ξεκινήσετε κρεατίνη ή πρωτεΐνη σε σκόνη χωρίς έγκριση του νεφρολόγου σας' in s and 'Κατάστ.' not in s,
+                  f'{kind} renal, only a hidden recommended creatine: note only, no empty table header')
+
+        print('R6. Recommended supplements under the saved su.timing (as the link)')
+        g = J('clientSuppGroups(clients.find(x=>x.id==="tm"),"el").groups.map(function(x){return [x.timing,x.items.map(function(i){return i.name;})];})')
+        where = [tm for tm, names in g if 'Βιταμίνη D3' in names]
+        check(where == ['Μεσημεριανό'], f"D3 only under its saved timing «Μεσημεριανό», not the catalogue's ({where})")
+        where = [tm for tm, names in g if 'Omega-3 (EPA+DHA)' in names]
+        check(where == ['—'], f"recommendation without a saved timing → «—» ({where})")
+        for kind, fn in (('Word', word), ('GDocs', gdocs)):
+            s = supp_part(fn('tm'))
+            check('Μεσημεριανό' in s and 'Με το πρωινό' not in s, f'{kind}: D3 not repeated under catalogue timings')
+
+        print('R8. Dietitian screen: «FAO/WHO/UNU 1985» label, stored method unchanged')
+        t = T('rm')
+        check(t['eq'] == 'Schofield (παιδιά/έφηβοι)', f"stored bmrMethod unchanged ({t['eq']})")
+        J('selectClient("rm"); renderMain(); swTab(1); var _b=document.getElementById("sec-macros-body"); if(!_b||_b.style.display==="none")toggleSec("macros");')
+        pg.wait_for_timeout(400)
+        body = J('document.body.innerText')
+        check('Υπολογίζεται με: FAO/WHO/UNU 1985' in body and 'Υπολογίζεται με: Schofield' not in body, 'BMR box (<18): «Υπολογίζεται με: FAO/WHO/UNU 1985»')
+        J('selectClient("a2"); renderMain(); swTab(1);'); pg.wait_for_timeout(300)
+        check('Υπολογίζεται με: Cunningham' in J('document.body.innerText'), 'BMR box (adult athlete): its own equation')
         pg.close()
 
         print('M-3a. Cached start: render + save() before the cloud load ends → saved grams kept')

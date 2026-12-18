@@ -293,7 +293,7 @@ function exportPDF(lang){
     if(suppObj){
       consolidatedSupps.push({
         supplement:(isEn&&suppObj.nameEn)||suppObj.name,
-        dose:(suppClientDose(suppId,suppObj.dose,c,isEn?'en':'el')||(isEn?'(per product label)':'(βάσει ετικέτας προϊόντος)'))
+        dose:suppClientDoseOrLabel(suppId,suppObj.dose,c,isEn?'en':'el')
           +((_isRenal&&isRenalSuppId(suppId))?' — ⚠️ '+_renalNoteTxt:'')
           +(suppCertFor(c,suppId)?' — '+SUPP_CERT_TXT[isEn?'en':'el']:''),
         source:'existing',
@@ -789,7 +789,7 @@ function exportLipometriaPDF(){
   var bmrMethodLbl=_bmrT?(_bmrT.bmrMethod||'Mifflin-St Jeor'):'Mifflin-St Jeor';
   // L12 (review 2026-12-18): οι εξισώσεις <18 ετών είναι FAO/WHO/UNU 1985 (το t.bmrMethod μένει ίδιο, ώστε να μην
   // ανάβει το banner «ο μεταβολισμός υπολογίζεται πλέον με…» σε κάθε ανήλικο)
-  if(_bmrT && _bmrT.isMinor && !_bmrT.usedRMR) bmrMethodLbl='FAO/WHO/UNU 1985';
+  if(_bmrT) bmrMethodLbl=bmrMethodLabel(_bmrT);
 
   // Skinfold raw data from latest entry
   var sfProto=entry&&entry.sfProtocol?entry.sfProtocol:null;
@@ -1775,6 +1775,8 @@ function exportWord(){
       if(bg===3)s+='\\clcbpat3';
       return s+'\\cellx'+x;
     }
+    // Re-review #5: χωρίς γραμμές → κανένας (άδειος) πίνακας, μόνο η σημείωση νεφρολόγου
+    if(_sg.groups.length){
     // header
     r+='\\trowd\\trgaph0'+sCell(SCX0,1)+sCell(SCX1,1)+sCell(SCX2,1)+'\n';
     r+='\\pard\\intbl\\ql\\li80\\f0\\b\\fs20\\cf2 '+escRtf('Χρόνος')+'\\cell\n';
@@ -1796,6 +1798,7 @@ function exportWord(){
         r+='\\pard\\row\n';
       });
     });
+    }
     // νεφρικό + κρεατίνη/πρωτεΐνη σε σκόνη: ίδια απλή προειδοποίηση με το PDF/link
     if(_sg.renalMsg) r+='{\\pard\\ql\\sb120\\f0\\b\\fs20\\cf1 '+escRtf('⚠️ '+_sg.renalMsg)+'\\par}\n';
   }
@@ -2013,6 +2016,8 @@ function exportGoogleDocs(){
     var STW2=3200,SNW2=2400,SSW2=PAGE_W-STW2-SNW2;
     var sgrid2='<w:tblGrid><w:gridCol w:w="'+STW2+'"/><w:gridCol w:w="'+SNW2+'"/><w:gridCol w:w="'+SSW2+'"/></w:tblGrid>';
     var stpr2='<w:tblPr><w:tblW w:w="'+PAGE_W+'" w:type="dxa"/><w:tblLook w:val="0000"/></w:tblPr>';
+    // Re-review #5: χωρίς γραμμές → κανένας (άδειος) πίνακας, μόνο η σημείωση νεφρολόγου
+    if(_sg2.groups.length){
     body+='<w:tbl>'+stpr2+sgrid2;
     body+='<w:tr>'
       +'<w:tc>'+tcp(STW2,CT)+'<w:p>'+pp('left',0,0)+'<w:r>'+rp(true,22,CW)+'<w:t>'+xe('Χρόνος')+'</w:t></w:r></w:p></w:tc>'
@@ -2036,6 +2041,7 @@ function exportGoogleDocs(){
       });
     });
     body+='</w:tbl>';
+    }
     if(_sg2.renalMsg) body+=para1('⚠️ '+_sg2.renalMsg,'left',true,20,CT,120,80);
   }
 

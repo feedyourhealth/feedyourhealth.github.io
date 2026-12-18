@@ -1008,6 +1008,13 @@ function isCaffeineSupp(idOrName) { return idOrName === 'caffeine' || /καφε[
 // Δόση συμπληρώματος για τον ΠΕΛΑΤΗ: καφεΐνη → caffeineDoseText (με όρια), αλλιώς g/mg αντί ανά κιλό.
 var CHOC_MILK_TXT = {el: 'πρώτη επιλογή: σοκολατούχο γάλα', en: 'first choice: chocolate milk',
   ru: 'лучший вариант: шоколадное молоко', tr: 'ilk tercih: çikolatalı süt'};
+// Re-review #1: όπως suppClientDose, με «(βάσει ετικέτας προϊόντος)» όταν δεν βγαίνει δόση — ΕΚΤΟΣ από
+// καφεΐνη σε <18 (χωρίς βάρος δεν υπάρχει όριο): τότε καμία γραμμή δόσης, όπως στο link.
+function suppClientDoseOrLabel(idOrName, dose, c, lang) {
+  var d = suppClientDose(idOrName, dose, c, lang);
+  if (d || (isCaffeineSupp(idOrName) && isMinorClient(c))) return d || '';
+  return lang === 'en' ? '(per product label)' : '(βάσει ετικέτας προϊόντος)';
+}
 function suppClientDose(idOrName, dose, c, lang) {
   if (isCaffeineSupp(idOrName)) return caffeineDoseText(c, lang);
   var d = suppDoseAbs(dose, c, idOrName);
@@ -1027,7 +1034,7 @@ function clientSuppGroups(c, lang) {
   var out = {groups: [], renalMsg: null};
   if (!c) return out;
   var renalTxt = isEn ? 'only with your nephrologist\'s approval' : 'μόνο με έγκριση του νεφρολόγου σας';
-  var byT = {}, seen = {}, excl = c.suppExclude || [];
+  var byT = {}, seen = {}, excl = c.suppExclude || [], extraT = [];
   var list = (typeof SUPPS !== 'undefined') ? SUPPS : [];
   function add(tm, it) { (byT[tm] = byT[tm] || []).push(it); }
   function deco(idOrName, d) {
@@ -1039,7 +1046,7 @@ function clientSuppGroups(c, lang) {
     if (!s) return;
     seen[s.name] = 1;
     var it = {name: (isEn && s.nameEn) || s.name, source: 'existing',
-      dose: deco(id, suppClientDose(id, s.dose, c, lang) || (isEn ? '(per product label)' : '(βάσει ετικέτας προϊόντος)'))};
+      dose: deco(id, suppClientDoseOrLabel(id, s.dose, c, lang))};
     if (minorErgoFor(c, id)) { add('—', it); return; }   // <18 εργογόνα: χωρίς «πριν/μετά την προπόνηση»
     (s.timing || []).forEach(function(ti) {
       if (SUPP_TIMINGS.indexOf(ti.t) === -1 || excl.indexOf(id + '|' + ti.t) > -1) return;
@@ -1053,11 +1060,12 @@ function clientSuppGroups(c, lang) {
     if (renalHidesRecommended(c, nm)) return;
     var s = list.find(function(x) { return x.name === nm || x.nameEn === nm; });
     var it = {name: nm, source: 'recommended', dose: deco(nm, suppClientDose(s ? s.id : nm, su.dose || su.info || '', c, lang))};
-    var ts = (s && s.timing || []).filter(function(ti) { return SUPP_TIMINGS.indexOf(ti.t) > -1; });
-    if (!ts.length) { add('—', it); return; }
-    ts.forEach(function(ti) { add(ti.t, it); });
+    // Re-review #6: η ώρα λήψης που αποθηκεύτηκε με τη σύσταση (su.timing) — ίδια με το link· χωρίς → «—»
+    if (!su.timing || minorErgoFor(c, s ? s.id : nm)) { add('—', it); return; }
+    if (SUPP_TIMINGS.indexOf(su.timing) === -1 && extraT.indexOf(su.timing) === -1) extraT.push(su.timing);
+    add(su.timing, it);
   });
-  SUPP_TIMINGS.concat(['—']).forEach(function(tm) {
+  SUPP_TIMINGS.concat(extraT, ['—']).forEach(function(tm) {
     if (byT[tm] && byT[tm].length) out.groups.push({timing: (isEn && tm !== '—' && typeof EN_SUPP_TIMINGS !== 'undefined' && EN_SUPP_TIMINGS[tm]) || tm, items: byT[tm]});
   });
   var w = getRenalSuppWarning(c, isEn);
@@ -1153,14 +1161,23 @@ function getProtocolNutrientLimits(client) {
   // Review 2026-12-18: <18 με νεφρικό → ούτε αυτόματο όριο νατρίου (η παιδική ΧΝΝ μπορεί να έχει απώλεια
   // αλατιού· το νάτριο το ορίζει ο νεφρολόγος) — ίδιο με την πρωτεΐνη (clientProteinInfo).
   var minor = isMinorClient(client);
+  // Re-review #3: (νεφρικό + <18) Ή εγκυμοσύνη → ΚΑΝΕΝΑ αυτόματο όριο νατρίου από ΚΑΝΕΝΑ πρωτόκολλο (ούτε
+  // υπέρταση) — παιδική ΧΝΝ: πιθανή απώλεια αλατιού· ACOG: όχι συστηματικός περιορισμός αλατιού στην υπέρταση
+  // κύησης. Αντί για όριο: o.naDoctor = {reason, names} → ενημέρωση «σύμφωνα με τον γιατρό».
+  var renalOn = !!(client && client.medConditions && client.medConditions.renal);
+  var naBlock = (renalOn && minor) ? 'ανήλικος με νεφρική επιβάρυνση' : ((client && client.pregnant) ? 'εγκυμοσύνη' : null);
+  var naDocNames = [];
   getActiveProtocols(client).forEach(function(protocol) {
+    var r = protocol.restrictions || {}, nm = protocol.icon + ' ' + protocol.name.replace(/\s*\(.*$/, '');
+    if (r.maxSaturatedFatPercentage) { o.sfPct = o.sfPct == null ? r.maxSaturatedFatPercentage : Math.min(o.sfPct, r.maxSaturatedFatPercentage); o.sfNames.push(nm); }
+    if (!r.maxSodium) return;
+    if (naBlock) { naDocNames.push(nm); return; }
     // H5: νεφρικό σε εγκυμοσύνη/θηλασμό ή ανήλικο → καμία αυτόματη αλλαγή νατρίου (απαιτείται νεφρολόγος)
     if ((repro || minor) && protocol === MEDICAL_PROTOCOLS.renal) return;
-    var r = protocol.restrictions || {}, nm = protocol.icon + ' ' + protocol.name.replace(/\s*\(.*$/, '');
-    if (r.maxSodium) { o.na = o.na == null ? r.maxSodium : Math.min(o.na, r.maxSodium); o.naNames.push(nm); }
-    if (r.maxSaturatedFatPercentage) { o.sfPct = o.sfPct == null ? r.maxSaturatedFatPercentage : Math.min(o.sfPct, r.maxSaturatedFatPercentage); o.sfNames.push(nm); }
+    o.na = o.na == null ? r.maxSodium : Math.min(o.na, r.maxSodium); o.naNames.push(nm);
   });
-  return (o.na != null || o.sfPct != null) ? o : null;
+  if (naDocNames.length) o.naDoctor = {reason: naBlock, names: naDocNames};
+  return (o.na != null || o.sfPct != null || o.naDoctor) ? o : null;
 }
 
 // ⚠️ «Προειδοποίηση» τρόφιμα (restrictions.warnFoods) που υπάρχουν τώρα στο πλάνο — μετριούνται ανά

@@ -495,7 +495,8 @@ function poTargetsBannerHtml(c){
   // αλλιώς ένα «+260 kcal με λιγότερα κιλά» μοιάζει με λάθος.
   var curB=_poBmrMethod(c),info2='';
   if(sn&&sn.bmr&&curB&&curB!==sn.bmr){
-    var nm=function(s){return s.replace(/\s*\(.*\)\s*$/,'');};
+    // Re-review #8: μόνο η ΕΤΙΚΕΤΑ — η σύγκριση μένει στο αποθηκευμένο t.bmrMethod
+    var nm=function(s){return s==='Schofield (παιδιά/έφηβοι)'?'FAO/WHO/UNU 1985':s.replace(/\s*\(.*\)\s*$/,'');};
     info2='<div class="po-tgt-row po-tgt-info">ℹ️ <b>Ο μεταβολισμός υπολογίζεται πλέον με '+esc(nm(curB))+'</b> αντί για '+esc(nm(sn.bmr))
       +(/Katch|Cunningham/.test(curB)&&!/Katch|Cunningham/.test(sn.bmr)?' (από την άλιπη μάζα της μέτρησης με δερματοπτυχόμετρο). Γι\'αυτό οι θερμίδες μπορεί να ανέβουν ακόμα κι αν έπεσε το βάρος.':'.')+'</div>';
   }

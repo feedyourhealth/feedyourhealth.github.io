@@ -40,6 +40,10 @@ function buildInsightsPanelHtml(c,t){
   (t.warnings||[]).forEach(function(w){
     items.push({sev:w.type==='alert'?'bad':'warn', text:esc(w.msg)});
   });
+  // Re-review #4: ελλιπή στοιχεία — ορατά εδώ, αλλά ΔΕΝ μπλοκάρουν τη δημιουργία πλάνου
+  (t.dataWarnings||[]).forEach(function(w){
+    items.push({sev:'warn', text:esc(w.msg)});
+  });
 
   // Creatine tip — informational only, never a risk, so it's always the lowest-severity row.
   var creatineRelevant=(c.sport && CREATINE_SUGGESTED_SPORTS[c.sport]) || c.dietType==='bodybuilding_clean';
@@ -1016,6 +1020,8 @@ function upd(k,v){
       var hm=document.getElementById('header-measures');
       if(hm)hm.textContent=c.weight+'kg / '+c.height+'cm (BMI: '+bmiVal+')';
     }
+    var hmiss=document.getElementById('header-missing');
+    if(hmiss && typeof missingDataChipsHtml==='function') hmiss.innerHTML=missingDataChipsHtml(c);
   }
   var b=document.getElementById('v-bmr');if(b)b.textContent=t.bmr+' kcal';
   // TDEE — show exercise chip in MET mode

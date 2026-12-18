@@ -539,6 +539,11 @@ function renderWeekTable(){
       nutBannerHtml+=nutRow('🧂','Νάτριο ('+esc(nutLim.naNames.join(', '))+')',naAvg.toLocaleString('el-GR'),' mg/ημ.',
         '/ όριο '+nutLim.na+' mg · χωρίς αλάτι μαγειρικής',naCol,nutDots(nDay,nutLim.na,naWarnAt,function(v){return Math.round(v)+' mg';}),naMsg);
     }
+    if(nutLim.naDoctor){
+      // Re-review #3: χωρίς αυτόματο όριο — μόνο ενημέρωση (το νάτριο το ορίζει ο γιατρός)
+      nutBannerHtml+='<div class="na-doctor-info" style="background:#e3f2fd;border:1px solid #90caf9;border-radius:10px;padding:8px 14px;margin-bottom:8px;font-size:12px;color:#0d47a1">'
+        +'🧂 <b>Νάτριο ('+esc(nutLim.naDoctor.names.join(', '))+'):</b> χωρίς αυτόματο όριο — σύμφωνα με τον γιατρό ('+esc(nutLim.naDoctor.reason)+')</div>';
+    }
     if(nutLim.sfPct!=null){
       var sfTot=sDay.reduce(function(a,b){return a+b;},0), kTot=kDay.reduce(function(a,b){return a+b;},0);
       var sfPct=kTot?+(sfTot*9/kTot*100).toFixed(1):0;
