@@ -73,7 +73,8 @@ try:
         check(J('document.querySelector(".stab.active").id') == 't2', 'went to the Πλάνο tab')
         bn = J('(document.getElementById("po-tgt-banner")||{}).innerText||""')
         check('μετά τη νέα μέτρηση (06/11' in bn or 'μετά τη νέα μέτρηση (' in bn, f'banner names the new measurement ({bn[:120]!r})')
-        check('Katch-McArdle' in bn and 'Mifflin-St Jeor' in bn, 'banner explains the Mifflin → Katch-McArdle switch')
+        # H2 (2026-12-18): μια μέτρηση %λίπους ΔΕΝ αλλάζει πια σιωπηλά την εξίσωση σε Katch-McArdle (μη αθλητής → Mifflin)
+        check('Katch-McArdle' not in bn, f'no silent Mifflin → Katch-McArdle switch after a measurement ({bn[:160]!r})')
         top = J('document.getElementById("po-tgt-banner").getBoundingClientRect().top')
         check(0 <= top < 1000, f'scrolled to the banner (top={top:.0f})')
         check(J('!window._poScrollToBanner'), 'scroll flag consumed')
@@ -119,7 +120,8 @@ try:
         J('selectClient("lm"); renderMain(); swTab(1);'); pg.wait_for_timeout(500)
         txt = J('document.getElementById("inp-leanmass").closest(".fgrp").textContent')
         check('υπερισχύει' in txt and '64 kg' in txt, f'warning with last measured lean mass ({txt[:120]!r})')
-        check('Lean Mass, χειροκίνητη' in J('document.body.innerText'), 'formula label follows the calc order (Lean Mass first)')
+        # H2: χωρίς άθλημα/ρητή επιλογή → Mifflin, ακόμα κι αν υπάρχει μετρημένη άλιπη μάζα· ο επιλογέας δείχνει την πραγματική εξίσωση
+        check('Υπολογίζεται με: Mifflin-St Jeor' in J('document.body.innerText'), 'BMR picker shows the equation actually used (Mifflin, no sport)')
         J('[...document.querySelectorAll("a")].find(a=>a.textContent.includes("Καθαρισμός")).click()'); pg.wait_for_timeout(500)
         check(not J(f'{C("lm")}.leanmass') and not J('!!document.getElementById("inp-leanmass")'), 'clear → leanmass 0, field hidden')
 

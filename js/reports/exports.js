@@ -757,7 +757,11 @@ function exportLipometriaPDF(){
   var whtr=(waist&&h>0)?+(waist/h).toFixed(2):null;
   var whtrCatLabel=whtr!=null?(whtr<0.5?T('Φυσιολογικό','Normal'):whtr<0.6?T('Αυξημένος κίνδυνος','Increased risk'):T('Υψηλός κίνδυνος','High risk')):'—';
   var whtrCatCol=whtr!=null?(whtr<0.5?'#2e7d32':whtr<0.6?'#f57c00':'#c62828'):'#555';
-  var bmr=(h>0&&weight&&c.age)?Math.round(10*weight+6.25*h-5*c.age+(isFem?-161:5)):null;
+  // H2 (2026-12-18): ίδιο BMR + εξίσωση με το πλάνο (calcTDEE) — πριν ήταν πάντα Mifflin εδώ,
+  // ενώ το πλάνο μπορεί να είχε Cunningham/Katch-McArdle/RMR/FAO-WHO-UNU.
+  var _bmrT=(typeof calcTDEE==='function')?calcTDEE(c):null;
+  var bmr=(_bmrT&&!_bmrT.incomplete&&_bmrT.bmr>0)?_bmrT.bmr:null;
+  var bmrMethodLbl=_bmrT?(_bmrT.bmrMethod||'Mifflin-St Jeor'):'Mifflin-St Jeor';
 
   // Skinfold raw data from latest entry
   var sfProto=entry&&entry.sfProtocol?entry.sfProtocol:null;
@@ -1042,7 +1046,7 @@ function exportLipometriaPDF(){
     +(whr!=null?'<tr><td style="padding:3px 0;color:#5b6b67">WHR</td><td style="text-align:right;font-weight:700">'+whr+'</td></tr>':'')
     +'<tr><td style="padding:3px 0;color:#5b6b67">'+T('Βασικός μεταβολισμός (BMR)*','Basal metabolic rate (BMR)*')+'</td><td style="text-align:right;font-weight:700">'+(bmr?bmr+' kcal':'—')+'</td></tr>'
     +'</table>'
-    +'<div style="font-size:6.5pt;color:#b3bab8;margin-top:5px">'+T('*εκτίμηση Mifflin-St Jeor, όχι μέτρηση BIA','*Mifflin-St Jeor estimate, not a BIA measurement')+'</div>'
+    +'<div style="font-size:6.5pt;color:#b3bab8;margin-top:5px">'+(/^RMR/.test(bmrMethodLbl)?T('*μέτρηση έμμεσης θερμιδομετρίας','*indirect calorimetry measurement'):T('*εκτίμηση '+esc(bmrMethodLbl)+', όχι μέτρηση BIA','*'+esc(bmrMethodLbl)+' estimate, not a BIA measurement'))+'</div>'
     +'</div>'
     +'<div class="card">'
     +'<div class="card-lbl">'+T('Σχόλια','Comments')+'</div>'
@@ -1431,6 +1435,8 @@ function showReferences(){
       {label:'Mifflin-St Jeor (1990)',desc:'Εξίσωση BMR — χρυσό πρότυπο για ενήλικες',citation:'Mifflin MD et al. "A new predictive equation for resting energy expenditure in healthy individuals." <i>Am J Clin Nutr</i> 1990;51(2):241-247.',url:'https://pubmed.ncbi.nlm.nih.gov/2305711/'},
       {label:'Harris-Benedict αναθ. (1984)',desc:'Κλασική εξίσωση BMR (αναθεωρημένη Roza & Shizgal)',citation:'Roza AM, Shizgal HM. "The Harris Benedict equation reevaluated." <i>Am J Clin Nutr</i> 1984;40(1):168-182.',url:'https://pubmed.ncbi.nlm.nih.gov/6741850/'},
       {label:'Katch-McArdle (1996)',desc:'BMR βάσει άλιπης μάζας (LBM)',citation:'McArdle WD, Katch FI, Katch VL. <i>Exercise Physiology</i> 4th ed. 1996. Lippincott Williams & Wilkins.',url:''},
+      {label:'Cunningham (1980)',desc:'BMR βάσει άλιπης μάζας — προεπιλογή για αθλητές με BMI<30',citation:'Cunningham JJ. "A reanalysis of the factors influencing basal metabolic rate in normal adults." <i>Am J Clin Nutr</i> 1980;33(11):2372-2374. · Thompson J, Manore MM. <i>J Am Diet Assoc</i> 1996;96(1):30-34. · Jagim AR et al. <i>J Strength Cond Res</i> 2018;32(7):1875-1881.',url:'https://pubmed.ncbi.nlm.nih.gov/7435418/'},
+      {label:'Frankenfield (2005)',desc:'Mifflin-St Jeor: η πιο αξιόπιστη εξίσωση σε άτομα με/χωρίς παχυσαρκία',citation:'Frankenfield D, Roth-Yousey L, Compher C. "Comparison of predictive equations for resting metabolic rate in healthy nonobese and obese adults." <i>J Am Diet Assoc</i> 2005;105(5):775-789.',url:'https://pubmed.ncbi.nlm.nih.gov/15883556/'},
       {label:'Schofield (1985)',desc:'BMR παιδιών & εφήβων <18 ετών',citation:'Schofield WN. "Predicting basal metabolic rate, new standards and review of previous work." <i>Hum Nutr Clin Nutr</i> 1985;39C(Suppl 1):5-41.',url:'https://pubmed.ncbi.nlm.nih.gov/4044297/'},
       {label:'WHO/FAO/UNU (2004)',desc:'Συντελεστές φυσικής δραστηριότητας (PAL)',citation:'WHO/FAO/UNU. "Human Energy Requirements." <i>FAO Food and Nutrition Technical Report Series</i> 2004;1.',url:'https://www.fao.org/3/y5686e/y5686e.pdf'}
     ]},

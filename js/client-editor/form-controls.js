@@ -80,6 +80,15 @@ function setDietType(dtype){
   save();
   onClientChange();
 }
+// H2 (2026-12-18): εξίσωση BMR από τον επιλογέα. 'auto' = κανόνας του calcTDEE (Cunningham για αθλητή
+// με BMI<30 και %λίπους, αλλιώς Mifflin-St Jeor)· οτιδήποτε άλλο = ρητή επιλογή που υπερισχύει.
+function setBmrEquation(v){
+  var c=getC();if(!c)return;
+  if(v==='mifflin'||v==='katch'||v==='cunningham'){ c.formula=v; c.formulaManual=true; }
+  else { c.formula='mifflin'; c.formulaManual=false; }
+  save();
+  renderMain();
+}
 function setMacroPreset(k){
   var c=getC();if(!c)return;
   var pr=MACRO_PRESETS[k];if(!pr)return;

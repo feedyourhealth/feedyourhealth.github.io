@@ -165,7 +165,7 @@ var FIELD_VALIDATION_RULES = {
   'activity': {required: true, values: ['sed', 'light', 'mod', 'active', 'vactive']},
   'goal': {required: true, values: ['gain', 'loss', 'maint']},
   'sex': {required: true, values: ['M', 'F']},
-  'formula': {required: true, values: ['mifflin', 'harris', 'cunningham']}
+  'formula': {required: true, values: ['mifflin', 'katch', 'cunningham']}
 };
 
 var VALIDATION_MESSAGES_GR = {

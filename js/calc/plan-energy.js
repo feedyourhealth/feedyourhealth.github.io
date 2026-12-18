@@ -62,6 +62,7 @@ function clientGoalDelta(c){
 function calcTDEE(c){
   var bmr;
   var t={}; // Initialize tracking object for BMR method and FFM
+  var bmrWarnings=[]; // H2: προειδοποιήσεις επιλογής εξίσωσης — μπαίνουν στο warnings[] παρακάτω
   var isMinor=(c.age!=null && c.age>0 && c.age<18); // don't coerce a not-yet-entered age to 0 and misclassify as a minor
   var growthAdd=0;
 
@@ -90,41 +91,63 @@ function calcTDEE(c){
     t.ffmUsed=null;
     // DRI growth allowance on top of activity needs (not BMR)
     growthAdd=c.age<11?100:(c.age<15?150:200);
-  } else if(c.formula==='cunningham'&&c.lbm>0){
-    // Cunningham: more accurate for athletes — uses lean body mass
-    bmr=500+22*c.lbm;
-    t.bmrMethod='Cunningham';
-    t.ffmUsed=c.lbm;
   } else {
-    // ✅ PRIORITY SYSTEM for BMR (Katch-McArdle when possible)
-    // Priority 1: Measured Lean Mass (NEW: c.leanmass)
-    if(c.leanmass && c.leanmass>0){
-      // Katch-McArdle using measured lean mass
-      bmr=370+21.6*c.leanmass;
-      t.bmrMethod='Katch-McArdle (Measured LM)';
-      t.ffmUsed=c.leanmass;
+    // H2 (protocol review 2026-12-18) — επιλογή εξίσωσης BMR για ενήλικες. Σειρά προτεραιότητας:
+    //   μετρημένο RMR > <18 ετών FAO/WHO/UNU (πιο πάνω) > ρητή επιλογή διαιτολόγου >
+    //   Cunningham αν άθλημα ΚΑΙ BMI<30 ΚΑΙ υπάρχει %λίπους/άλιπη μάζα > Mifflin-St Jeor.
+    // Πριν: κάθε %λίπους άλλαζε ΣΙΩΠΗΛΑ σε Katch-McArdle — ακόμα και σε παχυσαρκία, όπου το %λίπους
+    // από πτυχόμετρο είναι εκτός εύρους εγκυρότητας.
+    // Mifflin-St Jeor: Mifflin 1990· η πιο αξιόπιστη σε άτομα με/χωρίς παχυσαρκία, με ΠΡΑΓΜΑΤΙΚΟ βάρος
+    //   (Frankenfield 2005, JADA 105:775· AND 2023).
+    // Cunningham: Cunningham 1980· η πιο ακριβής σε προπονημένους αθλητές (Thompson & Manore 1996,
+    //   JADA 96:30· Jagim 2018, JSCR 32:1875).
+    // Katch-McArdle: McArdle, Katch & Katch 1996 — μόνο αν επιλεγεί ρητά.
+    // Σε εγκυμοσύνη: βάρος προ εγκυμοσύνης (η εξίσωση δεν είναι επικυρωμένη στο τρέχον βάρος· η
+    // επιπλέον ανάγκη μπαίνει ξεχωριστά ως pregAdd).
+    var bmrW=(c.pregnant&&c.prePregnancyWeight>0)?c.prePregnancyWeight:c.weight;
+    // Άλιπη μάζα: μετρημένη (c.leanmass) > από %λίπους (clamp 3–60 όπως το #inp-bf) > c.lbm (tracker/χειροκίνητη)
+    var lbmKg=0, lbmSrc='';
+    if(c.leanmass>0){ lbmKg=+c.leanmass; lbmSrc='μετρημένη'; }
+    else if((c.bf||0)>0 && bmrW>0){ lbmKg=bmrW*(1-Math.max(3,Math.min(60,c.bf))/100); lbmSrc='%λίπους'; }
+    else if(c.lbm>0){ lbmKg=+c.lbm; lbmSrc='άλιπη μάζα'; }
+    var hM=(c.height>0)?c.height/100:0;
+    var bmiNow=(hM>0&&bmrW>0)?bmrW/(hM*hM):0;
+    // Ρητή επιλογή: c.formulaManual (από τον επιλογέα), ή μια μη-προεπιλεγμένη τιμή (katch/cunningham)
+    // που μπορεί να προέρχεται μόνο από επιλογή — το 'mifflin' είναι η προεπιλογή κάθε νέου πελάτη.
+    var explicit=null;
+    if(c.formulaManual && ['mifflin','katch','cunningham'].indexOf(c.formula)!==-1) explicit=c.formula;
+    else if(c.formula==='katch'||c.formula==='cunningham') explicit=c.formula;
+    var eq;
+    if(explicit){
+      eq=explicit;
+      t.bmrReason='επιλογή διαιτολόγου';
+      if(eq!=='mifflin' && !(lbmKg>0)){
+        bmrWarnings.push({type:'warn',msg:'⚠️ Επιλέχθηκε '+(eq==='katch'?'Katch-McArdle':'Cunningham')+' χωρίς %λίπους/άλιπη μάζα — υπολογίστηκε με Mifflin-St Jeor.'});
+        eq='mifflin'; t.bmrReason='προεπιλογή (λείπει άλιπη μάζα)';
+      }
+    } else if(c.sport && bmiNow>0 && bmiNow<30 && lbmKg>0){
+      eq='cunningham'; t.bmrReason='αθλητής, BMI<30, υπάρχει %λίπους';
+    } else {
+      eq='mifflin'; t.bmrReason='προεπιλογή';
     }
-    // Priority 2: Calculated FFM from Body Fat %
-    else if((c.bf || 0)>0 && c.weight>0){
-      // Calculate FFM from body fat percentage — σε εγκυμοσύνη χρησιμοποιούμε το βάρος
-      // προ εγκυμοσύνης, ίδιο σκεπτικό με το Mifflin-St Jeor fallback παρακάτω (η φόρμουλα
-      // δεν είναι επικυρωμένη πάνω σε εγκυμονούσα φυσιολογία με το τρέχον βάρος)
-      var ffmW=(c.pregnant&&c.prePregnancyWeight>0)?c.prePregnancyWeight:c.weight;
-      // Clamp to the same physiological range as the #inp-bf field (min="3" max="60") — the
-      // HTML attribute doesn't stop a typed (non-spinner) value from reaching here unclamped.
-      var bfClamped=Math.max(3,Math.min(60,c.bf));
-      var ffm=ffmW*(1-(bfClamped/100));
-      // Katch-McArdle using calculated FFM
-      bmr=370+21.6*ffm;
-      t.bmrMethod='Katch-McArdle (Calc FFM)';
-      t.ffmUsed=+(ffm.toFixed(1));
+    if(eq!=='mifflin' && bmiNow>30){
+      bmrWarnings.push({type:'warn',msg:'⚠️ '+(eq==='katch'?'Katch-McArdle':'Cunningham')+' με BMI '+bmiNow.toFixed(1)+': βασίζεται σε %λίπους από πτυχόμετρο, εκτός εύρους εγκυρότητας σε παχυσαρκία — προτιμήστε Mifflin-St Jeor (Frankenfield 2005).'});
     }
-    // Priority 3: Fallback to Mifflin-St Jeor
+    t.bmrEq=eq;
+    if(eq==='cunningham'){
+      bmr=500+22*lbmKg;
+      t.bmrMethod='Cunningham';
+      t.ffmUsed=+lbmKg.toFixed(1); t.ffmSrc=lbmSrc;
+    } else if(eq==='katch'){
+      bmr=370+21.6*lbmKg;
+      t.bmrMethod='Katch-McArdle';
+      t.ffmUsed=+lbmKg.toFixed(1); t.ffmSrc=lbmSrc;
+    }
+    // Mifflin-St Jeor
     else {
       // Mifflin-St Jeor (default) — σε εγκυμοσύνη χρησιμοποιούμε το βάρος προ εγκυμοσύνης όταν υπάρχει
       // (το BMR εξίσωσης δεν είναι επικυρωμένο πάνω σε εγκυμονούσα φυσιολογία με το τρέχον βάρος·
       // η επιπλέον ενεργειακή ανάγκη προστίθεται ξεχωριστά παρακάτω μέσω pregAdd, βάσει IOM/DRI ανά τρίμηνο)
-      var bmrW=(c.pregnant&&c.prePregnancyWeight>0)?c.prePregnancyWeight:c.weight;
       // Guard: while the dietitian is still typing, weight/height/age can be undefined/null.
       // Raw Mifflin then yields NaN (missing field) or a silent over-estimate (null age → 0).
       // Flag the result as incomplete so the live editor preview can show "—", and compute
@@ -247,7 +270,7 @@ function calcTDEE(c){
   // Calculate EA using actual exercise (now works with or without MET)
   if(lbmForEA>0)ea=+((target-exerciseKcal)/lbmForEA).toFixed(1);
   // VALIDATION WARNINGS
-  var warnings=[];
+  var warnings=bmrWarnings.slice();
   if(hasDoubleCountingRisk){
     warnings.push({type:'alert',msg:'⚠️ Double Counting Risk: Χρησιμοποιείτε ΑΜΦΟΤΕΡΑ Activity Factor (×'+totalMultiplier+') ΚΑΙ MET activities. Αυτό μπορεί να υπερεκτιμήσει τον TDEE κατά 300-500 kcal. Πρόταση: Θέστε Activity="Sedentary" (1.2) όταν χρησιμοποιείτε MET.'});
   }
@@ -345,6 +368,7 @@ function calcTDEE(c){
     goalDelta:goalDelta,kcalFloor:bmrFloor,
     protGperKg:protGperKg,ea:ea,lbmForEA:lbmForEA,warnings:warnings,
     bmrMethod:t.bmrMethod||'Mifflin-St Jeor',ffmUsed:t.ffmUsed||null,usedRMR:t.usedRMR||false,
+    bmrEq:t.bmrEq||null,bmrReason:t.bmrReason||'',ffmSrc:t.ffmSrc||'',bmrWarnings:bmrWarnings,
     incomplete:!!t.incomplete};
 }
 // Minimum grams a food may be scaled down to.

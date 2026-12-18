@@ -497,7 +497,7 @@ function poTargetsBannerHtml(c){
   if(sn&&sn.bmr&&curB&&curB!==sn.bmr){
     var nm=function(s){return s.replace(/\s*\(.*\)\s*$/,'');};
     info2='<div class="po-tgt-row po-tgt-info">ℹ️ <b>Ο μεταβολισμός υπολογίζεται πλέον με '+esc(nm(curB))+'</b> αντί για '+esc(nm(sn.bmr))
-      +(/Katch/.test(curB)&&!/Katch/.test(sn.bmr)?' (από την άλιπη μάζα της μέτρησης με δερματοπτυχόμετρο). Γι\'αυτό οι θερμίδες μπορεί να ανέβουν ακόμα κι αν έπεσε το βάρος.':'.')+'</div>';
+      +(/Katch|Cunningham/.test(curB)&&!/Katch|Cunningham/.test(sn.bmr)?' (από την άλιπη μάζα της μέτρησης με δερματοπτυχόμετρο). Γι\'αυτό οι θερμίδες μπορεί να ανέβουν ακόμα κι αν έπεσε το βάρος.':'.')+'</div>';
   }
   return '<div id="po-tgt-banner" class="po-tgt-banner">'
     +'<div class="po-tgt-txt"><div class="po-tgt-title">⚠️ Οι στόχοι άλλαξαν'+why+' · οι ποσότητες του πλάνου δεν άλλαξαν</div>'+lines+info2+'</div>'

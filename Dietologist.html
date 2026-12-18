@@ -11,7 +11,7 @@
      and Chromium logs a console error for it, which trips tests/smoke_test.py. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://vqmzrmotdqqoswlgfgrn.supabase.co wss://vqmzrmotdqqoswlgfgrn.supabase.co; object-src 'none'; base-uri 'none'">
 <!-- 🔄 Έκδοση: τα ?v=… και το fyh-build τα γράφει το scripts/stamp-version.py (τρέξ' το πριν από κάθε commit). -->
-<meta name="fyh-build" content="50d6601e42fe">
+<meta name="fyh-build" content="7365caa26d67">
 <script src="js/version-check.js?v=4b664cc38a"></script>
 <!-- ☁️ CLOUD (Supabase) — αποθήκευση στο cloud + login -->
 <!-- Self-hosted (vendor/) — pinned @supabase/supabase-js 2.113.0, no CDN / no SRI needed -->
@@ -355,7 +355,7 @@ setTimeout(function(){
 <script defer src="js/lib/helpers.js?v=4b83ef0db4"></script>
 <script defer src="js/lib/food-resolve.js?v=e72652f5e9"></script>
 <!-- calc/* — pure energy & scaling calc (depend on data/* + lib/helpers.js) -->
-<script defer src="js/calc/plan-energy.js?v=b2097ccadf"></script>
+<script defer src="js/calc/plan-energy.js?v=0f32ae091f"></script>
 <!-- calc/macros-recalc — micronutrient targets + the cascade-recalc engine
      (getMicronutrientTargets, onClientChange, recalculateMacros …). Zero load-time
      code; renderMain/genPlan/makeDayTgtDefaults refs resolve at call time. -->
@@ -365,7 +365,7 @@ setTimeout(function(){
 <script defer src="js/calc/micronutrients.js?v=67408a9c0e"></script>
 <!-- calc/portion-optimizer — «⚖️ Προσαρμογή ποσοτήτων»: grams-only fit to the day macro targets.
      Zero load-time code; UI deps (getC, renderWeekTable, getDayTgtEff…) resolve at call time. -->
-<script defer src="js/calc/portion-optimizer.js?v=37eb4b963f"></script>
+<script defer src="js/calc/portion-optimizer.js?v=472206b1ed"></script>
 <!-- core/* — state persistence: storage, debounced save, tab-lock, backup, auto-save -->
 <script defer src="js/core/persistence.js?v=868943167f"></script>
 <!-- core/templates — load-time DEFAULT_TMPLS normalisation + TMPLS + TRACKING_DATA
@@ -373,7 +373,7 @@ setTimeout(function(){
 <script defer src="js/core/templates.js?v=4f045a551d"></script>
 <!-- core/state — client roster/selection (clients/curId/getC), CRUD, JSON_CACHE,
      TOUCH_HANDLERS/MOBILE_VIEWPORT, field validation, toggleSidebar -->
-<script defer src="js/core/state.js?v=3d6e977b4e"></script>
+<script defer src="js/core/state.js?v=8d69c5aa48"></script>
 <!-- client-list/waiting — ⏳ «Σε αναμονή» ανά πελάτη (c.waitItems): παράθυρο, υπενθύμιση,
      κάρτα Αρχικής/λωρίδα πελάτη/ετικέτα λίστας. Πριν το roster-ui: το renderSB το διαβάζει. -->
 <script defer src="js/client-list/waiting.js?v=766c596683"></script>
@@ -401,8 +401,8 @@ setTimeout(function(){
 <script defer src="js/client-editor/tracker.js?v=61237a262c"></script>
 <script defer src="js/client-editor/tracker-results.js?v=87cdd456e0"></script>
 <script defer src="js/client-editor/day-targets.js?v=8dd710bd2b"></script>
-<script defer src="js/client-editor/form-controls.js?v=29ccf01146"></script>
-<script defer src="js/client-editor/render-main.js?v=9d4ffeb206"></script>
+<script defer src="js/client-editor/form-controls.js?v=a71cd09372"></script>
+<script defer src="js/client-editor/render-main.js?v=9d8023a901"></script>
 <!-- client-editor/overview — the "📇 Επισκόπηση" client sub-tab: read-only status
      header + chronological history feed + right rail, all recomputed from c.* and the
      window.Cloud portal caches on each open. selectClient() lands here. -->
@@ -453,7 +453,7 @@ setTimeout(function(){
 <script defer src="js/plan-gen/food-lib-favorites.js?v=f11fba7658"></script>
 <!-- reports/* — plan & body-comp exports (PDF/Word/GDocs), backup I/O. Pure fns,
      no load-time code; refs resolve at click time. -->
-<script defer src="js/reports/exports.js?v=230b84ded5"></script>
+<script defer src="js/reports/exports.js?v=3c352a2567"></script>
 <script defer src="js/reports/targets-sheet.js?v=dffe24a58d"></script>
 <script defer src="js/reports/mix-export.js?v=f34c2d6671"></script>
 <script defer src="js/reports/kitchen-link.js?v=9fbb1a3873"></script>
