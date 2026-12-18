@@ -74,3 +74,8 @@ update.sh
 # System overview / architecture map (2026-12-17): local reference only —
 # describes tables, RPCs and link/token design, so never publish it.
 docs/SYSTEM_OVERVIEW.md
+
+# Protocol review H1-H6 (2026-12-18): internal changelog / deploy / open items — not public
+docs/CHANGELOG_H1-H6.md
+docs/DEPLOY_H1-H6.md
+docs/OPEN_ITEMS_after_H6.md
