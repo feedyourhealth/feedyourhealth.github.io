@@ -5,7 +5,7 @@ H-1  Word (.rtf) + Google Docs (.docx) supplements = same rules as PDF/link (cli
      hidden, a manual creatine without training timing), hormone boosters never recommended, caffeine EFSA caps,
      doses in g/mg, certified-products note for athletes, no internal labels.
 H-2  Link check-in: renal client without nephrologist value → p_water_goal 0 (column is integer NOT NULL default 0).
-M-1  Renal + <18 → no automatic protein change + «ανήλικος με νεφρική επιβάρυνση — απαιτείται νεφρολόγος».
+M-1  Renal + <18 → no automatic protein OR sodium change + «ανήλικος με νεφρική επιβάρυνση — απαιτείται νεφρολόγος».
 M-2  Missing age = adult (H4 adjusted weight still applies) + «Λείπει ημερομηνία γέννησης»; missing height warning.
 M-3  Pregnancy / lactation: range lower bound = 1.1 / 1.3; the preset default is not flagged «εκτός εύρους».
 M-3a Cached start: the client is rendered and save() runs BEFORE the cloud load finishes → the protein migration
@@ -176,6 +176,15 @@ try:
         check(t['src'] == 'preset' and t['p'] == 77, f"protein stays on the swimming preset 1.4 × 55 = 77 g ({t['p']} g, {t['src']})")
         check(any('Ανήλικος με νεφρική επιβάρυνση — απαιτείται νεφρολόγος' in w for w in t['w']), 'warning «ανήλικος με νεφρική επιβάρυνση — απαιτείται νεφρολόγος»')
         check(not any('1.3 g/kg' in w for w in t['w']), 'no adult >1.3 g/kg renal alert for a minor')
+        na = J('(function(){var L=getProtocolNutrientLimits(clients.find(x=>x.id==="rm"));return L?L.na:null;})()')
+        check(na is None, f"renal minor: no automatic sodium limit either (salt-wasting possible) ({na})")
+        check(any('πρωτεΐνης ή νατρίου' in w for w in t['w']), 'warning names protein AND sodium')
+        J('selectClient("rm"); renderMain(); swTab(1); var _b=document.getElementById("sec-macros-body"); if(!_b||_b.style.display==="none")toggleSec("macros");')
+        pg.wait_for_timeout(400)
+        mac = J('document.getElementById("sec-macros").innerText')
+        check('χωρίς αυτόματο όριο' in mac and '2.000 mg' not in mac, 'renal box (minor): sodium «χωρίς αυτόματο όριο», no 2.000 mg')
+        na1 = J('getProtocolNutrientLimits(clients.find(x=>x.id==="r1")).na')
+        check(na1 == 2000, f"adult renal: sodium <2000 mg unchanged ({na1})")
         t = T('r1')
         check(t['p'] == 87 and t['src'] == 'renal', f"adult renal unchanged: 0.8 × 108.9 = 87 g ({t['p']}, {t['src']})")
 

@@ -705,7 +705,7 @@ var MEDICAL_PROTOCOLS = {
     },
     foodReplacements: {},
     supplements: [],
-    notes: 'Πρωτεΐνη: προεπιλογή 0,8 g/kg βάρους αναφοράς (KDIGO 2024, ΧΝΝ G3–G5)· αλλάζει χειροκίνητα σύμφωνα με τον νεφρολόγο· ποτέ πάνω από 1,3 g/kg χωρίς έγκριση. Νάτριο <2.000 mg/ημέρα. Ενυδάτωση: χωρίς αυτόματο στόχο — σύμφωνα με τον νεφρολόγο. Κάλιο και φώσφορος: περιορισμός μόνο αν το ζητήσει ο νεφρολόγος (eGFR <45 ή υψηλά επίπεδα). Κρεατίνη και πρωτεΐνη σε σκόνη: μόνο με έγκριση νεφρολόγου. Σε εγκυμοσύνη/θηλασμό: καμία αυτόματη αλλαγή — απαιτείται νεφρολόγος/μαιευτήρας.',
+    notes: 'Πρωτεΐνη: προεπιλογή 0,8 g/kg βάρους αναφοράς (KDIGO 2024, ΧΝΝ G3–G5)· αλλάζει χειροκίνητα σύμφωνα με τον νεφρολόγο· ποτέ πάνω από 1,3 g/kg χωρίς έγκριση. Νάτριο <2.000 mg/ημέρα. Ενυδάτωση: χωρίς αυτόματο στόχο — σύμφωνα με τον νεφρολόγο. Κάλιο και φώσφορος: περιορισμός μόνο αν το ζητήσει ο νεφρολόγος (eGFR <45 ή υψηλά επίπεδα). Κρεατίνη και πρωτεΐνη σε σκόνη: μόνο με έγκριση νεφρολόγου. Σε εγκυμοσύνη/θηλασμό: καμία αυτόματη αλλαγή — απαιτείται νεφρολόγος/μαιευτήρας. Κάτω των 18: καμία αυτόματη αλλαγή πρωτεΐνης ή νατρίου — απαιτείται νεφρολόγος.',
     sources: [
       { name: 'KDIGO 2024 Clinical Practice Guideline for the Evaluation and Management of CKD (Kidney Int 2024;105(4S))', url: 'https://kdigo.org/guidelines/ckd-evaluation-and-management/', official: true }
     ]
@@ -1150,9 +1150,12 @@ function getProtocolFiberTarget(client) {
 function getProtocolNutrientLimits(client) {
   var o = {na: null, naNames: [], sfPct: null, sfNames: []};
   var repro = !!(client && (client.pregnant || client.lactating));
+  // Review 2026-12-18: <18 με νεφρικό → ούτε αυτόματο όριο νατρίου (η παιδική ΧΝΝ μπορεί να έχει απώλεια
+  // αλατιού· το νάτριο το ορίζει ο νεφρολόγος) — ίδιο με την πρωτεΐνη (clientProteinInfo).
+  var minor = isMinorClient(client);
   getActiveProtocols(client).forEach(function(protocol) {
-    // H5: νεφρικό σε εγκυμοσύνη/θηλασμό → καμία αυτόματη αλλαγή νατρίου (απαιτείται νεφρολόγος/μαιευτήρας)
-    if (repro && protocol === MEDICAL_PROTOCOLS.renal) return;
+    // H5: νεφρικό σε εγκυμοσύνη/θηλασμό ή ανήλικο → καμία αυτόματη αλλαγή νατρίου (απαιτείται νεφρολόγος)
+    if ((repro || minor) && protocol === MEDICAL_PROTOCOLS.renal) return;
     var r = protocol.restrictions || {}, nm = protocol.icon + ' ' + protocol.name.replace(/\s*\(.*$/, '');
     if (r.maxSodium) { o.na = o.na == null ? r.maxSodium : Math.min(o.na, r.maxSodium); o.naNames.push(nm); }
     if (r.maxSaturatedFatPercentage) { o.sfPct = o.sfPct == null ? r.maxSaturatedFatPercentage : Math.min(o.sfPct, r.maxSaturatedFatPercentage); o.sfNames.push(nm); }

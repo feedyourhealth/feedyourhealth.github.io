@@ -1212,8 +1212,8 @@ function buildMacroDistributionHtml(c,t){
     var _renRepro=!!(c.pregnant||c.lactating);
     var _rsw=(typeof getRenalSuppWarning==='function')?getRenalSuppWarning(c):null;
     html+='<div class="renal-box" style="background:#FFF8E1;border-left:4px solid #F9A825;border-radius:6px;padding:8px 10px;margin:4px 0 8px;font-size:12px;color:#5d4037;line-height:1.6">'
-      +'<b>🫘 Νεφρική επιβάρυνση</b>'+(t.pRenalMinor?' — <b style="color:#c62828">ανήλικος: καμία αυτόματη αλλαγή πρωτεΐνης, απαιτείται νεφρολόγος (στην παιδική ΧΝΝ η πρωτεΐνη δεν περιορίζεται)</b>':'')+(_renRepro?' — <b style="color:#c62828">'+(c.pregnant?'εγκυμοσύνη':'θηλασμός')+': καμία αυτόματη αλλαγή πρωτεΐνης/νατρίου, απαιτείται νεφρολόγος/μαιευτήρας</b>':'')
-      +'<br>🧂 Νάτριο: '+(_renRepro?'χωρίς αυτόματο όριο':'<b>&lt;2.000 mg/ημέρα</b> (KDIGO 2024)')
+      +'<b>🫘 Νεφρική επιβάρυνση</b>'+(t.pRenalMinor?' — <b style="color:#c62828">ανήλικος: καμία αυτόματη αλλαγή πρωτεΐνης ή νατρίου, απαιτείται νεφρολόγος</b>':'')+(_renRepro?' — <b style="color:#c62828">'+(c.pregnant?'εγκυμοσύνη':'θηλασμός')+': καμία αυτόματη αλλαγή πρωτεΐνης/νατρίου, απαιτείται νεφρολόγος/μαιευτήρας</b>':'')
+      +'<br>🧂 Νάτριο: '+((_renRepro||t.pRenalMinor)?'χωρίς αυτόματο όριο — σύμφωνα με τον νεφρολόγο':'<b>&lt;2.000 mg/ημέρα</b> (KDIGO 2024)')
       +'<br>💧 Ενυδάτωση: <input id="inp-hyd-nephro" type="number" min="500" max="5000" step="50" placeholder="ml" value="'+(c.hydNephroMl>0?c.hydNephroMl:'')+'" onchange="setHydNephroMl(this.value)" style="width:72px;padding:2px 4px;font-size:12px"> ml/ημέρα — '+esc(t.hydNote||'σύμφωνα με τον νεφρολόγο')+(c.hydNephroMl>0?'':' · χωρίς αυτόματο στόχο')
       +'<br>🍌 Κάλιο / φώσφορος: περιορισμός μόνο αν το ζητήσει ο νεφρολόγος (eGFR &lt;45 ή υψηλά επίπεδα)'
       +(_rsw?'<br><b style="color:#c62828">'+esc(_rsw.msg)+'</b>':'<br>💊 Κρεατίνη / πρωτεΐνη σε σκόνη: μόνο με έγκριση νεφρολόγου')
