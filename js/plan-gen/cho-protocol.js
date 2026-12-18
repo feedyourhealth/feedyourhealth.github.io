@@ -169,7 +169,7 @@ var CHO_SPORT_CATEGORY = {
    2. LOAD_BANDS — maps the day's MET exercise load onto a position (0..1) inside
    the sport's g/kg range.
 
-   `loadPerKg` = calcMETkcal().byDay[d] / bodyweight. For a non-pregnant client
+   `loadPerKg` = calcMETkcal().byDayGross[d] / bodyweight (GROSS kcal, H1). For a non-pregnant client
    the weight cancels out, so it reduces to  MET × minutes × 0.0175  ≈  MET-hours
    of training that day. The thresholds below are therefore read as MET-hours:
      ≤3    ≤~30 min easy / skill work
@@ -298,9 +298,10 @@ function choSessionStart(c, d, isMatchDay){
 // day (caller then applies no periodisation scaling). Pure.
 function choKeySessionIndex(c, t){
   if(!c) return -1;
-  var byDay = (t && t.byDay && t.byDay.length === 7)
-    ? t.byDay
-    : (typeof calcMETkcal === 'function' ? (calcMETkcal(c).byDay || null) : null);
+  // H1: το φορτίο προπόνησης μένει σε ΜΙΚΤΕΣ kcal (LOAD_BANDS ορισμένα σε MET-ώρες).
+  var byDay = (t && t.byDayGross && t.byDayGross.length === 7)
+    ? t.byDayGross
+    : (typeof calcMETkcal === 'function' ? (calcMETkcal(c).byDayGross || null) : null);
   var wBasis = (c.pregnant && c.prePregnancyWeight > 0) ? c.prePregnancyWeight : (c.weight || 0);
   var man = normalizeIntensityByDay(c.trainIntensityByDay);
   var trainDays = c.trainDays || [], matchDays = c.matchDays || [];
@@ -549,10 +550,11 @@ function computeCHOTargets(c, t, dayIdx){
   if(!wBasis) return null;
 
   // MET exercise load for the day — the PRIMARY intensity signal.
-  // t.byDay is already calcMETkcal(c).byDay (plan-energy.js:295); recompute only if absent.
-  var byDay = (t.byDay && t.byDay.length === 7)
-    ? t.byDay
-    : (typeof calcMETkcal === 'function' ? (calcMETkcal(c).byDay || [0,0,0,0,0,0,0]) : [0,0,0,0,0,0,0]);
+  // H1 (2026-12-18): ΜΙΚΤΕΣ kcal (t.byDayGross), όχι οι καθαρές t.byDay — τα LOAD_BANDS είναι
+  // βαθμονομημένα σε MET-ώρες (MET × λεπτά × 0.0175), που είναι μικτό μέγεθος. Recompute only if absent.
+  var byDay = (t.byDayGross && t.byDayGross.length === 7)
+    ? t.byDayGross
+    : (typeof calcMETkcal === 'function' ? (calcMETkcal(c).byDayGross || [0,0,0,0,0,0,0]) : [0,0,0,0,0,0,0]);
   var metKcalDay = byDay[d] || 0;
 
   var trainDays = c.trainDays || [];
@@ -650,7 +652,7 @@ function computeCHOTargets(c, t, dayIdx){
   // ── weekly periodisation (improvement #1) — scale the daily total by the week's
   //    phase + whether this is the week's key session. Never touches pre/during/post. ──
   var weekPhase = (CHO_WEEK_PHASES.indexOf(cp.weekPhase) !== -1) ? cp.weekPhase : 'build';
-  var keyIdx = choKeySessionIndex(c, (t && t.byDay && t.byDay.length === 7) ? t : { byDay: byDay });
+  var keyIdx = choKeySessionIndex(c, (t && t.byDayGross && t.byDayGross.length === 7) ? t : { byDayGross: byDay });
   var periodiseOn = (keyIdx !== -1);
   // every match day and every explicitly 'race'-tagged day fuels like a key session
   var isKeySession = periodiseOn && (keyIdx === d || isMatchDay || manualTag === 'race');

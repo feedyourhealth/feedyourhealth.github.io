@@ -5,14 +5,25 @@
 // Depends on js/data/* and js/lib/helpers.js (getPregTrimester, snapWholeG) — both load earlier.
 // calcTDEE calls calcMETkcal; scalePlan calls minScaleG/scaledG/clampRatio — all in this file, defined first.
 
-function calcMETkcal(c){
-  // Returns weekly, daily avg, perTrainDay, and byDay[0..6] exercise kcal
-  // Formula: kcal/session = MET × 3.5 × weight(kg) / 200 × duration(min)
-  if(!c.metActivities||!c.metActivities.length)return{weekly:0,daily:0,perTrainDay:0,byDay:[0,0,0,0,0,0,0]};
+// H1 (protocol review 2026-12-18) — καθαρές θερμίδες άσκησης.
+// Ainsworth 2011 / Herrmann 2024 (Compendium): μικτές kcal = MET × 3.5 × kg / 200 × λεπτά.
+// Byrne 2005 (J Appl Physiol 99:1112): οι μικτές περιλαμβάνουν την κατανάλωση ηρεμίας της διάρκειας,
+// που μετριέται ήδη στο BMR×1.2 → αφαιρούμε το ΠΡΑΓΜΑΤΙΚΟ BMR του πελάτη (bmr/1440 ανά λεπτό), όχι
+// το «1 MET» (3.5 ml/kg/min υπερεκτιμά την ηρεμία στην παχυσαρκία). Χωρίς BMR → fallback 1 MET.
+function metSessionKcal(ma,kg,bmr){
+  var gross=(+ma.met||0)*3.5*kg/200*(+ma.mins||0);
+  var restPerMin=bmr>0?bmr/1440:kg*3.5/200;
+  return {gross:gross, net:Math.max(0,gross-restPerMin*(+ma.mins||0))};
+}
+function calcMETkcal(c,bmr){
+  // Returns weekly, daily avg, perTrainDay, byDay[0..6] — ΚΑΘΑΡΕΣ kcal (για ενέργεια/TDEE/EA) —
+  // και byDayGross[0..6] — μικτές kcal (για το φορτίο υδατανθράκων, LOAD_BANDS σε MET-ώρες).
+  if(!c.metActivities||!c.metActivities.length)return{weekly:0,daily:0,perTrainDay:0,byDay:[0,0,0,0,0,0,0],byDayGross:[0,0,0,0,0,0,0]};
   var weekly=0;
   var byDay=[0,0,0,0,0,0,0];
+  var byDayGross=[0,0,0,0,0,0,0];
   c.metActivities.forEach(function(ma){
-    var kcalSess=ma.met*3.5*(c.weight||80)/200*ma.mins;
+    var k=metSessionKcal(ma,c.weight||80,bmr);
     // New format: ma.days = [0,2,4] specific day indices
     // Old format: ma.daysPerWeek = number (backward compat)
     var dList=ma.days;
@@ -24,12 +35,13 @@ function calcMETkcal(c){
       for(var i=0;i<7&&dList.length<n;i++){if(td[i])dList.push(i);}
       if(!dList.length){for(var i=0;i<n&&i<7;i++)dList.push(i);}
     }
-    dList.forEach(function(d){byDay[d]+=kcalSess;weekly+=kcalSess;});
+    dList.forEach(function(d){byDay[d]+=k.net;byDayGross[d]+=k.gross;weekly+=k.net;});
   });
   var numTrainDays=(c.trainDays||[]).filter(function(x){return x;}).length;
   var perTrainDay=numTrainDays>0?Math.round(weekly/numTrainDays):Math.round(weekly/7);
   return{weekly:Math.round(weekly),daily:Math.round(weekly/7),perTrainDay:perTrainDay,
-    byDay:byDay.map(function(k){return Math.round(k);})};
+    byDay:byDay.map(function(k){return Math.round(k);}),
+    byDayGross:byDayGross.map(function(k){return Math.round(k);})};
 }
 // Κατώτατος ημερήσιος θερμιδικός στόχος σε εγκυμοσύνη/θηλασμό (2026-10-14) — ποτέ κάτω από αυτό,
 // ακόμα κι αν ο διαιτολόγος κρατήσει στόχο απώλειας.
@@ -137,7 +149,7 @@ function calcTDEE(c){
   var reproAdd=pregAdd+lactAdd;
 
   var tdee;
-  var metKcal=calcMETkcal(c);
+  var metKcal=calcMETkcal(c,bmr); // H1: καθαρές kcal με το BMR του πλάνου (RMR / Schofield / εξίσωση)
   var usedMET=c.metActivities&&c.metActivities.length>0;
   var neat=Math.round(bmr*1.2);// NEAT = BMR × 1.2 (basic daily movement)
   var exerciseKcal=metKcal.daily;// Exercise from MET or estimated
@@ -327,7 +339,7 @@ function calcTDEE(c){
     pPct:Math.round(pPct*100),fPct:Math.round(fPct*100),cPct:Math.round(cPct*100),
     hydBase:baseHydration,hydTrain:trainHydration,
     exerciseDaily:exerciseKcal,exerciseWeekly:metKcal.weekly,
-    perTrainDay:metKcal.perTrainDay,byDay:metKcal.byDay,usedMET:usedMET,
+    perTrainDay:metKcal.perTrainDay,byDay:metKcal.byDay,byDayGross:metKcal.byDayGross,usedMET:usedMET,
     isMinor:isMinor,growthAdd:growthAdd,neat:neat,
     pregTrimester:pregTri,pregAdd:pregAdd,lactAdd:lactAdd,lactInfo:lactInfo,
     goalDelta:goalDelta,kcalFloor:bmrFloor,

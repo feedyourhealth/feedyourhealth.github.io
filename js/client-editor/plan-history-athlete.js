@@ -61,7 +61,7 @@ function phaSnapshot(c){
     });
     var cho=null;
     if(typeof computeCHOTargets==='function'){try{var r=computeCHOTargets(c,t,d);cho=(r&&r.dailyCHO)?r.dailyCHO.gPerKg:null;}catch(e){}}
-    days.push({t:!!((c.trainDays||[])[d]||(t.byDay&&t.byDay[d]>0)),m:!!((c.matchDays||[])[d]),l:load.indexOf(d)>=0,act:acts.join(', '),cho:cho});
+    days.push({t:!!((c.trainDays||[])[d]||(t.byDayGross&&t.byDayGross[d]>0)),m:!!((c.matchDays||[])[d]),l:load.indexOf(d)>=0,act:acts.join(', '),cho:cho});
   }
   return {sport:c.sport||null,ea:t.ea!=null?t.ea:null,exDaily:t.exerciseDaily||0,exWeekly:t.exerciseWeekly||0,ffm:t.lbmForEA||null,days:days};
 }

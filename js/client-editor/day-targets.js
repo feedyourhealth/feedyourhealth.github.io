@@ -690,7 +690,8 @@ function buildMetHtml(c,t){
     var dayKcal=0;
     var boxes=idxs.map(function(i){
       var ma=acts[i];
-      var kcalSess=Math.round(ma.met*3.5*(c.weight||80)/200*ma.mins);
+      // H1: καθαρές kcal (μείον ηρεμία, Byrne 2005) — ίδια τιμή με αυτή που μπαίνει στο TDEE
+      var kcalSess=Math.round(metSessionKcal(ma,c.weight||80,t&&t.bmr).net);
       dayKcal+=kcalSess;
       return '<div class="met-sess'+(_metBoxEditing(i,d,editIdx)?' met-item-editing':'')+'" data-i="'+i+'" data-d="'+d+'" onclick="editMetActivity('+i+','+d+')" onpointerdown="metSessPointerDown(event,'+i+','+d+')" title="Κλικ για επεξεργασία · σύρε σε άλλη μέρα για αντιγραφή (Shift = μετακίνηση)">'
         +'<div class="met-sess-acts">'
@@ -716,7 +717,7 @@ function buildMetHtml(c,t){
   var totalStr='';
   if(useMET){
     totalStr='<div class="met-total">'
-      +'<span>📊 Σύνολο άσκησης: <b>'+t.exerciseWeekly+' kcal/εβδ.</b> · <b>~'+t.exerciseDaily+' kcal/ημέρα</b></span>'
+      +'<span>📊 Σύνολο άσκησης (καθαρές, μείον ηρεμία): <b>'+t.exerciseWeekly+' kcal/εβδ.</b> · <b>~'+t.exerciseDaily+' kcal/ημέρα</b></span>'
       +'<span class="met-note">TDEE = BMR×1.2 (NEAT) + άσκηση MET</span>'
       +'</div>';
   }
