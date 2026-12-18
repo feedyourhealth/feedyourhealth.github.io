@@ -11,7 +11,7 @@
      and Chromium logs a console error for it, which trips tests/smoke_test.py. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://vqmzrmotdqqoswlgfgrn.supabase.co wss://vqmzrmotdqqoswlgfgrn.supabase.co; object-src 'none'; base-uri 'none'">
 <!-- 🔄 Έκδοση: τα ?v=… και το fyh-build τα γράφει το scripts/stamp-version.py (τρέξ' το πριν από κάθε commit). -->
-<meta name="fyh-build" content="2272237266eb">
+<meta name="fyh-build" content="2489e3dd80ca">
 <script src="js/version-check.js?v=4b664cc38a"></script>
 <!-- ☁️ CLOUD (Supabase) — αποθήκευση στο cloud + login -->
 <!-- Self-hosted (vendor/) — pinned @supabase/supabase-js 2.113.0, no CDN / no SRI needed -->
@@ -355,7 +355,7 @@ setTimeout(function(){
 <script defer src="js/lib/helpers.js?v=4b83ef0db4"></script>
 <script defer src="js/lib/food-resolve.js?v=e72652f5e9"></script>
 <!-- calc/* — pure energy & scaling calc (depend on data/* + lib/helpers.js) -->
-<script defer src="js/calc/plan-energy.js?v=472de839b4"></script>
+<script defer src="js/calc/plan-energy.js?v=ec01ea6acc"></script>
 <!-- calc/macros-recalc — micronutrient targets + the cascade-recalc engine
      (getMicronutrientTargets, onClientChange, recalculateMacros …). Zero load-time
      code; renderMain/genPlan/makeDayTgtDefaults refs resolve at call time. -->
@@ -373,7 +373,7 @@ setTimeout(function(){
 <script defer src="js/core/templates.js?v=4f045a551d"></script>
 <!-- core/state — client roster/selection (clients/curId/getC), CRUD, JSON_CACHE,
      TOUCH_HANDLERS/MOBILE_VIEWPORT, field validation, toggleSidebar -->
-<script defer src="js/core/state.js?v=53ae65ccc8"></script>
+<script defer src="js/core/state.js?v=41c1ca6729"></script>
 <!-- client-list/waiting — ⏳ «Σε αναμονή» ανά πελάτη (c.waitItems): παράθυρο, υπενθύμιση,
      κάρτα Αρχικής/λωρίδα πελάτη/ετικέτα λίστας. Πριν το roster-ui: το renderSB το διαβάζει. -->
 <script defer src="js/client-list/waiting.js?v=766c596683"></script>
@@ -400,8 +400,8 @@ setTimeout(function(){
      that file's parse-time client-load IIFE). -->
 <script defer src="js/client-editor/tracker.js?v=61237a262c"></script>
 <script defer src="js/client-editor/tracker-results.js?v=87cdd456e0"></script>
-<script defer src="js/client-editor/day-targets.js?v=28beccb894"></script>
-<script defer src="js/client-editor/form-controls.js?v=371b2c8ebc"></script>
+<script defer src="js/client-editor/day-targets.js?v=4e12c3db61"></script>
+<script defer src="js/client-editor/form-controls.js?v=58e5e978aa"></script>
 <script defer src="js/client-editor/render-main.js?v=573994f5d9"></script>
 <!-- client-editor/overview — the "📇 Επισκόπηση" client sub-tab: read-only status
      header + chronological history feed + right rail, all recomputed from c.* and the

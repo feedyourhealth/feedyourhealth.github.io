@@ -113,6 +113,13 @@ function setProteinGkg(val){
   save();
   onClientChange();
 }
+// H4: βάρος αναφοράς πρωτεΐνης σε ΔΜΣ ≥30 — 'adjusted' (Devine IBW + 0.4×περίσσεια, προεπιλογή) ή 'bmi30'
+function setProtRefMode(v){
+  var c=getC();if(!c)return;
+  c.protRefMode=(v==='bmi30'||v==='actual')?v:'adjusted';
+  save();
+  onClientChange();
+}
 // Λίπος % θερμίδων (ελάχιστο 20% — Η3· το calcTDEE εφαρμόζει και 0.5 g/kg)
 function setFatPct(val){
   var c=getC();if(!c)return;

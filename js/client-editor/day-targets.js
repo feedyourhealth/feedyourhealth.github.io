@@ -1199,6 +1199,22 @@ function buildMacroDistributionHtml(c,t){
     +(t.pRange?' · εύρος '+esc(t.pRange.label)+': '+_rangeStr(t.pRange):'')
     +(srcLbl?' · '+esc(srcLbl):'')+'</span>'
     +'</div>';
+  // H4: ΔΜΣ ≥30 (ενήλικες) → η πρωτεΐνη υπολογίζεται σε προσαρμοσμένο βάρος ή βάρος ΔΜΣ 30, όχι στο πραγματικό
+  if(t.pRefObese){
+    html+='<div class="macro-custom-row" style="font-size:12px;color:#5b6b67">'
+      +'<label>Βάρος αναφοράς πρωτεΐνης</label>'
+      +'<select id="inp-prot-ref" class="macro-custom-inp" style="width:auto" onchange="setProtRefMode(this.value)">'
+      +'<option value="adjusted"'+(t.pRefMode==='adjusted'?' selected':'')+'>Προσαρμοσμένο (Devine IBW + 0,4 × περίσσεια)</option>'
+      +'<option value="bmi30"'+(t.pRefMode==='bmi30'?' selected':'')+'>Βάρος σε ΔΜΣ 30</option>'
+      +'<option value="actual"'+(t.pRefMode==='actual'?' selected':'')+'>Πραγματικό βάρος</option>'
+      +'</select>'
+      +'<span>ΔΜΣ '+String(t.pRefBmi).replace('.',',')+' · πραγματικό '+String(t.pRefActualKg).replace('.',',')+' kg'
+      +(t.pRefIbw?' · IBW '+String(t.pRefIbw).replace('.',',')+' kg':'')+' → '+String(t.pRefKg).replace('.',',')+' kg'
+      +(t.pRefAuto?' · αυτόματα':' · δική σου επιλογή')+'</span>'
+      +'</div>'
+      +'<div style="font-size:11px;color:#8a6d00;margin:-2px 0 4px">κλινική επιλογή — χωρίς ομοφωνία στη βιβλιογραφία · μόνο για την πρωτεΐνη, ποτέ για τις θερμίδες</div>'
+      +(t.pRefNote?'<div style="font-size:12px;color:#2e7d32;margin:-2px 0 6px">✓ '+esc(t.pRefNote)+'</div>':'');
+  }
   if(t.pOutOfRange){
     var nOut=(typeof proteinReviewList==='function')?proteinReviewList().length:0;
     html+='<div class="macro-prot-flag" style="margin-top:8px;padding:8px 10px;border-radius:6px;background:#fff4e5;color:#8a4b00;font-size:12px;font-weight:600">'

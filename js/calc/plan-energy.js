@@ -64,9 +64,51 @@ function clientGoalDelta(c){
 // MSSE 48:543): οι ανάγκες σε πρωτεΐνη εκφράζονται σε g/kg, όχι σε % θερμίδων — με % ένας
 // μεγαλόσωμος πελάτης παίρνει υπερβολική και ένας μικρόσωμος σε έλλειμμα ανεπαρκή.
 // Βάρος αναφοράς: πραγματικό (εγκυμοσύνη: προ εγκυμοσύνης). Το H4 θα προσθέσει το προσαρμοσμένο για BMI≥30.
+// H4 (2026-12-18): ενήλικες με ΔΜΣ ≥30 → βάρος αναφοράς πρωτεΐνης ΟΧΙ το πραγματικό:
+//   'adjusted' (προεπιλογή): Devine IBW + 0.4 × (βάρος − IBW)  (Krenitsky 2005· ASPEN/ADA πρακτική)
+//   'bmi30':                 βάρος που αντιστοιχεί σε ΔΜΣ 30 = 30 × ύψος²
+// Ανήλικοι (<18) και ΔΜΣ <30 → πραγματικό (ή προ εγκυμοσύνης). Αφορά ΜΟΝΟ την πρωτεΐνη
+// (BMR/ενέργεια, λίπος 0.5 g/kg, ενυδάτωση μένουν στο πραγματικό βάρος).
+function devineIBW(sex, heightCm){
+  var inch=heightCm/2.54;
+  return (sex==='F'?45.5:50)+2.3*(inch-60);
+}
+// ΔΜΣ ≥30 αλλά %λίπους ΚΑΤΩ από το όριο παχυσαρκίας Gallagher 2000 για ηλικία/φύλο (bf-norms.js obeseLo:
+// Α 25/28/30, Γ 39/40/42) → μυώδης, όχι παχύσαρκος· ο ΔΜΣ τον ταξινομεί λάθος. Όχι σε εγκυμοσύνη
+// (το %λίπους δεν ερμηνεύεται). ΜΟΝΟ με άθλημα: στην παχυσαρκία οι δερματοπτυχές υποεκτιμούν το %λίπους,
+// οπότε χωρίς άθλημα ΔΜΣ ≥30 → προσαρμοσμένο + Mifflin ό,τι κι αν δείχνει το %λίπους. Επιστρέφει {lean, obeseLo, bf} ή null όταν δεν υπάρχει %λίπους/ηλικία.
+function bfBelowObeseLo(c){
+  if(!c || c.pregnant || !c.sport || !(c.bf>0) || typeof bfHealthByAge!=='function') return null;
+  var g=bfHealthByAge(+c.bf, c.sex, +c.age);
+  if(!g) return null;
+  return {lean:(+c.bf)<g.obeseLo, obeseLo:g.obeseLo, bf:+c.bf};
+}
 function proteinRefWeight(c){
-  if(c && c.pregnant && c.prePregnancyWeight>0) return {kg:+c.prePregnancyWeight, basis:'προ εγκυμοσύνης'};
-  return {kg:(c&&c.weight>0)?+c.weight:0, basis:'πραγματικό'};
+  var preg=!!(c && c.pregnant && c.prePregnancyWeight>0);
+  var kg=preg?+c.prePregnancyWeight:((c&&c.weight>0)?+c.weight:0);
+  var out={kg:kg, basis:preg?'προ εγκυμοσύνης':'πραγματικό', mode:'actual', actualKg:kg, bmi:null, ibw:null, obese:false, auto:true, note:''};
+  var h=+(c&&c.height)||0, age=+(c&&c.age)||0;
+  if(!(kg>0) || !(h>0)) return out;
+  var m=h/100; out.bmi=+(kg/(m*m)).toFixed(1);
+  if(age<18 || kg/(m*m)<30) return out;
+  out.obese=true;                                   // ενήλικας με ΔΜΣ ≥30 → εμφανίζεται ο επιλογέας
+  var pp=preg?' προ εγκυμοσύνης':'';
+  var mode=c.protRefMode;
+  if(mode==='adjusted'||mode==='bmi30'||mode==='actual') out.auto=false;   // ρητή επιλογή — πάντα κερδίζει
+  else {
+    var lb=bfBelowObeseLo(c);
+    if(lb && lb.lean){ mode='actual'; out.note='ΔΜΣ ≥30 αλλά %λίπους εκτός παχυσαρκίας — πραγματικό βάρος'; }
+    else mode='adjusted';
+  }
+  if(mode==='actual'){ out.mode='actual'; return out; }
+  if(mode==='bmi30'){
+    out.kg=Math.round(30*m*m*10)/10; out.mode='bmi30'; out.basis='ΔΜΣ 30'+pp;
+  } else {
+    var ibw=devineIBW(c.sex,h);
+    out.ibw=Math.round(ibw*10)/10;
+    out.kg=Math.round((ibw+0.4*(kg-ibw))*10)/10; out.mode='adjusted'; out.basis='προσαρμοσμένο'+pp;
+  }
+  return out;
 }
 // Εύρος g/kg του preset (ή του αθλήματος) — null για «Προσαρμοσμένο». Ένα ρητό preset ≠ balanced
 // κερδίζει· αλλιώς μετρά το άθλημα· αλλιώς balanced.
@@ -156,6 +198,7 @@ function calcTDEE(c){
     var bmiNow=(hM>0&&bmrW>0)?bmrW/(hM*hM):0;
     // Ρητή επιλογή: c.formulaManual (από τον επιλογέα), ή μια μη-προεπιλεγμένη τιμή (katch/cunningham)
     // που μπορεί να προέρχεται μόνο από επιλογή — το 'mifflin' είναι η προεπιλογή κάθε νέου πελάτη.
+    var bfLean=bfBelowObeseLo(c);
     var explicit=null;
     if(c.formulaManual && ['mifflin','katch','cunningham'].indexOf(c.formula)!==-1) explicit=c.formula;
     else if(c.formula==='katch'||c.formula==='cunningham') explicit=c.formula;
@@ -167,12 +210,13 @@ function calcTDEE(c){
         bmrWarnings.push({type:'warn',msg:'⚠️ Επιλέχθηκε '+(eq==='katch'?'Katch-McArdle':'Cunningham')+' χωρίς %λίπους/άλιπη μάζα — υπολογίστηκε με Mifflin-St Jeor.'});
         eq='mifflin'; t.bmrReason='προεπιλογή (λείπει άλιπη μάζα)';
       }
-    } else if(c.sport && bmiNow>0 && bmiNow<30 && lbmKg>0){
-      eq='cunningham'; t.bmrReason='αθλητής, BMI<30, υπάρχει %λίπους';
+    } else if(c.sport && bmiNow>0 && lbmKg>0 && (bmiNow<30 || (bfLean && bfLean.lean))){
+      // ΔΜΣ ≥30 με %λίπους κάτω από το όριο παχυσαρκίας Gallagher = μυώδης αθλητής → και πάλι Cunningham
+      eq='cunningham'; t.bmrReason=bmiNow<30?'αθλητής, BMI<30, υπάρχει %λίπους':'αθλητής, BMI '+bmiNow.toFixed(1)+' αλλά %λίπους '+bfLean.bf+' < '+bfLean.obeseLo+' (Gallagher)';
     } else {
       eq='mifflin'; t.bmrReason='προεπιλογή';
     }
-    if(eq!=='mifflin' && bmiNow>30){
+    if(eq!=='mifflin' && bmiNow>30 && !(bfLean && bfLean.lean)){
       bmrWarnings.push({type:'warn',msg:'⚠️ '+(eq==='katch'?'Katch-McArdle':'Cunningham')+' με BMI '+bmiNow.toFixed(1)+': βασίζεται σε %λίπους από πτυχόμετρο, εκτός εύρους εγκυρότητας σε παχυσαρκία — προτιμήστε Mifflin-St Jeor (Frankenfield 2005).'});
     }
     t.bmrEq=eq;
@@ -398,7 +442,8 @@ function calcTDEE(c){
   // ✅ Εγκυμοσύνη: πρωτεΐνη-στόχος 1.1 g/kg (βάρος προ εγκυμοσύνης) — ACOG/IOM DRI. Δεν επιβάλλεται
   // αυτόματα (το macro% preset μένει στη διακριτική ευχέρεια της διαιτολόγου) — μόνο προειδοποίηση, ίδιο σχέδιο με τα προηγούμενα warnings.
   if(c.pregnant){
-    var pregWforProt=(c.prePregnancyWeight>0)?c.prePregnancyWeight:c.weight;
+    // H4: ίδιο βάρος αναφοράς με τον στόχο πρωτεΐνης (προ εγκυμοσύνης· προσαρμοσμένο αν ΔΜΣ ≥30)
+    var pregWforProt=pRef.kg>0?pRef.kg:((c.prePregnancyWeight>0)?c.prePregnancyWeight:c.weight);
     var pregProtGperKg=pregWforProt>0?+(protG/pregWforProt).toFixed(2):0;
     if(protG<Math.round(1.1*pregWforProt)){   // σε γραμμάρια — αποφεύγει το 70 g / 64 kg = 1.09 από στρογγυλοποίηση
       warnings.push({type:'warn',msg:'🤰 Πρωτεΐνη κάτω από τον στόχο εγκυμοσύνης: '+pregProtGperKg+'g/kg (ελάχιστο 1.1 g/kg βάρους προ εγκυμοσύνης, ACOG/IOM)'});
@@ -414,7 +459,7 @@ function calcTDEE(c){
   }
   // 🤱 Θηλασμός: πρωτεΐνη ≥1.3 g/kg (IOM RDA θηλασμού ≈ +25 g/ημ. πάνω από τη βάση)
   if(lactInfo){
-    if(c.weight>0 && protG<Math.round(1.3*c.weight)){
+    if(pRef.kg>0 && protG<Math.round(1.3*pRef.kg)){
       warnings.push({type:'warn',msg:'🤱 Πρωτεΐνη κάτω από τον στόχο θηλασμού: '+protGperKg+'g/kg (ελάχιστο 1.3 g/kg, IOM — περίπου +25 g/ημ.)'});
     }
     if(!lactInfo.dateKnown){
@@ -435,7 +480,7 @@ function calcTDEE(c){
     pregTrimester:pregTri,pregAdd:pregAdd,lactAdd:lactAdd,lactInfo:lactInfo,
     goalDelta:goalDelta,kcalFloor:bmrFloor,
     protGperKg:protGperKg,ea:ea,lbmForEA:lbmForEA,warnings:warnings,
-    pGkg:pGkgEff,pSrc:pInfo.src,pRefKg:pRef.kg,pRefBasis:pRef.basis,pRange:pRange,pOutOfRange:pOutOfRange,fatFloorG:fatFloorG,
+    pGkg:pGkgEff,pSrc:pInfo.src,pRefKg:pRef.kg,pRefBasis:pRef.basis,pRefMode:pRef.mode,pRefObese:pRef.obese,pRefAuto:pRef.auto,pRefNote:pRef.note,pRefActualKg:pRef.actualKg,pRefBmi:pRef.bmi,pRefIbw:pRef.ibw,pRange:pRange,pOutOfRange:pOutOfRange,fatFloorG:fatFloorG,
     bmrMethod:t.bmrMethod||'Mifflin-St Jeor',ffmUsed:t.ffmUsed||null,usedRMR:t.usedRMR||false,
     bmrEq:t.bmrEq||null,bmrReason:t.bmrReason||'',ffmSrc:t.ffmSrc||'',bmrWarnings:bmrWarnings,
     incomplete:!!t.incomplete};
