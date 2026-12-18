@@ -133,7 +133,12 @@ function clientProteinInfo(c){
   var repro=!!(c && (c.pregnant || c.lactating));
   // KDIGO 2024: 0.8 g/kg — εκτός αν ο διαιτολόγος έγραψε δική του τιμή· σε εγκυμοσύνη/θηλασμό καμία
   // αυτόματη αλλαγή (απαιτείται νεφρολόγος/μαιευτήρας — βλ. H5).
-  if(renal && !repro && c.protGkgSrc!=='manual') return {gkg:0.8, src:'renal', range:range};
+  // H5: το 0.8 είναι ΠΡΟΕΠΙΛΟΓΗ — τιμή που γράφτηκε ενώ ήταν ενεργό το νεφρικό (c.protGkgRenal) = οδηγία
+  // νεφρολόγου ('renal-manual')· παλιότερη χειροκίνητη τιμή (πριν το νεφρικό) ΔΕΝ υπερισχύει του 0.8.
+  if(renal && !repro){
+    if(c.protGkgSrc==='manual' && c.protGkgRenal && c.protGkg>0) return {gkg:+c.protGkg, src:'renal-manual', range:range};
+    return {gkg:0.8, src:'renal', range:range};
+  }
   if(c && c.protGkg>0) return {gkg:+c.protGkg, src:c.protGkgSrc||'migrated', range:range};
   // Προεπιλογή preset — ποτέ κάτω από το ελάχιστο εγκυμοσύνης 1.1 / θηλασμού 1.3 g/kg (IOM DRI)
   if(c && c.protGkgSrc==='preset'){
@@ -142,6 +147,26 @@ function clientProteinInfo(c){
     return {gkg:def, src:'preset', range:range};
   }
   return {gkg:null, src:'legacy', range:range};
+}
+// H5 (2026-12-18): στόχος ενυδάτωσης — ΜΟΝΗ πηγή για οθόνη, PDF, Word και link πελάτη.
+// {ml, trainMl, auto, note, renal}. Βάρος×35 ml (+700 θηλασμός)· προπόνηση +500 ml/ώρα (μέγιστη ώρα
+// προπονητικής μέρας). Νεφρικό: ΚΑΝΕΝΑΣ αυτόματος στόχος (KDIGO 2024) — μόνο ό,τι όρισε ο νεφρολόγος
+// (c.hydNephroMl), αλλιώς ml=null με σημείωση «σύμφωνα με τον νεφρολόγο».
+function getHydrationTarget(c){
+  if(c && c.medConditions && c.medConditions.renal){
+    var nm=(+c.hydNephroMl>0)?Math.round(+c.hydNephroMl):null;
+    return {ml:nm, trainMl:nm, auto:false, renal:true, note:'σύμφωνα με τον νεφρολόγο'};
+  }
+  var w=(c && c.weight>0)?+c.weight:70;
+  var base=Math.round(w*35);
+  var maxTrainHrs=0;
+  if(c && c.trainHoursByDay){
+    for(var i=0;i<7;i++){ if(c.trainDays&&c.trainDays[i]&&(c.trainHoursByDay[i]||0)>maxTrainHrs) maxTrainHrs=c.trainHoursByDay[i]; }
+  }
+  if(maxTrainHrs===0) maxTrainHrs=(c&&c.trainHoursPerDay)||1;
+  // 🤱 Θηλασμός: +700 ml/ημ. (περίπου όσο το γάλα που παράγεται — IOM AI νερού 3.8 vs 2.7 L)
+  if(c && !c.pregnant && c.lactating) base+=700;
+  return {ml:base, trainMl:Math.round(base+maxTrainHrs*500), auto:true, note:''};
 }
 function calcTDEE(c){
   var bmr;
@@ -324,17 +349,9 @@ function calcTDEE(c){
   var totalKcal=0;
   for(var tti=0;tti<7;tti++){totalKcal+=trainTargetByDay[tti];}
   var target=Math.round(totalKcal/7);
-  // Hydration: weight×35ml base; +500ml per training hour on training days
-  var baseHydration=Math.round(c.weight*35);
-  // Use max hours across training days for the "training day" hydration guide
-  var maxTrainHrs=0;
-  if(c.trainHoursByDay){
-    for(var hxi=0;hxi<7;hxi++){if(c.trainDays&&c.trainDays[hxi]&&(c.trainHoursByDay[hxi]||0)>maxTrainHrs)maxTrainHrs=c.trainHoursByDay[hxi];}
-  }
-  if(maxTrainHrs===0)maxTrainHrs=c.trainHoursPerDay||1;
-  // 🤱 Θηλασμός: +700 ml/ημ. (περίπου όσο το γάλα που παράγεται — IOM AI νερού 3.8 vs 2.7 L)
-  if(lactInfo) baseHydration+=700;
-  var trainHydration=Math.round(baseHydration+maxTrainHrs*500);
+  // H5: ενυδάτωση από ΕΝΑ σημείο (getHydrationTarget) — νεφρικό → χωρίς αυτόματο στόχο
+  var hyd=getHydrationTarget(c);
+  var baseHydration=hyd.ml, trainHydration=hyd.trainMl;
   // H3 (2026-12-18) — protein-first: 1) πρωτεΐνη = g/kg × βάρος αναφοράς (Jäger 2017· Thomas 2016)
   // 2) λίπος = % θερμίδων, με κατώφλι max(20% kcal, 0.5 g/kg πραγματικού βάρους) 3) υδατάνθρακες = υπόλοιπο.
   // Παλιός πελάτης χωρίς g/kg ('legacy'): ίδια γραμμάρια με πριν (target × macroP%), ώσπου η εφάπαξ
@@ -359,7 +376,7 @@ function calcTDEE(c){
   var protGperKg=pRef.kg>0?+(protG/pRef.kg).toFixed(2):0;   // g/kg ΒΑΡΟΥΣ ΑΝΑΦΟΡΑΣ
   var pGkgEff=pInfo.gkg!=null?pInfo.gkg:protGperKg;
   var pRange=pInfo.range;
-  var pOutOfRange=!!(pRange && ['manual','reviewed','renal'].indexOf(pInfo.src)===-1
+  var pOutOfRange=!!(pRange && ['manual','reviewed','renal','renal-manual'].indexOf(pInfo.src)===-1
     && (pGkgEff<pRange.lo-0.005 || pGkgEff>pRange.hi+0.005));
   var renalOn=!!(c.medConditions && c.medConditions.renal);
   // Energy Availability = (target intake - exercise kcal) / LBM — RED-S screening
@@ -381,6 +398,9 @@ function calcTDEE(c){
   // H3: η προειδοποίηση «χαμηλή για απώλεια» μόνο σε στόχο απώλειας και ποτέ με νεφρικό (KDIGO 2024: 0.8 g/kg).
   if(protGperKg<1.2 && goalDelta<0 && !renalOn){
     warnings.push({type:'warn',msg:'⚠️ Πρωτείνη χαμηλή: '+protGperKg+'g/kg (ελάχιστο 1.2 για απώλεια)'});
+  }
+  if(renalOn && (c.pregnant || c.lactating)){
+    warnings.push({type:'alert',msg:'🫘 Νεφρική επιβάρυνση + '+(c.pregnant?'εγκυμοσύνη':'θηλασμός')+': καμία αυτόματη αλλαγή πρωτεΐνης/νατρίου — απαιτείται νεφρολόγος/μαιευτήρας.'});
   }
   if(renalOn && protGperKg>1.3){
     warnings.push({type:'alert',msg:'🫘 Νεφρική επιβάρυνση: πρωτεΐνη '+protGperKg+' g/kg — πάνω από το όριο 1.3 g/kg (KDIGO 2024).'});
@@ -473,7 +493,7 @@ function calcTDEE(c){
     restTarget:restTarget,trainTarget:trainTarget,trainTargetByDay:trainTargetByDay,
     p:protG,f:fatG,carb:carbG,
     pPct:Math.round(pPct*100),fPct:Math.round(fPct*100),cPct:Math.round(cPct*100),fPctExact:fPct,
-    hydBase:baseHydration,hydTrain:trainHydration,
+    hydBase:baseHydration,hydTrain:trainHydration,hydAuto:hyd.auto,hydNote:hyd.note,hydRenal:!!hyd.renal,
     exerciseDaily:exerciseKcal,exerciseWeekly:metKcal.weekly,
     perTrainDay:metKcal.perTrainDay,byDay:metKcal.byDay,byDayGross:metKcal.byDayGross,usedMET:usedMET,
     isMinor:isMinor,growthAdd:growthAdd,neat:neat,

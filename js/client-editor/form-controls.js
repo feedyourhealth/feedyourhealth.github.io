@@ -43,7 +43,12 @@ function buildInsightsPanelHtml(c,t){
 
   // Creatine tip — informational only, never a risk, so it's always the lowest-severity row.
   var creatineRelevant=(c.sport && CREATINE_SUGGESTED_SPORTS[c.sport]) || c.dietType==='bodybuilding_clean';
-  if(creatineRelevant){
+  // H5: νεφρικό → καμία πρόταση κρεατίνης (μόνο με έγκριση νεφρολόγου — βλ. ενότητα συμπληρωμάτων)
+  if(creatineRelevant && typeof isRenalClient==='function' && isRenalClient(c)){
+    items.push({sev:'info', text:'<b>🫘 Κρεατίνη / πρωτεΐνη σε σκόνη:</b> νεφρική επιβάρυνση — όχι ως πρόταση· μόνο με έγκριση νεφρολόγου.'});
+  } else if(creatineRelevant && typeof isMinorClient==='function' && isMinorClient(c)){
+    items.push({sev:'info', text:'<b>🧒 Κρεατίνη / εργογόνα:</b> ανήλικος — όχι ως πρόταση (food-first· Desbrow 2014, AAP)· μόνο με ενημέρωση γονέα.'});
+  } else if(creatineRelevant){
     items.push({sev:'info', text:
       '<b>💊 Κρεατίνη:</b> 3-5g/ημέρα κρεατίνη μονοϋδρική — από τα πιο μελετημένα συμπληρώματα για δύναμη/όγκο, ασφαλές σε μακροχρόνια χρήση.'
       +' <a href="https://link.springer.com/article/10.1186/s12970-017-0173-z" target="_blank" style="color:inherit;text-decoration:underline">ISSN Position Stand 2017 ↗</a>'
@@ -110,6 +115,24 @@ function setProteinGkg(val){
   if(!(v>0)) return;
   c.protGkg=Math.round(Math.max(0.5,Math.min(3.5,v))*100)/100;
   c.protGkgSrc='manual';
+  // H5: γραμμένο ενώ είναι ενεργό το νεφρικό → οδηγία νεφρολόγου (υπερισχύει του 0.8 KDIGO)
+  c.protGkgRenal=!!(c.medConditions && c.medConditions.renal);
+  save();
+  onClientChange();
+}
+// ☕ Καφεΐνη: δόση πριν την άσκηση ορισμένη από τον διαιτολόγο (κενό = αυτόματα, έως ~200 mg)
+function setCaffeineDoseMg(val){
+  var c=getC();if(!c)return;
+  var v=parseInt(String(val).replace(/[^0-9]/g,''),10);
+  if(v>0) c.caffeineDoseMg=Math.min(400,v); else delete c.caffeineDoseMg;
+  save();
+  renderSuppNotes();
+}
+// H5: ενυδάτωση νεφρικού πελάτη — μόνο ό,τι όρισε ο νεφρολόγος (κενό = χωρίς στόχο)
+function setHydNephroMl(val){
+  var c=getC();if(!c)return;
+  var v=parseInt(String(val).replace(/[^0-9]/g,''),10);
+  if(v>0) c.hydNephroMl=Math.max(500,Math.min(5000,v)); else delete c.hydNephroMl;
   save();
   onClientChange();
 }
@@ -132,7 +155,7 @@ function setFatPct(val){
 // «εκτός εύρους preset — έλεγξε»: → προεπιλογή του preset, ή κράτα την τρέχουσα τιμή (σβήνει τη σήμανση)
 function proteinUsePresetDefault(){
   var c=getC();if(!c)return;
-  c.protGkg=null; c.protGkgSrc='preset';
+  c.protGkg=null; c.protGkgSrc='preset'; delete c.protGkgRenal;
   save(); onClientChange();
 }
 function proteinKeepReviewed(){
@@ -448,7 +471,10 @@ function renderSuppNotes(){
   var c=getC();
   var el=document.getElementById('supp-notes');
   if(!el)return;
-  if(!c||!c.supps||!c.supps.length){el.innerHTML='';return;}
+  // H5: νεφρικό + κρεατίνη/πρωτεΐνη σε σκόνη → ίδια προειδοποίηση με το PDF (getRenalSuppWarning)
+  var rsw=(c&&typeof getRenalSuppWarning==='function')?getRenalSuppWarning(c):null;
+  var rswHtml=rsw?'<div class="supp-renal-warn" style="background:#fdecea;border-left:4px solid #d32f2f;border-radius:4px;padding:6px 10px;margin:6px 0;font-size:12px;color:#b71c1c;font-weight:600">🫘 '+esc(rsw.msg)+'</div>':'';
+  if(!c||!c.supps||!c.supps.length){el.innerHTML=rswHtml;return;}
   if(!c.suppExclude)c.suppExclude=[];
   var byTiming={};
   SUPP_TIMINGS.forEach(function(t){byTiming[t]=[];});
@@ -459,7 +485,7 @@ function renderSuppNotes(){
       if(!byTiming[ti.t])return;
       var key=id+'|'+ti.t;
       var excluded=c.suppExclude.indexOf(key)>-1;
-      var label=s.name+(ti.d?' ('+ti.d+')':'');
+      var label=s.name+(ti.d?' ('+ti.d+')':'')+((typeof suppDietitianFlags==='function')?suppDietitianFlags(c,id):'');
       byTiming[ti.t].push({id:id,timing:ti.t,label:label,excluded:excluded});
     });
   });
@@ -479,8 +505,17 @@ function renderSuppNotes(){
     });
     html+='</span></div>';
   });
-  html+='</div>';
-  el.innerHTML=any?html:'';
+  // ☕ Καφεΐνη: δόση πριν την άσκηση με όρια EFSA 2015 — ο διαιτολόγος μπορεί να ορίσει άλλη (πάντα ≤ ημερήσιο όριο)
+  if(c.supps.indexOf('caffeine')>-1 && typeof caffeinePlan==='function'){
+    var kp=caffeinePlan(c);
+    var grpLbl={adult:'ενήλικας',minor:'<18: ≤3 mg/kg/ημέρα',pregnancy:'εγκυμοσύνη',lactation:'θηλασμός'}[kp.group]||'';
+    html+='<div class="supp-caffeine" style="font-size:12px;color:#5b6b67;margin:6px 0">☕ Καφεΐνη ανά δόση: '
+      +'<input id="inp-caffeine-dose" type="number" min="25" max="400" step="25" placeholder="'+kp.single+'" value="'+(c.caffeineDoseMg>0?c.caffeineDoseMg:'')+'" onchange="setCaffeineDoseMg(this.value)" style="width:64px;padding:2px 4px;font-size:12px"> mg'
+      +' → <b>'+kp.single+' mg</b> · όριο ημέρας <b>'+kp.daily+' mg</b> ('+grpLbl+', EFSA 2015)'+(kp.override?' · δική σου τιμή':'')
+      +(kp.group==='minor'?' · <b style="color:#c62828">⚠️ ανήλικος — μόνο με ενημέρωση γονέα</b>':'')+'</div>';
+  }
+  html+=rswHtml+'</div>';
+  el.innerHTML=any?html:rswHtml;
 }
 
 function setupFormEventListeners(){
@@ -1028,8 +1063,10 @@ function upd(k,v){
   var numT=(c.trainDays||[]).filter(function(x){return x;}).length;
   var hc=document.querySelector('.hydration-row');
   if(hc){
-    hc.innerHTML='<div class="hydration-chip">&#128167; Ανάπαυση: '+t.hydBase+' ml<span>('+Math.round(t.hydBase/1000*10)/10+'L)</span></div>'
-      +(numT>0?'<div class="hydration-chip" style="background:#e8f5e9;color:#2e7d32">&#127947; Προπόνηση: '+t.hydTrain+' ml<span>('+Math.round(t.hydTrain/1000*10)/10+'L)</span></div>':'')
+    hc.innerHTML=(t.hydAuto===false
+      ?'<div class="hydration-chip">&#128167; Ενυδάτωση: '+(t.hydBase?t.hydBase+' ml ':'')+esc(t.hydNote||'')+'</div>'
+      :'<div class="hydration-chip">&#128167; Ανάπαυση: '+t.hydBase+' ml<span>('+Math.round(t.hydBase/1000*10)/10+'L)</span></div>')
+      +(numT>0&&t.hydAuto!==false?'<div class="hydration-chip" style="background:#e8f5e9;color:#2e7d32">&#127947; Προπόνηση: '+t.hydTrain+' ml<span>('+Math.round(t.hydTrain/1000*10)/10+'L)</span></div>':'')
       +'<div class="hydration-chip" style="background:#fff3e0;color:#e65100">&#128197; '+numT+'/7 ημέρες προπόνησης</div>';
   }
   // Keep day-target inputs in sync when no custom targets set

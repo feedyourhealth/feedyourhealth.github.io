@@ -11,7 +11,7 @@
      and Chromium logs a console error for it, which trips tests/smoke_test.py. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://vqmzrmotdqqoswlgfgrn.supabase.co wss://vqmzrmotdqqoswlgfgrn.supabase.co; object-src 'none'; base-uri 'none'">
 <!-- 🔄 Έκδοση: τα ?v=… και το fyh-build τα γράφει το scripts/stamp-version.py (τρέξ' το πριν από κάθε commit). -->
-<meta name="fyh-build" content="2489e3dd80ca">
+<meta name="fyh-build" content="3795fc598818">
 <script src="js/version-check.js?v=4b664cc38a"></script>
 <!-- ☁️ CLOUD (Supabase) — αποθήκευση στο cloud + login -->
 <!-- Self-hosted (vendor/) — pinned @supabase/supabase-js 2.113.0, no CDN / no SRI needed -->
@@ -355,7 +355,7 @@ setTimeout(function(){
 <script defer src="js/lib/helpers.js?v=4b83ef0db4"></script>
 <script defer src="js/lib/food-resolve.js?v=e72652f5e9"></script>
 <!-- calc/* — pure energy & scaling calc (depend on data/* + lib/helpers.js) -->
-<script defer src="js/calc/plan-energy.js?v=ec01ea6acc"></script>
+<script defer src="js/calc/plan-energy.js?v=5e9577d81c"></script>
 <!-- calc/macros-recalc — micronutrient targets + the cascade-recalc engine
      (getMicronutrientTargets, onClientChange, recalculateMacros …). Zero load-time
      code; renderMain/genPlan/makeDayTgtDefaults refs resolve at call time. -->
@@ -400,17 +400,17 @@ setTimeout(function(){
      that file's parse-time client-load IIFE). -->
 <script defer src="js/client-editor/tracker.js?v=61237a262c"></script>
 <script defer src="js/client-editor/tracker-results.js?v=87cdd456e0"></script>
-<script defer src="js/client-editor/day-targets.js?v=4e12c3db61"></script>
-<script defer src="js/client-editor/form-controls.js?v=58e5e978aa"></script>
-<script defer src="js/client-editor/render-main.js?v=573994f5d9"></script>
+<script defer src="js/client-editor/day-targets.js?v=850569e6b5"></script>
+<script defer src="js/client-editor/form-controls.js?v=c11e586889"></script>
+<script defer src="js/client-editor/render-main.js?v=3f04664ceb"></script>
 <!-- client-editor/overview — the "📇 Επισκόπηση" client sub-tab: read-only status
      header + chronological history feed + right rail, all recomputed from c.* and the
      window.Cloud portal caches on each open. selectClient() lands here. -->
-<script defer src="js/client-editor/overview.js?v=4fdac189ff"></script>
+<script defer src="js/client-editor/overview.js?v=135d7e5b7a"></script>
 <!-- client-editor/inline-sections — unfolds the 5 "modal" settings (Χρόνοι Γευμάτων /
      MET / Διατροφή / Ιατρικές / Συμπληρώματα) into inline collapsible section-cards in
      s1's #modal-btns-grid. Reuses the existing modal save fns (same input IDs). -->
-<script defer src="js/client-editor/inline-sections.js?v=9cf72d5021"></script>
+<script defer src="js/client-editor/inline-sections.js?v=d114cd23b1"></script>
 <!-- client-editor/intake — Upgrades Phase 2: intake-questionnaire card in s1 + send
      modal. Pure fn declarations; needs render-main.js (calls renderMain) at runtime. -->
 <script defer src="js/client-editor/intake.js?v=f2fd948670"></script>
@@ -453,7 +453,7 @@ setTimeout(function(){
 <script defer src="js/plan-gen/food-lib-favorites.js?v=f11fba7658"></script>
 <!-- reports/* — plan & body-comp exports (PDF/Word/GDocs), backup I/O. Pure fns,
      no load-time code; refs resolve at click time. -->
-<script defer src="js/reports/exports.js?v=3c352a2567"></script>
+<script defer src="js/reports/exports.js?v=90a04764cc"></script>
 <script defer src="js/reports/targets-sheet.js?v=dffe24a58d"></script>
 <script defer src="js/reports/mix-export.js?v=f34c2d6671"></script>
 <script defer src="js/reports/kitchen-link.js?v=9fbb1a3873"></script>
@@ -689,7 +689,7 @@ setTimeout(function(){
 <button id="settingsToggle" onclick="toggleSettingsPanel()" style="position:fixed;bottom:20px;left:20px;background:#025857;color:white;border:none;padding:12px 16px;border-radius:6px;cursor:pointer;font-weight:600;z-index:996;display:none;font-size:14px;">⚙️ Ρυθμίσεις</button>
 
 
-<script defer src="js/app-part5.js?v=748c322b0b"></script>
+<script defer src="js/app-part5.js?v=88de96656c"></script>
 
 <!-- VALIDATION MODAL -->
 <div id="validationModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:1100;align-items:center;justify-content:center;overflow-y:auto;padding:20px 0;">
@@ -749,7 +749,7 @@ setTimeout(function(){
 </div>
 
 <!-- VALIDATION JAVASCRIPT -->
-<script defer src="js/app-part6.js?v=0ae69562d3"></script>
+<script defer src="js/app-part6.js?v=56671761cc"></script>
 
 <!-- ☁️ Ένδειξη αποθήκευσης στο cloud -->
 <div id="cloud-save-toast" style="position:fixed;bottom:20px;right:20px;background:#025857;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .3s;z-index:99999;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.2);">✓ Αποθηκεύτηκε</div>
@@ -759,7 +759,7 @@ setTimeout(function(){
      Κάθε χρήστης έχει ΜΙΑ γραμμή στον πίνακα user_data (ένα jsonb "συρτάρι").
      Όλα τα δεδομένα (clients, templates, tracking) πάνε σαν ένα πακέτο.
      ═══════════════════════════════════════════════════════════════ -->
-<script defer src="js/app-part7.js?v=956dd720af"></script>
+<script defer src="js/app-part7.js?v=e456dea0eb"></script>
 
 </body>
 </html>

@@ -1078,15 +1078,19 @@
         });
         if(!times.length)return;
         suppSeen[sx.name]=1;
-        supps.push({name:(suppSfx&&sx['name'+suppSfx])||sx.name, dose:(suppSfx?(doseTr||sx['dose'+suppSfx]):dose)||sx.dose||'', timing:times.join(', ')});
+        // H5: δόση σε g/mg (όχι ανά κιλό)· νεφρικό + κρεατίνη/πρωτεΐνη σε σκόνη → σημάδι για προειδοποίηση δίπλα
+        supps.push({name:(suppSfx&&sx['name'+suppSfx])||sx.name, dose:suppClientDose(id,(suppSfx?(doseTr||sx['dose'+suppSfx]):dose)||sx.dose||'',c,lang),
+          timing:minorErgoFor(c,id)?'':times.join(', '),   // <18 εργογόνα: χωρίς «πριν/μετά την προπόνηση»
+          renal:!!(isRenalClient(c)&&isRenalSuppId(id)), cert:suppCertFor(c,id)});
       });
       // Step 2: προτεινόμενα από την ανάλυση κενών — saveSupplementSelection() (client-editor/
       // modals.js) αποθηκεύει πλέον και su.timing (η ώρα λήψης της σύστασης), μεταφράζεται εδώ
       // με το ίδιο suppTime() dictionary όπως τα Step 1 supps.
       (c.selectedSupplements||[]).forEach(function(su){
         var nm=su&&su.supplement; if(!nm||suppSeen[nm])return;
+        if(renalHidesRecommended(c,nm))return;   // H5: όχι ως πρόταση σε νεφρικό — μόνο η προειδοποίηση
         suppSeen[nm]=1;
-        supps.push({name:suppNameByText(nm), dose:(su.dose||su.info||''), timing:su.timing?suppTime(su.timing):''});
+        supps.push({name:suppNameByText(nm), dose:suppClientDose(nm,su.dose||su.info||'',c,lang), timing:su.timing?suppTime(su.timing):'', cert:suppCertFor(c,nm)});
       });
 
       // ── Πρόοδος ──
@@ -1113,9 +1117,10 @@
         showAnalysis: !!c.portalShowAnalysis
       };
 
-      var hb=t.hydBase||Math.round((c.weight||70)*35);
-      var ht=t.hydTrain||(hb+500);
-      var hm=hb+800; // ημέρα αγώνα: μεγαλύτερη απώλεια υγρών από απλή προπόνηση
+      // H5: getHydrationTarget — νεφρικό: μόνο η τιμή του νεφρολόγου (ίδια κάθε μέρα), αλλιώς κανένας στόχος
+      var _hy=getHydrationTarget(c);
+      var hb=_hy.ml, ht=_hy.trainMl;
+      var hm=_hy.auto?hb+800:hb; // ημέρα αγώνα: μεγαλύτερη απώλεια υγρών από απλή προπόνηση
 
       // ── Λίστα ανταλλαγής φρούτων ── κρύβεται σε κετογονική δίαιτα, όπου τα φρούτα δεν προβλέπονται.
       var fruits=[];
@@ -1143,10 +1148,12 @@
         // token). null όσο ο διαιτολόγος δεν έχει δημοσιεύσει έντυπο μετρήσεων για τον πελάτη.
         lipoToken:c.lipoToken||null,
         targets:{kcal:Math.round(t.target||0), p:Math.round(t.p||0), c:Math.round(t.carb||0), f:Math.round(t.f||0)},
-        hydration:{baseMl:hb, trainMl:ht, matchMl:hm, glassMl:250},
+        hydration:{baseMl:hb, trainMl:ht, matchMl:hm, glassMl:250, renal:!!_hy.renal},
         days:days,
         shopping:shopping,
         supps:supps,
+        // H5: νεφρικό + κρεατίνη/πρωτεΐνη σε σκόνη → το link δείχνει απλή προειδοποίηση (μεταφρασμένη στο plan.html)
+        renalSuppWarn:!!((typeof getRenalSuppWarning==='function')&&getRenalSuppWarning(c)),
         fruits:fruits,
         progress:progress,
         exclusions:groupedExcl,

@@ -1189,16 +1189,30 @@ function buildMacroDistributionHtml(c,t){
   // Πρωτεΐνη g/kg: πάντα επεξεργάσιμη (η τιμή γίνεται «χειροκίνητη»)· λίπος % μόνο στο «Προσαρμοσμένο»
   var _ms=c.protMigration&&c.protMigration.source;
   var migSrc=_ms==='calc-unpublished'?'από υπολογισμό — χωρίς δημοσιευμένο πλάνο':(_ms==='calc'?'μετατροπή από υπολογισμό':'από τους αποθηκευμένους στόχους');
-  var srcLbl={preset:'προεπιλογή',migrated:migSrc,legacy:'από το παλιό %',manual:'χειροκίνητη',reviewed:'ελέγχθηκε',renal:'νεφρικό — 0,8 g/kg (KDIGO 2024)'}[t.pSrc]||'';
+  var srcLbl={preset:'προεπιλογή',migrated:migSrc,legacy:'από το παλιό %',manual:'χειροκίνητη',reviewed:'ελέγχθηκε',renal:'🫘 KDIGO 2024 προεπιλογή',
+    'renal-manual':'🫘 σύμφωνα με νεφρολόγο'}[t.pSrc]||'';
   html+='<div class="macro-custom-row">'
-    +'<label>Πρωτεΐνη g/kg</label><input id="inp-prot-gkg" class="macro-custom-inp" type="number" min="0.5" max="3.5" step="0.1" value="'+(t.pGkg?(Math.round(t.pGkg*100)/100):'')+'" onchange="setProteinGkg(this.value)"'+(t.pSrc==='renal'?' title="Νεφρικό: 0,8 g/kg — πληκτρολόγησε για να το αλλάξεις"':'')+'>'
+    +'<label>Πρωτεΐνη g/kg</label><input id="inp-prot-gkg" class="macro-custom-inp" type="number" min="0.5" max="3.5" step="0.1" value="'+(t.pGkg?(Math.round(t.pGkg*100)/100):'')+'" onchange="setProteinGkg(this.value)"'+(t.pSrc==='renal'?' title="Νεφρικό: 0,8 g/kg (KDIGO 2024) — πληκτρολόγησε την τιμή του νεφρολόγου για να το αλλάξεις"':'')+'>'
     +(preset==='custom'
       ?'<label>Λιπαρά %</label><input class="macro-custom-inp" type="number" min="20" max="70" value="'+(c.macroF||25)+'" onchange="setFatPct(this.value)">'
       :'')
     +'<span style="font-size:12px;color:#5b6b67">× '+String(t.pRefKg||0).replace('.',',')+' kg ('+esc(t.pRefBasis||'')+')'
     +(t.pRange?' · εύρος '+esc(t.pRange.label)+': '+_rangeStr(t.pRange):'')
     +(srcLbl?' · '+esc(srcLbl):'')+'</span>'
+    +(t.pSrc==='renal-manual'?'<button class="btn tertiary" style="padding:2px 8px;font-size:11px" onclick="proteinUsePresetDefault()" title="Επιστροφή στην προεπιλογή KDIGO 2024">↺ 0,8 KDIGO</button>':'')
     +'</div>';
+  // H5: νεφρικό — νάτριο, ενυδάτωση (μόνο του νεφρολόγου), κάλιο/φώσφορος, συμπληρώματα
+  if(t.hydRenal){
+    var _renRepro=!!(c.pregnant||c.lactating);
+    var _rsw=(typeof getRenalSuppWarning==='function')?getRenalSuppWarning(c):null;
+    html+='<div class="renal-box" style="background:#FFF8E1;border-left:4px solid #F9A825;border-radius:6px;padding:8px 10px;margin:4px 0 8px;font-size:12px;color:#5d4037;line-height:1.6">'
+      +'<b>🫘 Νεφρική επιβάρυνση</b>'+(_renRepro?' — <b style="color:#c62828">'+(c.pregnant?'εγκυμοσύνη':'θηλασμός')+': καμία αυτόματη αλλαγή πρωτεΐνης/νατρίου, απαιτείται νεφρολόγος/μαιευτήρας</b>':'')
+      +'<br>🧂 Νάτριο: '+(_renRepro?'χωρίς αυτόματο όριο':'<b>&lt;2.000 mg/ημέρα</b> (KDIGO 2024)')
+      +'<br>💧 Ενυδάτωση: <input id="inp-hyd-nephro" type="number" min="500" max="5000" step="50" placeholder="ml" value="'+(c.hydNephroMl>0?c.hydNephroMl:'')+'" onchange="setHydNephroMl(this.value)" style="width:72px;padding:2px 4px;font-size:12px"> ml/ημέρα — '+esc(t.hydNote||'σύμφωνα με τον νεφρολόγο')+(c.hydNephroMl>0?'':' · χωρίς αυτόματο στόχο')
+      +'<br>🍌 Κάλιο / φώσφορος: περιορισμός μόνο αν το ζητήσει ο νεφρολόγος (eGFR &lt;45 ή υψηλά επίπεδα)'
+      +(_rsw?'<br><b style="color:#c62828">'+esc(_rsw.msg)+'</b>':'<br>💊 Κρεατίνη / πρωτεΐνη σε σκόνη: μόνο με έγκριση νεφρολόγου')
+      +'</div>';
+  }
   // H4: ΔΜΣ ≥30 (ενήλικες) → η πρωτεΐνη υπολογίζεται σε προσαρμοσμένο βάρος ή βάρος ΔΜΣ 30, όχι στο πραγματικό
   if(t.pRefObese){
     html+='<div class="macro-custom-row" style="font-size:12px;color:#5b6b67">'

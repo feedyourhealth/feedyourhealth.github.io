@@ -230,6 +230,11 @@ function openMedicalConditionsModal(){
     +'<button type="button" onclick="event.stopPropagation();event.preventDefault();showMedicalProtocol(\'hypertension\')" style="margin-left:auto;background:var(--card-bg);border:1px solid #025857;color:#025857;border-radius:4px;padding:4px 8px;font-size:12px;cursor:pointer;white-space:nowrap">📋 Πρωτόκολλο</button>'
     +'</label>'
     +'<label style="display:flex;align-items:center;gap:8px;padding:10px;background:var(--panel-bg);border-radius:6px;cursor:pointer">'
+    +'<input type="checkbox" id="chk-renal-modal" '+(c.medConditions?.renal?'checked':'')+' style="width:18px;height:18px">'
+    +'<span style="font-weight:600">🫘 Νεφρική επιβάρυνση / λευκωματουρία / ΧΝΝ</span>'
+    +'<button type="button" onclick="event.stopPropagation();event.preventDefault();showMedicalProtocol(\'renal\')" style="margin-left:auto;background:var(--card-bg);border:1px solid #025857;color:#025857;border-radius:4px;padding:4px 8px;font-size:12px;cursor:pointer;white-space:nowrap">📋 Πρωτόκολλο</button>'
+    +'</label>'
+    +'<label style="display:flex;align-items:center;gap:8px;padding:10px;background:var(--panel-bg);border-radius:6px;cursor:pointer">'
     +'<input type="checkbox" id="chk-cholesterol-modal" '+(c.medConditions?.cholesterol?'checked':'')+' style="width:18px;height:18px">'
     +'<span style="font-weight:600">🩸 Υψηλή Χοληστερόλη</span>'
     +'<button type="button" onclick="event.stopPropagation();event.preventDefault();showMedicalProtocol(\'cholesterol\')" style="margin-left:auto;background:var(--card-bg);border:1px solid #025857;color:#025857;border-radius:4px;padding:4px 8px;font-size:12px;cursor:pointer;white-space:nowrap">📋 Πρωτόκολλο</button>'
@@ -316,6 +321,7 @@ function saveMedicalConditions(){
   c.medConditions.diabetes=document.getElementById('chk-diabetes-modal').checked;
   c.medConditions.hypertension=document.getElementById('chk-hypertension-modal').checked;
   c.medConditions.cholesterol=document.getElementById('chk-cholesterol-modal').checked;
+  var renalEl=document.getElementById('chk-renal-modal'); if(renalEl) c.medConditions.renal=renalEl.checked; // 🫘 H5 2026-12-18
   c.medConditions.celiac=document.getElementById('chk-celiac-modal').checked;
   c.medConditions.ibs=document.getElementById('chk-ibs-modal').checked;
   c.medConditions.lactose=document.getElementById('chk-lactose-modal').checked;

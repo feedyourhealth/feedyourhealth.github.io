@@ -221,8 +221,8 @@ function renderMain(){
   var PAL_PRESETS=[{k:'sed',v:1.2,lbl:'Καθιστικός'},{k:'light',v:1.375,lbl:'Ελαφρύ'},{k:'mod',v:1.55,lbl:'Μέτριο'},{k:'active',v:1.725,lbl:'Έντονο'}];
   var PAL_BY_KEY={sed:1.2,light:1.375,mod:1.55,active:1.725};
   var effAF=(c.activityFactor>0)?c.activityFactor:(PAL_BY_KEY[c.activity]||'');
-  var hydBase=t.hydBase||Math.round(c.weight*35);
-  var hydTrain=t.hydTrain||Math.round(hydBase+(c.trainHoursPerDay||1)*500);
+  var _hy=getHydrationTarget(c);   // H5: ΕΝΑ σημείο για τον στόχο ενυδάτωσης
+  var hydBase=_hy.ml, hydTrain=_hy.trainMl;
   // ✅ Collapsible section state (Βασικά Στοιχεία / Άθλημα) — see getSecState()
   var secState=getSecState(c);
   var ageForPreview=c.birthDate?ageAtDate(c.birthDate):c.age;
@@ -367,7 +367,11 @@ function renderMain(){
         var suppName=suppsObj?suppsObj.name:supp.id;
         var isSelected=(c.supps||[]).includes(supp.id);
         return'<label style="display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--card-bg);border:1px solid var(--border-light);border-radius:4px;cursor:pointer;"><input type="checkbox" value="'+supp.id+'" '+(isSelected?'checked':'')
-          +' onchange="toggleSportSupplement(\''+supp.id+'\',this.checked);" style="cursor:pointer;"/><span style="font-size:12px;">'+suppName+(supp.required?' ⭐':'')+'</span></label>';
+          +' onchange="toggleSportSupplement(\''+supp.id+'\',this.checked);" style="cursor:pointer;"/><span style="font-size:12px;">'+suppName
+          +((typeof isRenalClient==='function'&&isRenalClient(c)&&isRenalSuppId(supp.id))?' <span style="color:#c62828" title="Νεφρική επιβάρυνση">⚠️ μόνο με έγκριση νεφρολόγου</span>'
+            :(typeof minorErgoFor==='function'&&minorErgoFor(c,supp.id))?' <span style="color:#c62828">⚠️ ανήλικος — μόνο με ενημέρωση γονέα</span>'
+            :(typeof isHormoneSupp==='function'&&isHormoneSupp(supp.id))?' <span style="color:#c62828">⚠️ χωρίς τεκμηρίωση · κίνδυνος doping</span>'
+            :(supp.required?' ⭐':''))+'</span></label>';
       }).join('')
       +'</div>'
       +'<div style="font-size:12px;color:#666;margin-top:8px;font-style:italic;">⭐ = Strongly recommended for this sport</div>'

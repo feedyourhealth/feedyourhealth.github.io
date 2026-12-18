@@ -67,11 +67,16 @@ function exportPDF(lang){
     ?{sed:'Sedentary',light:'Lightly Active',mod:'Moderately Active',active:'Highly Active'}
     :{sed:'Καθιστικός',light:'Ελαφρά ενεργός',mod:'Μέτρια ενεργός',active:'Έντονα ενεργός'};
   var numTDays=(c.trainDays||[]).filter(function(x){return x;}).length;
-  var hydBase=t.hydBase||Math.round(c.weight*35);
-  var hydTrain=t.hydTrain||Math.round(hydBase+(c.trainHoursPerDay||1)*500);
-  var hydStr=isEn
-    ?'Hydration – Rest: '+hydBase+'ml  /  Training: '+hydTrain+'ml'
-    :'Ενυδάτωση Ανάπαυση: '+hydBase+'ml  /  Προπόνηση: '+hydTrain+'ml';
+  // H5: ενυδάτωση από getHydrationTarget — νεφρικό: μόνο η τιμή του νεφρολόγου, αλλιώς σημείωση
+  var hydT=getHydrationTarget(c);
+  var hydBase=hydT.ml, hydTrain=hydT.trainMl;
+  // κείμενο για τον πελάτη: απλή διατύπωση (όχι KDIGO/εσωτερικοί όροι)
+  var hydNoteTxt=isEn?'Fluid intake as advised by your nephrologist':'Πρόσληψη υγρών σύμφωνα με τις οδηγίες του νεφρολόγου σας';
+  var hydStr=!hydT.auto
+    ?(isEn?'Hydration: ':'Ενυδάτωση: ')+(hydBase?hydBase+'ml — ':'')+hydNoteTxt
+    :(isEn
+      ?'Hydration – Rest: '+hydBase+'ml  /  Training: '+hydTrain+'ml'
+      :'Ενυδάτωση Ανάπαυση: '+hydBase+'ml  /  Προπόνηση: '+hydTrain+'ml');
 
   // Prepare week plan data with expanded recipes for header calculations
   var weekPlanForPDF=expandedWeekPlan;
@@ -170,6 +175,9 @@ function exportPDF(lang){
 
   // ── Supplements ─────────────────────────────────────────────────────────────
   var suppHtml='';
+  // H5: δόσεις σε g/mg (όχι ανά κιλό) για τον πελάτη· νεφρικό → προειδοποίηση δίπλα σε κρεατίνη/πρωτεΐνη σε σκόνη
+  var _renalNoteTxt=isEn?'only with your nephrologist\'s approval':'μόνο με έγκριση του νεφρολόγου σας';
+  var _isRenal=(typeof isRenalClient==='function')&&isRenalClient(c);
   if(c.supps&&c.supps.length){
     if(!c.suppExclude)c.suppExclude=[];
     var sByT={};
@@ -177,12 +185,15 @@ function exportPDF(lang){
     c.supps.forEach(function(id){
       var sx=null;SUPPS.forEach(function(x){if(x.id===id)sx=x;});
       if(!sx)return;
+      // <18 εργογόνα: ΟΧΙ στον πίνακα ωρών («60' πριν / μετά την προπόνηση») — μόνο στη λίστα, απλό κείμενο
+      if(minorErgoFor(c,id))return;
       sx.timing.forEach(function(ti){
         if(!sByT[ti.t])return;
         if(c.suppExclude.indexOf(id+'|'+ti.t)>-1)return;
         var suppName=(isEn&&sx.nameEn)||sx.name;
-        var suppDose=ti.d&&((isEn&&ti.dEn)||ti.d);
-        sByT[ti.t].push(suppName+(suppDose?' ('+suppDose+')':''));
+        var suppDose=ti.d&&suppClientDose(id,(isEn&&ti.dEn)||ti.d,c,isEn?'en':'el');
+        sByT[ti.t].push(suppName+(suppDose?(isCaffeineSupp(id)?': '+suppDose:' ('+suppDose+')'):'')+((_isRenal&&isRenalSuppId(id))?' ⚠️ '+_renalNoteTxt:'')
+          +(suppCertFor(c,id)?' — '+SUPP_CERT_TXT[isEn?'en':'el']:''));
       });
     });
     var sAny=false;SUPP_TIMINGS.forEach(function(tm){if(sByT[tm].length)sAny=true;});
@@ -282,7 +293,9 @@ function exportPDF(lang){
     if(suppObj){
       consolidatedSupps.push({
         supplement:(isEn&&suppObj.nameEn)||suppObj.name,
-        dose:suppObj.dose||(isEn?'(per product label)':'(βάσει ετικέτας προϊόντος)'),
+        dose:(suppClientDose(suppId,suppObj.dose,c,isEn?'en':'el')||(isEn?'(per product label)':'(βάσει ετικέτας προϊόντος)'))
+          +((_isRenal&&isRenalSuppId(suppId))?' — ⚠️ '+_renalNoteTxt:'')
+          +(suppCertFor(c,suppId)?' — '+SUPP_CERT_TXT[isEn?'en':'el']:''),
         source:'existing',
         id:suppId
       });
@@ -293,10 +306,13 @@ function exportPDF(lang){
   // Step 2: Add recommended supplements that aren't already taken (from Page 2 - selected)
   if(c.selectedSupplements && c.selectedSupplements.length > 0){
     c.selectedSupplements.forEach(function(supp){
+      // H5: νεφρικό → κρεατίνη/πρωτεΐνη σε σκόνη ΔΕΝ μπαίνουν ως προτεινόμενα (μόνο η προειδοποίηση)
+      if(renalHidesRecommended(c,supp.supplement)) return;
       if(!processedSuppNames.has(supp.supplement)){
         consolidatedSupps.push({
           supplement:supp.supplement,
-          dose:supp.dose||supp.info||'',
+          dose:suppClientDose(supp.supplement,supp.dose||supp.info||'',c,isEn?'en':'el')
+            +(suppCertFor(c,supp.supplement)?' — '+SUPP_CERT_TXT[isEn?'en':'el']:''),
           source:'recommended',
           info:supp.info
         });
@@ -318,13 +334,21 @@ function exportPDF(lang){
     selectedSuppHtml+='</tbody></table>';
   }
 
+  // H5: νεφρικό + κρεατίνη/πρωτεΐνη σε σκόνη — ίδια προειδοποίηση με την προβολή πλάνου
+  var renalSuppHtml='';
+  var _rsw=(typeof getRenalSuppWarning==='function')?getRenalSuppWarning(c,isEn):null;
+  if(_rsw) renalSuppHtml='<div style="border:1.5px solid #d32f2f;background:#fdecea;color:#b71c1c;border-radius:6px;padding:6px 10px;margin:6px 0 10px;font-size:9pt;font-weight:700">⚠️ '+esc(_rsw.clientMsg)+'</div>';
+
   // ── Hydration protocol (below supplements) ───────────────────────────────────
   var hydrationHtml='';
   (function(){
-    var hb=t.hydBase||Math.round(c.weight*35);
-    var ht=t.hydTrain||(hb+500);
-    var rows='<tr><td class="st-t">'+(isEn?'Daily baseline':'Ημερήσια βάση')+'</td><td>'+hb+' ml ('+(hb/1000).toFixed(1)+' L)</td></tr>';
-    rows+='<tr class="alt"><td class="st-t">'+(isEn?'Training day':'Ημέρα προπόνησης')+'</td><td>'+ht+' ml ('+(ht/1000).toFixed(1)+' L)</td></tr>';
+    var hb=hydBase, ht=hydTrain, rows;
+    if(!hydT.auto){
+      rows='<tr><td class="st-t">'+(isEn?'Daily':'Ημερησίως')+'</td><td>'+(hb?hb+' ml ('+(hb/1000).toFixed(1)+' L) — ':'')+esc(hydNoteTxt)+'</td></tr>';
+    } else {
+      rows='<tr><td class="st-t">'+(isEn?'Daily baseline':'Ημερήσια βάση')+'</td><td>'+hb+' ml ('+(hb/1000).toFixed(1)+' L)</td></tr>';
+      rows+='<tr class="alt"><td class="st-t">'+(isEn?'Training day':'Ημέρα προπόνησης')+'</td><td>'+ht+' ml ('+(ht/1000).toFixed(1)+' L)</td></tr>';
+    }
     var spProto=(c.sport&&SPORT_PROTOCOLS[c.sport])?SPORT_PROTOCOLS[c.sport]:null;
     var sp=spProto?spProto.hydration:null;
     var spEl=spProto?spProto.hydrationEl:null;
@@ -581,7 +605,7 @@ function exportPDF(lang){
        +'<div style="margin-top:5px;"><span style="background:rgba(255,255,255,.22);border-radius:20px;padding:2px 10px;font-size:7.5pt;font-weight:700;">🎯 '+avgTarget+' kcal '+(isEn?'(avg)':'(μέσο)')+'</span></div>'
        +'</div>'
        +'<div style="text-align:right;">'
-       +'<div style="background:#EEF9FF;border:2px solid #118AB2;border-radius:10px;padding:5px 9px;font-size:6.5pt;font-weight:700;color:#118AB2;">💧 '+t.hydBase+'ml<br><span style="font-weight:400;font-size:5.5pt;">'+(isEn?'+500ml training':'+500ml προπόνηση')+'</span></div>'
+       +'<div style="background:#EEF9FF;border:2px solid #118AB2;border-radius:10px;padding:5px 9px;font-size:6.5pt;font-weight:700;color:#118AB2;">💧 '+(hydT.auto?hydBase+'ml<br><span style="font-weight:400;font-size:5.5pt;">'+(isEn?'+500ml training':'+500ml προπόνηση')+'</span>':(hydBase?hydBase+'ml<br>':'')+'<span style="font-weight:400;font-size:5.5pt;">'+esc(hydNoteTxt)+'</span>')+'</div>'
        +'</div>'
        +'</div>'
        // Sticker bar
@@ -608,7 +632,7 @@ function exportPDF(lang){
          var result=delta<0?(isEn?'≈ weight loss ~'+kgPerWeek+'kg/week':'≈ απώλεια ~'+kgPerWeek+'kg/εβδ.'):(isEn?'≈ muscle gain phase':'≈ φάση αύξησης μάζας');
          return'<div class="hrdef">'+lbl+'<b>'+(delta<0?'':'+')+(isEn?delta+' kcal/day':delta+' kcal/ημ.')+'</b>  '+result+'</div>';
        })()
-       +'<div class="hrhyd">'+esc(hydStr)+'  ('+numTDays+(isEn?' training days':' ημ. προπ.')+')</div>'
+       +'<div class="hrhyd">'+esc(hydStr)+(hydT.auto?'  ('+numTDays+(isEn?' training days':' ημ. προπ.')+')':'')+'</div>'
        +'</div></div>'
        // Color legend
        +'<div class="legend">'
@@ -622,6 +646,7 @@ function exportPDF(lang){
     +choPdfHtml
     +selectedSuppHtml
     +suppHtml
+    +renalSuppHtml
     +hydrationHtml
     +'<div class="shop-page">'+fxHtml+spicesHtml+(shopHtml?'</div><div class="shop-page">'+shopHtml:'')
     +'<div class="footer">'
@@ -1942,7 +1967,10 @@ function exportGoogleDocs(){
 
   // compact header: logo left | client info right
   var numTDays=(c.trainDays||[]).filter(function(x){return x;}).length;
-  var hydStr='Ενυδάτωση Ανάπαυση: '+(t.hydBase||Math.round(c.weight*35))+'ml  /  Προπόνηση: '+(t.hydTrain||Math.round((t.hydBase||c.weight*35)+(c.trainHoursPerDay||1)*500))+'ml  ('+numTDays+' ημ. προπ.)';
+  var _hw=getHydrationTarget(c);   // H5
+  var hydStr=_hw.auto
+    ?'Ενυδάτωση Ανάπαυση: '+_hw.ml+'ml  /  Προπόνηση: '+_hw.trainMl+'ml  ('+numTDays+' ημ. προπ.)'
+    :'Ενυδάτωση: '+(_hw.ml?_hw.ml+'ml — ':'')+'Πρόσληψη υγρών σύμφωνα με τις οδηγίες του νεφρολόγου σας';
   var headerTbl='<w:tbl>'
     +'<w:tblPr><w:tblW w:w="'+PAGE_W+'" w:type="dxa"/>'
     +'<w:tblBorders>'
