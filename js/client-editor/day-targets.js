@@ -164,8 +164,11 @@ function getDayTgtEff(c,t){
   // CRITICAL FIX: Always recalculate daily targets to ensure growthAdd is included
   // Don't rely on cached c.dayTargets as it may be stale
   var eff=makeDayTgtDefaults(c,t);
-  // Store freshly calculated values for persistence
-  if(c) c.dayTargets=eff;
+  // Store freshly calculated values for persistence — ΕΚΤΟΣ από πελάτη που δεν έχει ακόμα μετατραπεί σε g/kg πριν
+  // τρέξει η μετατροπή αυτής της συνεδρίας (review M-3a, 2026-12-18): η μετατροπή διαβάζει τα ΑΠΟΘΗΚΕΥΜΕΝΑ
+  // c.dayTargets. Με cache, η εφαρμογή ζωγραφίζει πριν τελειώσει η φόρτωση από το cloud· χωρίς αυτόν τον έλεγχο
+  // η πρώτη ζωγραφιά έγραφε εδώ γραμμάρια του ΝΕΟΥ υπολογισμού και η μετατροπή τα έπαιρνε για «αποθηκευμένα».
+  if(c && !proteinMigrationPending(c)) c.dayTargets=eff;
   return eff;
 
 }
@@ -1199,6 +1202,9 @@ function buildMacroDistributionHtml(c,t){
     +'<span style="font-size:12px;color:#5b6b67">× '+String(t.pRefKg||0).replace('.',',')+' kg ('+esc(t.pRefBasis||'')+')'
     +(t.pRange?' · εύρος '+esc(t.pRange.label)+': '+_rangeStr(t.pRange):'')
     +(srcLbl?' · '+esc(srcLbl):'')+'</span>'
+    // Review (Low): τιμή που έγραψε ο νεφρολόγος, ενώ το νεφρικό είναι πλέον ανενεργό → ενημέρωση, όχι αλλαγή
+    +(t.pNephroInactive?'<span class="prot-nephro-inactive" style="font-size:11px;background:#e3f2fd;color:#0d47a1;border-radius:10px;padding:1px 8px" title="Η τιμή γράφτηκε όσο ήταν ενεργό το «Νεφρική επιβάρυνση»">ℹ️ τιμή νεφρολόγου — νεφρικό ανενεργό</span>'
+      +'<button class="btn tertiary" style="padding:2px 8px;font-size:11px" onclick="proteinUsePresetDefault()">↺ προεπιλογή preset</button>':'')
     +(t.pSrc==='renal-manual'?'<button class="btn tertiary" style="padding:2px 8px;font-size:11px" onclick="proteinUsePresetDefault()" title="Επιστροφή στην προεπιλογή KDIGO 2024">↺ 0,8 KDIGO</button>':'')
     +'</div>';
   // H5: νεφρικό — νάτριο, ενυδάτωση (μόνο του νεφρολόγου), κάλιο/φώσφορος, συμπληρώματα
@@ -1206,7 +1212,7 @@ function buildMacroDistributionHtml(c,t){
     var _renRepro=!!(c.pregnant||c.lactating);
     var _rsw=(typeof getRenalSuppWarning==='function')?getRenalSuppWarning(c):null;
     html+='<div class="renal-box" style="background:#FFF8E1;border-left:4px solid #F9A825;border-radius:6px;padding:8px 10px;margin:4px 0 8px;font-size:12px;color:#5d4037;line-height:1.6">'
-      +'<b>🫘 Νεφρική επιβάρυνση</b>'+(_renRepro?' — <b style="color:#c62828">'+(c.pregnant?'εγκυμοσύνη':'θηλασμός')+': καμία αυτόματη αλλαγή πρωτεΐνης/νατρίου, απαιτείται νεφρολόγος/μαιευτήρας</b>':'')
+      +'<b>🫘 Νεφρική επιβάρυνση</b>'+(t.pRenalMinor?' — <b style="color:#c62828">ανήλικος: καμία αυτόματη αλλαγή πρωτεΐνης, απαιτείται νεφρολόγος (στην παιδική ΧΝΝ η πρωτεΐνη δεν περιορίζεται)</b>':'')+(_renRepro?' — <b style="color:#c62828">'+(c.pregnant?'εγκυμοσύνη':'θηλασμός')+': καμία αυτόματη αλλαγή πρωτεΐνης/νατρίου, απαιτείται νεφρολόγος/μαιευτήρας</b>':'')
       +'<br>🧂 Νάτριο: '+(_renRepro?'χωρίς αυτόματο όριο':'<b>&lt;2.000 mg/ημέρα</b> (KDIGO 2024)')
       +'<br>💧 Ενυδάτωση: <input id="inp-hyd-nephro" type="number" min="500" max="5000" step="50" placeholder="ml" value="'+(c.hydNephroMl>0?c.hydNephroMl:'')+'" onchange="setHydNephroMl(this.value)" style="width:72px;padding:2px 4px;font-size:12px"> ml/ημέρα — '+esc(t.hydNote||'σύμφωνα με τον νεφρολόγο')+(c.hydNephroMl>0?'':' · χωρίς αυτόματο στόχο')
       +'<br>🍌 Κάλιο / φώσφορος: περιορισμός μόνο αν το ζητήσει ο νεφρολόγος (eGFR &lt;45 ή υψηλά επίπεδα)'
@@ -1298,7 +1304,14 @@ function savedDayProtein(c){
   var sum=ps.reduce(function(a,b){return a+b;},0), mn=Math.min.apply(null,ps), mx=Math.max.apply(null,ps);
   return {g:Math.round(sum/7), min:mn, max:mx, varied:mn!==mx};
 }
+// Έχει τρέξει η μετατροπή σε αυτή τη συνεδρία; Μέχρι τότε η ζωγραφιά δεν ξαναγράφει τα c.dayTargets ενός παλιού
+// (χωρίς protGkg/protGkgSrc) πελάτη — βλ. getDayTgtEff. Ξεκινά false σε κάθε φόρτωση σελίδας.
+var _protMigrationRan=false;
+function proteinMigrationPending(c){
+  return !_protMigrationRan && !!c && !(c.protGkg>0) && !c.protGkgSrc;
+}
 function runProteinGkgMigration(){
+  _protMigrationRan=true;
   if(typeof clients==='undefined' || !clients || !clients.length) return 0;
   var n=0;
   clients.forEach(function(c){ if(migrateClientProteinGkg(c)) n++; });

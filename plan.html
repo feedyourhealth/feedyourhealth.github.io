@@ -1564,7 +1564,7 @@ function checkinSummaryFor(dateKey){
   const goalMl=(mi.isMatch&&h.matchMl)?h.matchMl:(pd.isTrain&&h.trainMl)?h.trainMl:(h.baseMl||2000);
   return {
     p_meals_done:mDone, p_meals_total:mealsN,
-    p_water_glasses:waterAll[dateKey]||0, p_water_goal:Math.max(6,Math.round(goalMl/per)),
+    p_water_glasses:waterAll[dateKey]||0, p_water_goal:hydNoGoal()?0:Math.max(6,Math.round(goalMl/per)),   // H-2: νεφρικό χωρίς οδηγία → 0 = «χωρίς στόχο» (στήλη integer NOT NULL default 0 — ποτέ null)
     p_supps_done:sDone, p_supps_total:supCount
   };
 }

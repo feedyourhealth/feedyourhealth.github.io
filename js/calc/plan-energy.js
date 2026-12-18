@@ -90,7 +90,8 @@ function proteinRefWeight(c){
   var h=+(c&&c.height)||0, age=+(c&&c.age)||0;
   if(!(kg>0) || !(h>0)) return out;
   var m=h/100; out.bmi=+(kg/(m*m)).toFixed(1);
-  if(age<18 || kg/(m*m)<30) return out;
+  // Review M-2: ηλικία που λείπει (0/null) = ΕΝΗΛΙΚΑΣ, ίδιο με το isMinor του calcTDEE (προειδοποίηση εκεί)
+  if((age>0 && age<18) || kg/(m*m)<30) return out;
   out.obese=true;                                   // ενήλικας με ΔΜΣ ≥30 → εμφανίζεται ο επιλογέας
   var pp=preg?' προ εγκυμοσύνης':'';
   var mode=c.protRefMode;
@@ -131,19 +132,26 @@ function clientProteinInfo(c){
   var range=proteinRangeFor(c);
   var renal=!!(c && c.medConditions && c.medConditions.renal);
   var repro=!!(c && (c.pregnant || c.lactating));
+  // Review M-1: <18 με νεφρικό → καμία αυτόματη αλλαγή (παιδιατρική ΧΝΝ: η πρωτεΐνη δεν περιορίζεται — ανάπτυξη)
+  var minor=!!(c && c.age>0 && c.age<18);
+  // Review M-3: εγκυμοσύνη/θηλασμός → το εύρος δεν πέφτει κάτω από το ελάχιστο 1.1 / 1.3 g/kg (IOM DRI)·
+  // έτσι η προεπιλογή (που ανεβαίνει στο ελάχιστο) δεν σημαίνεται «εκτός εύρους».
+  var reproFloor=(c && c.pregnant)?1.1:((c && c.lactating)?1.3:0);
+  if(range && reproFloor){
+    range={lo:Math.max(range.lo,reproFloor), hi:Math.max(range.hi,reproFloor), def:Math.max(range.def,reproFloor), label:range.label, reproFloor:reproFloor};
+  }
   // KDIGO 2024: 0.8 g/kg — εκτός αν ο διαιτολόγος έγραψε δική του τιμή· σε εγκυμοσύνη/θηλασμό καμία
   // αυτόματη αλλαγή (απαιτείται νεφρολόγος/μαιευτήρας — βλ. H5).
   // H5: το 0.8 είναι ΠΡΟΕΠΙΛΟΓΗ — τιμή που γράφτηκε ενώ ήταν ενεργό το νεφρικό (c.protGkgRenal) = οδηγία
   // νεφρολόγου ('renal-manual')· παλιότερη χειροκίνητη τιμή (πριν το νεφρικό) ΔΕΝ υπερισχύει του 0.8.
-  if(renal && !repro){
+  if(renal && !repro && !minor){
     if(c.protGkgSrc==='manual' && c.protGkgRenal && c.protGkg>0) return {gkg:+c.protGkg, src:'renal-manual', range:range};
     return {gkg:0.8, src:'renal', range:range};
   }
   if(c && c.protGkg>0) return {gkg:+c.protGkg, src:c.protGkgSrc||'migrated', range:range};
   // Προεπιλογή preset — ποτέ κάτω από το ελάχιστο εγκυμοσύνης 1.1 / θηλασμού 1.3 g/kg (IOM DRI)
   if(c && c.protGkgSrc==='preset'){
-    var def=range?range.def:1.0;
-    if(c.pregnant) def=Math.max(def,1.1); else if(c.lactating) def=Math.max(def,1.3);
+    var def=Math.max(range?range.def:1.0, reproFloor);
     return {gkg:def, src:'preset', range:range};
   }
   return {gkg:null, src:'legacy', range:range};
@@ -402,15 +410,30 @@ function calcTDEE(c){
   if(protGperKg<1.2 && goalDelta<0 && !renalOn){
     warnings.push({type:'warn',msg:'⚠️ Πρωτείνη χαμηλή: '+protGperKg+'g/kg (ελάχιστο 1.2 για απώλεια)'});
   }
+  // Review M-2: λείπει ηλικία/ύψος → ορατή προειδοποίηση αντί για σιωπηλή προεπιλογή
+  if(!(c.age>0)){
+    warnings.push({type:'warn',msg:'⚠️ Λείπει ημερομηνία γέννησης — ο υπολογισμός γίνεται ως ενήλικας.'});
+  }
+  if(c.weight>0 && !(c.height>0)){
+    warnings.push({type:'warn',msg:'⚠️ Λείπει ύψος — πρωτεΐνη σε πραγματικό βάρος (δεν υπολογίζεται ΔΜΣ / βάρος αναφοράς).'});
+  }
+  var renalMinor=renalOn && isMinor && !(c.pregnant || c.lactating);
+  if(renalMinor){
+    warnings.push({type:'alert',msg:'🫘 Ανήλικος με νεφρική επιβάρυνση — απαιτείται νεφρολόγος. Καμία αυτόματη αλλαγή πρωτεΐνης (στην παιδική ΧΝΝ η πρωτεΐνη δεν περιορίζεται, λόγω ανάπτυξης).'});
+  }
   if(renalOn && (c.pregnant || c.lactating)){
     warnings.push({type:'alert',msg:'🫘 Νεφρική επιβάρυνση + '+(c.pregnant?'εγκυμοσύνη':'θηλασμός')+': καμία αυτόματη αλλαγή πρωτεΐνης/νατρίου — απαιτείται νεφρολόγος/μαιευτήρας.'});
   }
-  if(renalOn && protGperKg>1.3){
+  if(renalOn && !renalMinor && protGperKg>1.3){
     warnings.push({type:'alert',msg:'🫘 Νεφρική επιβάρυνση: πρωτεΐνη '+protGperKg+' g/kg — πάνω από το όριο 1.3 g/kg (KDIGO 2024).'});
   }
   // H3: πρωτεΐνη + λίπος ξεπερνούν τις θερμίδες → οι υδατάνθρακες κόβονται στο 0 και το πλάνο δεν «κλείνει».
-  if(protG*4+fatG*9>target){
-    warnings.push({type:'alert',msg:'🔴 Πρωτεΐνη ('+protG+'g) + λίπος ('+fatG+'g) = '+(protG*4+fatG*9)+' kcal, πάνω από τον στόχο '+target+' kcal — οι υδατάνθρακες βγαίνουν 0. Μείωσε το g/kg πρωτεΐνης ή το % λίπους.'});
+  // Κετογονική: οι υδατάνθρακες είναι σταθεροί, οπότε μετρά το σύνολο (ανοχή 9 kcal για στρογγυλοποίηση).
+  if(c.dietType==='keto' ? (protG*4+fatG*9+carbG*4>target+9) : (protG*4+fatG*9>target)){
+    warnings.push({type:'alert',msg:(c.dietType==='keto'
+      // κετογονική: οι υδατάνθρακες είναι σταθερό % — αυτό που ξεπερνιέται είναι το σύνολο θερμίδων
+      ?'🔴 Κετογονική: πρωτεΐνη ('+protG+'g) + λίπος ('+fatG+'g) + υδατάνθρακες ('+carbG+'g) = '+(protG*4+fatG*9+carbG*4)+' kcal, πάνω από τον στόχο '+target+' kcal. Μείωσε το g/kg πρωτεΐνης.'
+      :'🔴 Πρωτεΐνη ('+protG+'g) + λίπος ('+fatG+'g) = '+(protG*4+fatG*9)+' kcal, πάνω από τον στόχο '+target+' kcal — οι υδατάνθρακες βγαίνουν 0. Μείωσε το g/kg πρωτεΐνης ή το % λίπους.')});
   }
   if(protGperKg>3.0){
     warnings.push({type:'warn',msg:'⚠️ Πρωτείνη υψηλή: '+protGperKg+'g/kg (μέγιστο 3.0)'});
@@ -503,7 +526,8 @@ function calcTDEE(c){
     pregTrimester:pregTri,pregAdd:pregAdd,lactAdd:lactAdd,lactInfo:lactInfo,
     goalDelta:goalDelta,kcalFloor:bmrFloor,
     protGperKg:protGperKg,ea:ea,lbmForEA:lbmForEA,warnings:warnings,
-    pGkg:pGkgEff,pSrc:pInfo.src,pRefKg:pRef.kg,pRefBasis:pRef.basis,pRefMode:pRef.mode,pRefObese:pRef.obese,pRefAuto:pRef.auto,pRefNote:pRef.note,pRefActualKg:pRef.actualKg,pRefBmi:pRef.bmi,pRefIbw:pRef.ibw,pRange:pRange,pOutOfRange:pOutOfRange,fatFloorG:fatFloorG,
+    pGkg:pGkgEff,pSrc:pInfo.src,pRefKg:pRef.kg,pRefBasis:pRef.basis,pRefMode:pRef.mode,pRefObese:pRef.obese,pRefAuto:pRef.auto,pRefNote:pRef.note,pRefActualKg:pRef.actualKg,pRefBmi:pRef.bmi,pRefIbw:pRef.ibw,pRange:pRange,pOutOfRange:pOutOfRange,pRenalMinor:renalMinor,
+    pNephroInactive:!!(!renalOn && c.protGkgSrc==='manual' && c.protGkgRenal && c.protGkg>0),fatFloorG:fatFloorG,
     bmrMethod:t.bmrMethod||'Mifflin-St Jeor',ffmUsed:t.ffmUsed||null,usedRMR:t.usedRMR||false,
     bmrEq:t.bmrEq||null,bmrReason:t.bmrReason||'',ffmSrc:t.ffmSrc||'',bmrWarnings:bmrWarnings,
     incomplete:!!t.incomplete};

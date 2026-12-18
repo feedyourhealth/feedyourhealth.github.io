@@ -506,7 +506,8 @@ function recalculateMacros(c){
   // Do NOT re-apply it here to avoid double-counting
 
   // 5. Store updated targets and metadata
-  c.dayTargets=dayTargets;
+  // review M-3a: όχι πριν τρέξει η μετατροπή πρωτεΐνης (διαβάζει τα αποθηκευμένα c.dayTargets) — βλ. getDayTgtEff
+  if(!(typeof proteinMigrationPending==='function' && proteinMigrationPending(c))) c.dayTargets=dayTargets;
   c._lastTDEE=t.tdee;
   c._lastTarget=t.target;
   c._lastSportApplied=c.sport;

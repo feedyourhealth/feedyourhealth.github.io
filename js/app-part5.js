@@ -953,10 +953,15 @@ function suppDietitianFlags(c, id) {
 
 // Δόσεις για τον ΠΕΛΑΤΗ σε γραμμάρια/mg, όχι ανά κιλό: «0.25-0.40g/kg» → «27-44g» (× βάρος αναφοράς
 // πρωτεΐνης H4 — ίδιο με το πραγματικό εκτός ΔΜΣ ≥30), «3-6mg/kg» → mg × πραγματικό βάρος. Και ru (г/кг, мг/кг).
-function suppDoseAbs(dose, c) {
+// Review 2026-12-18 (Low): ΜΟΝΟ οι πρωτεΐνες σε σκόνη παίρνουν το βάρος αναφοράς πρωτεΐνης· όλα τα άλλα g/kg
+// (π.χ. recovery drink «1g/kg CHO») = πραγματικό βάρος, όπως το CHO module.
+var PROTEIN_POWDER_IDS = ['whey', 'casein', 'plant_prot'];
+var PROTEIN_POWDER_RX = /whey|casein|πρωτε[ιΐί]νη σε σκόνη|protein powder|φυτικ[ηή] πρωτε[ιΐί]νη|plant protein|протеин|protein tozu/i;
+function isProteinPowder(idOrName) { return _suppMatch(PROTEIN_POWDER_IDS, PROTEIN_POWDER_RX, idOrName); }
+function suppDoseAbs(dose, c, idOrName) {
   if (!dose || !c) return dose || '';
   var w = +c.weight > 0 ? +c.weight : 0;
-  var ref = (typeof proteinRefWeight === 'function') ? (proteinRefWeight(c).kg || w) : w;
+  var ref = (isProteinPowder(idOrName) && typeof proteinRefWeight === 'function') ? (proteinRefWeight(c).kg || w) : w;
   if (!(w > 0)) return dose;
   return String(dose).replace(/(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*(\d+(?:[.,]\d+)?))?\s*(mg|g|мг|г)\s*\/\s*(kg|кг)/g, function(m, a, b, u) {
     var isMg = (u === 'mg' || u === 'мг'), kg = isMg ? w : ref;
@@ -988,6 +993,7 @@ function caffeineDoseText(c, lang) {
   var k = caffeinePlan(c), s = k.single, d = k.daily;
   // <18: μόνο το ημερήσιο όριο — καμία οδηγία για απόδοση/προπόνηση
   if (k.group === 'minor') {
+    if (!(d > 0)) return '';   // <18 χωρίς βάρος: κανένα «όχι πάνω από 0 mg» — η γραμμή δόσης κρύβεται
     if (lang === 'en') return 'no more than ' + d + ' mg per day';
     if (lang === 'ru') return 'не более ' + d + ' мг в сутки';
     if (lang === 'tr') return 'günde en fazla ' + d + ' mg';
@@ -1004,11 +1010,59 @@ var CHOC_MILK_TXT = {el: 'πρώτη επιλογή: σοκολατούχο γά
   ru: 'лучший вариант: шоколадное молоко', tr: 'ilk tercih: çikolatalı süt'};
 function suppClientDose(idOrName, dose, c, lang) {
   if (isCaffeineSupp(idOrName)) return caffeineDoseText(c, lang);
-  var d = suppDoseAbs(dose, c);
+  var d = suppDoseAbs(dose, c, idOrName);
   // <18 + recovery drink (αθλητικό τρόφιμο, μένει): πρώτη επιλογή σοκολατούχο γάλα
   if (isMinorClient(c) && (idOrName === 'recovery' || /recovery|αποκατάστασ/i.test(idOrName || '')))
     d = (CHOC_MILK_TXT[lang] || CHOC_MILK_TXT.el) + (d ? ' · ' + d : '');
   return d;
+}
+// 📄 Συμπληρώματα για τα έγγραφα ΠΕΛΑΤΗ Word (RTF) / Google Docs (docx) — ίδιοι κανόνες με PDF/link (review
+// 2026-12-18 H-1): νεφρικό (όχι ως πρόταση + σημείωση νεφρολόγου), <18 (εργογόνα/ύπνου όχι ως πρόταση· όσα
+// πρόσθεσε ο διαιτολόγος χωρίς χρονισμό), ενισχυτές ορμονών ποτέ ως πρόταση, καφεΐνη με όρια EFSA, δόσεις σε g/mg,
+// «μόνο πιστοποιημένα προϊόντα» για αθλητές. Επιστρέφει {groups:[{timing, items:[{name,dose,source}]}], renalMsg}.
+// timing '—' = χωρίς ώρα λήψης (εργογόνο ανηλίκου, πρόταση χωρίς χρονισμό στον κατάλογο).
+function clientSuppGroups(c, lang) {
+  lang = lang || 'el';
+  var isEn = lang === 'en', ll = isEn ? 'en' : 'el';
+  var out = {groups: [], renalMsg: null};
+  if (!c) return out;
+  var renalTxt = isEn ? 'only with your nephrologist\'s approval' : 'μόνο με έγκριση του νεφρολόγου σας';
+  var byT = {}, seen = {}, excl = c.suppExclude || [];
+  var list = (typeof SUPPS !== 'undefined') ? SUPPS : [];
+  function add(tm, it) { (byT[tm] = byT[tm] || []).push(it); }
+  function deco(idOrName, d) {
+    return (d || '') + ((isRenalClient(c) && (isRenalSuppId(idOrName) || isRenalSuppName(idOrName))) ? ' — ⚠️ ' + renalTxt : '')
+      + (suppCertFor(c, idOrName) ? ' — ' + SUPP_CERT_TXT[ll] : '');
+  }
+  (c.supps || []).forEach(function(id) {
+    var s = list.find(function(x) { return x.id === id; });
+    if (!s) return;
+    seen[s.name] = 1;
+    var it = {name: (isEn && s.nameEn) || s.name, source: 'existing',
+      dose: deco(id, suppClientDose(id, s.dose, c, lang) || (isEn ? '(per product label)' : '(βάσει ετικέτας προϊόντος)'))};
+    if (minorErgoFor(c, id)) { add('—', it); return; }   // <18 εργογόνα: χωρίς «πριν/μετά την προπόνηση»
+    (s.timing || []).forEach(function(ti) {
+      if (SUPP_TIMINGS.indexOf(ti.t) === -1 || excl.indexOf(id + '|' + ti.t) > -1) return;
+      add(ti.t, it);
+    });
+  });
+  (c.selectedSupplements || []).forEach(function(su) {
+    var nm = su && su.supplement;
+    if (!nm || seen[nm]) return;
+    seen[nm] = 1;
+    if (renalHidesRecommended(c, nm)) return;
+    var s = list.find(function(x) { return x.name === nm || x.nameEn === nm; });
+    var it = {name: nm, source: 'recommended', dose: deco(nm, suppClientDose(s ? s.id : nm, su.dose || su.info || '', c, lang))};
+    var ts = (s && s.timing || []).filter(function(ti) { return SUPP_TIMINGS.indexOf(ti.t) > -1; });
+    if (!ts.length) { add('—', it); return; }
+    ts.forEach(function(ti) { add(ti.t, it); });
+  });
+  SUPP_TIMINGS.concat(['—']).forEach(function(tm) {
+    if (byT[tm] && byT[tm].length) out.groups.push({timing: (isEn && tm !== '—' && typeof EN_SUPP_TIMINGS !== 'undefined' && EN_SUPP_TIMINGS[tm]) || tm, items: byT[tm]});
+  });
+  var w = getRenalSuppWarning(c, isEn);
+  out.renalMsg = w ? w.clientMsg : null;
+  return out;
 }
 
 // Get protocol for a specific condition

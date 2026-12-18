@@ -508,11 +508,15 @@ function renderSuppNotes(){
   // ☕ Καφεΐνη: δόση πριν την άσκηση με όρια EFSA 2015 — ο διαιτολόγος μπορεί να ορίσει άλλη (πάντα ≤ ημερήσιο όριο)
   if(c.supps.indexOf('caffeine')>-1 && typeof caffeinePlan==='function'){
     var kp=caffeinePlan(c);
+    if(kp.group==='minor' && !(kp.daily>0)){
+      html+='<div class="supp-caffeine" style="font-size:12px;color:#c62828;margin:6px 0">☕ Καφεΐνη: ⚠️ ανήλικος χωρίς βάρος — δεν υπολογίζεται όριο (≤3 mg/kg/ημέρα)· στον πελάτη δεν εμφανίζεται δόση</div>';
+    } else {
     var grpLbl={adult:'ενήλικας',minor:'<18: ≤3 mg/kg/ημέρα',pregnancy:'εγκυμοσύνη',lactation:'θηλασμός'}[kp.group]||'';
     html+='<div class="supp-caffeine" style="font-size:12px;color:#5b6b67;margin:6px 0">☕ Καφεΐνη ανά δόση: '
       +'<input id="inp-caffeine-dose" type="number" min="25" max="400" step="25" placeholder="'+kp.single+'" value="'+(c.caffeineDoseMg>0?c.caffeineDoseMg:'')+'" onchange="setCaffeineDoseMg(this.value)" style="width:64px;padding:2px 4px;font-size:12px"> mg'
       +' → <b>'+kp.single+' mg</b> · όριο ημέρας <b>'+kp.daily+' mg</b> ('+grpLbl+', EFSA 2015)'+(kp.override?' · δική σου τιμή':'')
       +(kp.group==='minor'?' · <b style="color:#c62828">⚠️ ανήλικος — μόνο με ενημέρωση γονέα</b>':'')+'</div>';
+    }
   }
   html+=rswHtml+'</div>';
   el.innerHTML=any?html:rswHtml;
