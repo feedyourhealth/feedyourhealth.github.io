@@ -375,6 +375,7 @@ function renderMain(){
         return'<label style="display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--card-bg);border:1px solid var(--border-light);border-radius:4px;cursor:pointer;"><input type="checkbox" value="'+supp.id+'" '+(isSelected?'checked':'')
           +' onchange="toggleSportSupplement(\''+supp.id+'\',this.checked);" style="cursor:pointer;"/><span style="font-size:12px;">'+suppName
           +((typeof isRenalClient==='function'&&isRenalClient(c)&&isRenalSuppId(supp.id))?' <span style="color:#c62828" title="Νεφρική επιβάρυνση">⚠️ μόνο με έγκριση νεφρολόγου</span>'
+            :(typeof caffeineHiddenFor==='function'&&caffeineHiddenFor(c,supp.id))?' <span style="color:#c62828">⚠️ ανήλικος χωρίς βάρος — καφεΐνη κρυμμένη</span>'
             :(typeof minorErgoFor==='function'&&minorErgoFor(c,supp.id))?' <span style="color:#c62828">⚠️ ανήλικος — μόνο με ενημέρωση γονέα</span>'
             :(typeof isHormoneSupp==='function'&&isHormoneSupp(supp.id))?' <span style="color:#c62828">⚠️ χωρίς τεκμηρίωση · κίνδυνος doping</span>'
             :(supp.required?' ⭐':''))+'</span></label>';

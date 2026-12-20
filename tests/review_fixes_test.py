@@ -76,7 +76,7 @@ CLIENTS = [
     cl('pg', 'Έγκυος', sex='F', age=32, height=165, weight=70, prePregnancyWeight=64, pregnant=True, gestationalWeek=20,
        protGkg=1.0, protGkgSrc='migrated'),
     # Low: minor caffeine without weight · keto alert · nephrologist value with renal off
-    cl('mw', 'Ανήλικος χωρίς βάρος', sex='M', age=15, height=170, weight=None, supps=['caffeine']),
+    cl('mw', 'Ανήλικος χωρίς βάρος', sex='M', age=15, height=170, weight=None, supps=['caffeine', 'vit_d3'], shareToken='tokMW'),
     cl('kt', 'Κετογονική', sex='M', age=40, height=178, weight=85, dietType='keto', macroPreset='custom', macroP=25, macroF=60, macroC=15,
        goal='-500', protGkg=3.5, protGkgSrc='manual'),   # 298 g + carbs 15% + fat floor 43 g > target
     cl('nf', 'Πρώην νεφρικός', sex='M', age=50, height=175, weight=80, protGkg=0.6, protGkgSrc='manual', protGkgRenal=True),
@@ -242,7 +242,7 @@ try:
         check(cd == '', f"<18 without weight: no caffeine dose line ({cd!r})")
         J('selectClient("mw"); renderMain(); swTab(2);'); pg.wait_for_timeout(500)
         sn = J('(document.getElementById("supp-notes")||{}).innerText||""')
-        check('0 mg' not in sn and 'ανήλικος χωρίς βάρος' in sn, f"plan view: «ανήλικος χωρίς βάρος», no 0 mg ({sn[-120:]!r})")
+        check('0 mg' not in sn and 'ανήλικος χωρίς βάρος — καφεΐνη κρυμμένη' in sn, f"plan view: «ανήλικος χωρίς βάρος — καφεΐνη κρυμμένη», no 0 mg ({sn[-120:]!r})")
         t = T('kt')
         kw = [w for w in t['w'] if w.startswith('🔴')]
         check(kw and kw[0].startswith('🔴 Κετογονική') and 'βγαίνουν 0' not in kw[0], f"keto alert names the total, not «carbs 0» ({kw[:1]})")
@@ -259,15 +259,21 @@ try:
         lp = ''.join(J('window.__pdf'))
         check('FAO/WHO/UNU' not in lp and 'Cunningham' in lp, 'Lipometria PDF (adult athlete): its own equation (Cunningham)')
 
-        print('R1. <18 caffeine without weight: no label fallback in Word / Google Docs / PDF')
+        print('R1. <18 caffeine without weight: caffeine removed ENTIRELY from Word / Google Docs / PDF / link')
         for kind, fn in (('Word', word), ('GDocs', gdocs)):
             s = supp_part(fn('mw'))
-            check('Καφεΐνη' in s and 'βάσει ετικέτας' not in s, f'{kind} <18 no weight: caffeine without «(βάσει ετικέτας προϊόντος)» ({s[:160]!r})')
+            check('Καφεΐνη' not in s and 'Βιταμίνη D' in s, f'{kind} <18 no weight: no caffeine at all, other supps stay ({s[:160]!r})')
             s = supp_part(fn('tm'))
             check('Μαγνήσιο - (βάσει ετικέτας προϊόντος)' in s, f'{kind} adult: empty-dose supplement keeps the label fallback')
         J('window.__pdf=[]; selectClient("mw"); exportPDF("el")'); pg.wait_for_timeout(800)
         pdf = ''.join(J('window.__pdf'))
-        check('Καφεΐνη' in pdf and 'βάσει ετικέτας' not in pdf, 'PDF <18 no weight: caffeine without label fallback')
+        check('Καφεΐνη' not in pdf and 'καφεΐν' not in pdf.lower(), 'PDF <18 no weight: no caffeine at all')
+        snap = J('Cloud.publishPlan(clients.find(x=>x.id==="mw")).then(()=>window.__SERVER.shared["tokMW"].snapshot)')
+        names = [x.get('name', '') for x in (snap.get('supps') or [])]
+        check(not any('αφεΐν' in n or 'affein' in n for n in names) and names, f'link <18 no weight: no caffeine ({names})')
+        J('clients.find(x=>x.id==="mw").weight=60'); pg.wait_for_timeout(100)
+        check('Καφεΐνη' in supp_part(word('mw')), 'weight added → caffeine back with its ≤3 mg/kg cap')
+        J('clients.find(x=>x.id==="mw").weight=null')
         J('window.__pdf=[]; selectClient("tm"); exportPDF("el")'); pg.wait_for_timeout(800)
         check('(βάσει ετικέτας προϊόντος)' in ''.join(J('window.__pdf')), 'PDF adult: empty-dose supplement keeps the label fallback')
 

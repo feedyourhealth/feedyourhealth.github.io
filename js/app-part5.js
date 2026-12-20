@@ -1005,6 +1005,9 @@ function caffeineDoseText(c, lang) {
   return 'έως ' + s + ' mg περίπου 60 λεπτά πριν την προπόνηση (όχι πάνω από ' + d + ' mg συνολικά την ημέρα)';
 }
 function isCaffeineSupp(idOrName) { return idOrName === 'caffeine' || /καφε[ιΐί]ν|caffein|кофеин|kafein/i.test(idOrName || ''); }
+// <18 χωρίς βάρος: δεν υπολογίζεται κανένα όριο (≤3 mg/kg) → η καφεΐνη ΔΕΝ εμφανίζεται καθόλου στα κείμενα πελάτη
+// (Word / Google Docs / PDF / link)· στον διαιτολόγο: «⚠️ ανήλικος χωρίς βάρος — καφεΐνη κρυμμένη».
+function caffeineHiddenFor(c, idOrName) { return isCaffeineSupp(idOrName) && isMinorClient(c) && !(+c.weight > 0); }
 // Δόση συμπληρώματος για τον ΠΕΛΑΤΗ: καφεΐνη → caffeineDoseText (με όρια), αλλιώς g/mg αντί ανά κιλό.
 var CHOC_MILK_TXT = {el: 'πρώτη επιλογή: σοκολατούχο γάλα', en: 'first choice: chocolate milk',
   ru: 'лучший вариант: шоколадное молоко', tr: 'ilk tercih: çikolatalı süt'};
@@ -1045,6 +1048,7 @@ function clientSuppGroups(c, lang) {
     var s = list.find(function(x) { return x.id === id; });
     if (!s) return;
     seen[s.name] = 1;
+    if (caffeineHiddenFor(c, id)) return;
     var it = {name: (isEn && s.nameEn) || s.name, source: 'existing',
       dose: deco(id, suppClientDoseOrLabel(id, s.dose, c, lang))};
     if (minorErgoFor(c, id)) { add('—', it); return; }   // <18 εργογόνα: χωρίς «πριν/μετά την προπόνηση»
@@ -1057,7 +1061,7 @@ function clientSuppGroups(c, lang) {
     var nm = su && su.supplement;
     if (!nm || seen[nm]) return;
     seen[nm] = 1;
-    if (renalHidesRecommended(c, nm)) return;
+    if (renalHidesRecommended(c, nm) || caffeineHiddenFor(c, nm)) return;
     var s = list.find(function(x) { return x.name === nm || x.nameEn === nm; });
     var it = {name: nm, source: 'recommended', dose: deco(nm, suppClientDose(s ? s.id : nm, su.dose || su.info || '', c, lang))};
     // Re-review #6: η ώρα λήψης που αποθηκεύτηκε με τη σύσταση (su.timing) — ίδια με το link· χωρίς → «—»

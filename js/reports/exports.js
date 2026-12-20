@@ -186,7 +186,7 @@ function exportPDF(lang){
       var sx=null;SUPPS.forEach(function(x){if(x.id===id)sx=x;});
       if(!sx)return;
       // <18 εργογόνα: ΟΧΙ στον πίνακα ωρών («60' πριν / μετά την προπόνηση») — μόνο στη λίστα, απλό κείμενο
-      if(minorErgoFor(c,id))return;
+      if(minorErgoFor(c,id)||caffeineHiddenFor(c,id))return;
       sx.timing.forEach(function(ti){
         if(!sByT[ti.t])return;
         if(c.suppExclude.indexOf(id+'|'+ti.t)>-1)return;
@@ -290,6 +290,7 @@ function exportPDF(lang){
   var currentSupps=c.supps||[];
   currentSupps.forEach(function(suppId){
     var suppObj=SUPPS.find(function(s){return s.id===suppId;});
+    if(suppObj&&caffeineHiddenFor(c,suppId)){processedSuppNames.add(suppObj.name);return;}   // <18 χωρίς βάρος
     if(suppObj){
       consolidatedSupps.push({
         supplement:(isEn&&suppObj.nameEn)||suppObj.name,
@@ -307,7 +308,7 @@ function exportPDF(lang){
   if(c.selectedSupplements && c.selectedSupplements.length > 0){
     c.selectedSupplements.forEach(function(supp){
       // H5: νεφρικό → κρεατίνη/πρωτεΐνη σε σκόνη ΔΕΝ μπαίνουν ως προτεινόμενα (μόνο η προειδοποίηση)
-      if(renalHidesRecommended(c,supp.supplement)) return;
+      if(renalHidesRecommended(c,supp.supplement)||caffeineHiddenFor(c,supp.supplement)) return;
       if(!processedSuppNames.has(supp.supplement)){
         consolidatedSupps.push({
           supplement:supp.supplement,
@@ -1465,7 +1466,7 @@ function showReferences(){
       {label:'Katch-McArdle (1996)',desc:'BMR βάσει άλιπης μάζας (LBM)',citation:'McArdle WD, Katch FI, Katch VL. <i>Exercise Physiology</i> 4th ed. 1996. Lippincott Williams & Wilkins.',url:''},
       {label:'Cunningham (1980)',desc:'BMR βάσει άλιπης μάζας — προεπιλογή για αθλητές με BMI<30',citation:'Cunningham JJ. "A reanalysis of the factors influencing basal metabolic rate in normal adults." <i>Am J Clin Nutr</i> 1980;33(11):2372-2374. · Thompson J, Manore MM. <i>J Am Diet Assoc</i> 1996;96(1):30-34. · Jagim AR et al. <i>J Strength Cond Res</i> 2018;32(7):1875-1881.',url:'https://pubmed.ncbi.nlm.nih.gov/7435418/'},
       {label:'Frankenfield (2005)',desc:'Mifflin-St Jeor: η πιο αξιόπιστη εξίσωση σε άτομα με/χωρίς παχυσαρκία',citation:'Frankenfield D, Roth-Yousey L, Compher C. "Comparison of predictive equations for resting metabolic rate in healthy nonobese and obese adults." <i>J Am Diet Assoc</i> 2005;105(5):775-789.',url:'https://pubmed.ncbi.nlm.nih.gov/15883556/'},
-      {label:'Schofield (1985)',desc:'BMR παιδιών & εφήβων <18 ετών',citation:'Schofield WN. "Predicting basal metabolic rate, new standards and review of previous work." <i>Hum Nutr Clin Nutr</i> 1985;39C(Suppl 1):5-41.',url:'https://pubmed.ncbi.nlm.nih.gov/4044297/'},
+      {label:'FAO/WHO/UNU 1985',desc:'BMR παιδιών & εφήβων <18 ετών',citation:'Schofield WN. "Predicting basal metabolic rate, new standards and review of previous work." <i>Hum Nutr Clin Nutr</i> 1985;39C(Suppl 1):5-41.',url:'https://pubmed.ncbi.nlm.nih.gov/4044297/'},
       {label:'WHO/FAO/UNU (2004)',desc:'Συντελεστές φυσικής δραστηριότητας (PAL)',citation:'WHO/FAO/UNU. "Human Energy Requirements." <i>FAO Food and Nutrition Technical Report Series</i> 2004;1.',url:'https://www.fao.org/3/y5686e/y5686e.pdf'}
     ]},
     {cat:'📐 Σωματική Σύνθεση',items:[

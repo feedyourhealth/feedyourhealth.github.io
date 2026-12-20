@@ -1078,6 +1078,7 @@
         });
         if(!times.length)return;
         suppSeen[sx.name]=1;
+        if(caffeineHiddenFor(c,id))return;   // <18 χωρίς βάρος: καφεΐνη κρυμμένη
         // H5: δόση σε g/mg (όχι ανά κιλό)· νεφρικό + κρεατίνη/πρωτεΐνη σε σκόνη → σημάδι για προειδοποίηση δίπλα
         supps.push({name:(suppSfx&&sx['name'+suppSfx])||sx.name, dose:suppClientDose(id,(suppSfx?(doseTr||sx['dose'+suppSfx]):dose)||sx.dose||'',c,lang),
           timing:minorErgoFor(c,id)?'':times.join(', '),   // <18 εργογόνα: χωρίς «πριν/μετά την προπόνηση»
@@ -1088,7 +1089,7 @@
       // με το ίδιο suppTime() dictionary όπως τα Step 1 supps.
       (c.selectedSupplements||[]).forEach(function(su){
         var nm=su&&su.supplement; if(!nm||suppSeen[nm])return;
-        if(renalHidesRecommended(c,nm))return;   // H5: όχι ως πρόταση σε νεφρικό — μόνο η προειδοποίηση
+        if(renalHidesRecommended(c,nm)||caffeineHiddenFor(c,nm))return;   // H5: όχι ως πρόταση σε νεφρικό — μόνο η προειδοποίηση
         suppSeen[nm]=1;
         supps.push({name:suppNameByText(nm), dose:suppClientDose(nm,su.dose||su.info||'',c,lang), timing:su.timing?suppTime(su.timing):'', cert:suppCertFor(c,nm)});
       });

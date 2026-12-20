@@ -513,7 +513,7 @@ function renderSuppNotes(){
   if(c.supps.indexOf('caffeine')>-1 && typeof caffeinePlan==='function'){
     var kp=caffeinePlan(c);
     if(kp.group==='minor' && !(kp.daily>0)){
-      html+='<div class="supp-caffeine" style="font-size:12px;color:#c62828;margin:6px 0">☕ Καφεΐνη: ⚠️ ανήλικος χωρίς βάρος — δεν υπολογίζεται όριο (≤3 mg/kg/ημέρα)· στον πελάτη δεν εμφανίζεται δόση</div>';
+      html+='<div class="supp-caffeine" style="font-size:12px;color:#c62828;margin:6px 0">☕ ⚠️ ανήλικος χωρίς βάρος — καφεΐνη κρυμμένη (στο Word / Docs / PDF / link δεν εμφανίζεται καθόλου· βάλε βάρος για όριο ≤3 mg/kg/ημέρα)</div>';
     } else {
     var grpLbl={adult:'ενήλικας',minor:'<18: ≤3 mg/kg/ημέρα',pregnancy:'εγκυμοσύνη',lactation:'θηλασμός'}[kp.group]||'';
     html+='<div class="supp-caffeine" style="font-size:12px;color:#5b6b67;margin:6px 0">☕ Καφεΐνη ανά δόση: '
