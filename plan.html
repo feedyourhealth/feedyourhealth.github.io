@@ -797,6 +797,7 @@ const I18N={
     glanceScore:'σκορ εβδ.', glanceStreak:'σερί', glanceWeight:'βάρος kg', scoreWord:'σκορ',
     goalHeroLbl:'Ο στόχος σου', goalHeroArrow:'Από {start} kg — {diff} kg να πάμε!',
     waterLabel:'Ενυδάτωση', waterMatchNote:'Αυξημένος στόχος λόγω αγώνα σήμερα.',
+    renalHydNote:'Πρόσληψη υγρών σύμφωνα με τις οδηγίες του νεφρολόγου σας.', renalSuppNote:'Μην ξεκινήσετε κρεατίνη ή πρωτεΐνη σε σκόνη χωρίς έγκριση του νεφρολόγου σας.', renalSuppShort:'Μόνο με έγκριση του νεφρολόγου σας', suppCertNote:'Μόνο πιστοποιημένα προϊόντα (Informed Sport / NSF Certified for Sport)',
     dayMon:'Δευ',dayTue:'Τρι',dayWed:'Τετ',dayThu:'Πεμ',dayFri:'Παρ',daySat:'Σαβ',daySun:'Κυρ',
     subPlan:'Το εβδομαδιαίο πλάνο μου', subProg:'Η πρόοδός μου', subShop:'Λίστα για ψώνια', subWater:'Ενυδάτωση',
     subSupps:'Τα συμπληρώματά μου', subSpices:'Μπαχαρικά & βότανα', subFruits:'Λίστα ανταλλαγής φρούτων',
@@ -911,6 +912,7 @@ const I18N={
     glanceScore:'week score', glanceStreak:'streak', glanceWeight:'weight kg', scoreWord:'score',
     goalHeroLbl:'Your goal', goalHeroArrow:'From {start} kg — {diff} kg to go!',
     waterLabel:'Hydration', waterMatchNote:'Higher target due to today\'s match.',
+    renalHydNote:'Fluid intake as advised by your nephrologist.', renalSuppNote:'Do not start creatine or protein powder without your nephrologist\'s approval.', renalSuppShort:'Only with your nephrologist\'s approval', suppCertNote:'Certified products only (Informed Sport / NSF Certified for Sport)',
     dayMon:'Mon',dayTue:'Tue',dayWed:'Wed',dayThu:'Thu',dayFri:'Fri',daySat:'Sat',daySun:'Sun',
     subPlan:'My weekly plan', subProg:'My progress', subShop:'Shopping list', subWater:'Hydration',
     subSupps:'My supplements', subSpices:'Spices & herbs', subFruits:'Fruit exchange list',
@@ -1025,6 +1027,7 @@ const I18N={
     glanceScore:'счёт нед.', glanceStreak:'серия', glanceWeight:'вес кг', scoreWord:'счёт',
     goalHeroLbl:'Ваша цель', goalHeroArrow:'От {start} кг — осталось {diff} кг!',
     waterLabel:'Гидратация', waterMatchNote:'Повышенная цель из-за сегодняшнего матча.',
+    renalHydNote:'Потребление жидкости — по указаниям вашего нефролога.', renalSuppNote:'Не начинайте принимать креатин или протеиновый порошок без одобрения вашего нефролога.', renalSuppShort:'Только с одобрения вашего нефролога', suppCertNote:'Только сертифицированные продукты (Informed Sport / NSF Certified for Sport)',
     dayMon:'Пн',dayTue:'Вт',dayWed:'Ср',dayThu:'Чт',dayFri:'Пт',daySat:'Сб',daySun:'Вс',
     subPlan:'Мой недельный план', subProg:'Мой прогресс', subShop:'Список покупок', subWater:'Гидратация',
     subSupps:'Мои добавки', subSpices:'Специи и травы', subFruits:'Список замены фруктов',
@@ -1139,6 +1142,7 @@ const I18N={
     glanceScore:'haftalık puan', glanceStreak:'seri', glanceWeight:'kilo kg', scoreWord:'puan',
     goalHeroLbl:'Hedefin', goalHeroArrow:'{start} kg\'dan — {diff} kg kaldı!',
     waterLabel:'Sıvı alımı', waterMatchNote:'Bugünkü maç nedeniyle hedef artırıldı.',
+    renalHydNote:'Sıvı alımınızı nefroloğunuzun önerilerine göre ayarlayın.', renalSuppNote:'Nefroloğunuzun onayı olmadan kreatin veya protein tozu kullanmaya başlamayın.', renalSuppShort:'Yalnızca nefroloğunuzun onayıyla', suppCertNote:'Yalnızca sertifikalı ürünler (Informed Sport / NSF Certified for Sport)',
     dayMon:'Pzt',dayTue:'Sal',dayWed:'Çar',dayThu:'Per',dayFri:'Cum',daySat:'Cmt',daySun:'Paz',
     subPlan:'Haftalık planım', subProg:'İlerlemem', subShop:'Alışveriş listesi', subWater:'Sıvı alımı',
     subSupps:'Takviyelerim', subSpices:'Baharat ve otlar', subFruits:'Meyve değişim listesi',
@@ -1560,7 +1564,7 @@ function checkinSummaryFor(dateKey){
   const goalMl=(mi.isMatch&&h.matchMl)?h.matchMl:(pd.isTrain&&h.trainMl)?h.trainMl:(h.baseMl||2000);
   return {
     p_meals_done:mDone, p_meals_total:mealsN,
-    p_water_glasses:waterAll[dateKey]||0, p_water_goal:Math.max(6,Math.round(goalMl/per)),
+    p_water_glasses:waterAll[dateKey]||0, p_water_goal:hydNoGoal()?0:Math.max(6,Math.round(goalMl/per)),   // H-2: νεφρικό χωρίς οδηγία → 0 = «χωρίς στόχο» (στήλη integer NOT NULL default 0 — ποτέ null)
     p_supps_done:sDone, p_supps_total:supCount
   };
 }
@@ -2598,7 +2602,7 @@ function teenBadgesCard(){
     let e=0; for(let j=0;j<n;j++)if(lg[j])e++; if(n&&e>=n)al++;
     const mi=matchInfoFor([6,0,1,2,3,4,5][d.getDay()],d);
     const goalMl=(mi.isMatch&&h.matchMl)?h.matchMl:(pd.isTrain&&h.trainMl)?h.trainMl:(h.baseMl||2000);
-    if((waterAll[k]||0)>=Math.max(6,Math.round(goalMl/per)))wa++;
+    if(hydNoGoal()?(waterAll[k]||0)>0:(waterAll[k]||0)>=Math.max(6,Math.round(goalMl/per)))wa++;
   });
   const need=Math.max(1,Math.ceil(days*0.7));
   const b=(icon,lbl,x)=>'<div class="tn-badge'+(days&&x>=need?' on':'')+'"><div class="c"><i class="ti '+icon+'"></i></div><div class="n">'+esc(lbl)+'</div><div class="x">'+x+' / '+days+'</div></div>';
@@ -2696,7 +2700,7 @@ function viewParentHome(){
   const third=ses?('<b>'+esc(ses.kind==='match'?String(Math.floor(ses.start/60)).padStart(2,'0')+':00':((d.workouts&&d.workouts[0]&&d.workouts[0].t)||'✓'))+'</b><small>'+esc(ses.kind==='match'?TT('pMatch'):TT('pTrain'))+'</small>')
     :('<b>—</b><small>'+esc(TT('pRest'))+'</small>');
   sp.innerHTML='<div class="card-hdr"><i class="ti ti-user"></i>'+esc(TT('pToday',{n:fname}))+'</div>'
-    +'<div class="pr-stat3"><div><b>'+done+'/'+meals.length+'</b><small>'+esc(TT('pMeals'))+'</small></div><div><b>'+getWater()+'/'+glasses+'</b><small>'+esc(TT('pWater'))+'</small></div><div>'+third+'</div></div>'
+    +'<div class="pr-stat3"><div><b>'+done+'/'+meals.length+'</b><small>'+esc(TT('pMeals'))+'</small></div><div><b>'+getWater()+(hydNoGoal()?'':'/'+glasses)+'</b><small>'+esc(TT('pWater'))+'</small></div><div>'+third+'</div></div>'
     +'<div style="font-size:12px;color:var(--muted);margin-top:8px">'+esc(TT('pNote'))+'</div>';
   st.appendChild(sp); v.appendChild(st);
   const c=el('div','card'), cp=el('div','card-pad');
@@ -3718,7 +3722,8 @@ function buildPrintHTML(){
   h+='<div class="ph"><div class="ph-l"><div class="ph-logo">fyh</div><div class="ph-url">WWW.FEEDYOURHEALTH.ORG</div></div>'
     +'<div class="ph-r"><div class="ph-name">'+esc(s.name||'')+'</div>'
     +(tg.kcal?'<div class="ph-tgt">🎯 '+T('pdfTargetLbl')+': '+nfmt(tg.kcal)+' kcal · '+T('macroP')+nfmt(tg.p||0)+' '+T('macroF')+nfmt(tg.f||0)+' '+T('macroC')+nfmt(tg.c||0)+'g</div>':'')
-    +(hy.baseMl?'<div class="ph-hyd">💧 '+T('waterLabel')+' '+T('pdfHydRest')+': '+hy.baseMl+'ml / '+T('pdfHydTrainLbl')+': '+(hy.trainMl||hy.baseMl)+'ml</div>':'')
+    +(hy.renal?'<div class="ph-hyd">💧 '+(hy.baseMl?hy.baseMl+'ml — ':'')+esc(T('renalHydNote'))+'</div>'
+      :hy.baseMl?'<div class="ph-hyd">💧 '+T('waterLabel')+' '+T('pdfHydRest')+': '+hy.baseMl+'ml / '+T('pdfHydTrainLbl')+': '+(hy.trainMl||hy.baseMl)+'ml</div>':'')
     +'</div></div>';
   // legend for the Π/Λ/Υ macro letters and the "T" training-day badge used throughout this
   // printout — spelled out once here since a printed sheet has no hover/tap explainer (Ε10, Ε11)
@@ -3758,13 +3763,16 @@ function buildPrintHTML(){
     h+='<div class="psec">'+T('pdfSuppsHdr')+'</div>';
     h+='<table class="pst"><thead><tr><th class="pst-t">'+T('pdfSuppsTime')+'</th><th>'+T('pdfSuppsDose')+'</th></tr></thead><tbody>';
     const byT={}, order=[];
-    s.supps.forEach(su=>{const tk=su.timing||'—'; if(!byT[tk]){byT[tk]=[];order.push(tk);} byT[tk].push(su.name+(su.dose?' ('+su.dose+')':''));});
+    s.supps.forEach(su=>{const tk=su.timing||'—'; if(!byT[tk]){byT[tk]=[];order.push(tk);} byT[tk].push(su.name+(su.dose?(su.dose.indexOf('(')>-1?': '+su.dose:' ('+su.dose+')'):'')+(su.renal?' ⚠️ '+T('renalSuppShort'):'')+(su.cert?' — '+T('suppCertNote'):''));});
     let alt=false;
     order.forEach(tk=>{ h+='<tr'+(alt?' class="alt"':'')+'><td class="pst-t">'+esc(tk)+'</td><td>'+esc(byT[tk].join('   •   '))+'</td></tr>'; alt=!alt; });
     h+='</tbody></table>';
   }
+  if(s.renalSuppWarn) h+='<div style="border:1.5px solid #d32f2f;background:#fdecea;color:#b71c1c;border-radius:6px;padding:6px 10px;margin:6px 0;font-weight:700">⚠️ '+esc(T('renalSuppNote'))+'</div>';
   // hydration
-  if(hy.baseMl){
+  if(hy.renal){
+    h+='<div class="psec">💧 '+T('pdfHydHdr')+'</div><div style="margin:4px 0 8px">'+(hy.baseMl?hy.baseMl+' ml ('+L(hy.baseMl)+') — ':'')+esc(T('renalHydNote'))+'</div>';
+  } else if(hy.baseMl){
     h+='<div class="psec">💧 '+T('pdfHydHdr')+'</div>';
     h+='<table class="pst"><thead><tr><th class="pst-t">'+T('pdfHydTime')+'</th><th>'+T('pdfHydAmount')+'</th></tr></thead><tbody>';
     h+='<tr><td class="pst-t">'+T('pdfHydBase')+'</td><td>'+hy.baseMl+' ml ('+L(hy.baseMl)+')</td></tr>';
@@ -3830,7 +3838,7 @@ function pillarStats(dates,opts){
     const mi=matchInfoFor([6,0,1,2,3,4,5][d.getDay()],d);
     const goalMl=(mi.isMatch&&h.matchMl)?h.matchMl:(pd.isTrain&&h.trainMl)?h.trainMl:(h.baseMl||2000);
     const tg=Math.max(6,Math.round(goalMl/per)); const wn=waterAll[k]||0;
-    r.watTot++; if(wn>=tg)r.watDone++;
+    r.watTot++; if(hydNoGoal()?wn>0:wn>=tg)r.watDone++;
     if(e>0||c>0||wn>0)r.anyData=true;
   });
   return r;
@@ -3863,7 +3871,7 @@ function streakInfo(){
     if(supCount){let c=0;(s.supps||[]).forEach(su=>{if(sLog&&sLog[su.name])c++}); if(c<supCount)return 'missed';}
     const mi=matchInfoFor([6,0,1,2,3,4,5][d.getDay()],d);
     const goalMl=(mi.isMatch&&h.matchMl)?h.matchMl:(pd.isTrain&&h.trainMl)?h.trainMl:(h.baseMl||2000); const tg=Math.max(6,Math.round(goalMl/per));
-    if((wLog||0)<tg)return 'missed'; return 'good';
+    if(!hydNoGoal()&&(wLog||0)<tg)return 'missed'; return 'good';
   }
   const monthKey=dd=>dd.getFullYear()+'-'+String(dd.getMonth()+1).padStart(2,'0');
   let n=0; const d=new Date(); d.setHours(0,0,0,0);
@@ -4355,7 +4363,8 @@ function waterBlock(){
   const note=el('div',null);
   note.style.cssText='background:var(--tint);border-radius:14px;padding:12px 14px';
   note.innerHTML='<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><i class="ti ti-bulb" style="color:var(--teal)"></i><span style="font-size:12px;font-weight:600;color:var(--teal-d)">'+T('waterProtocolHdr')+'</span></div><div style="font-size:12px;color:var(--teal-d);line-height:1.6">'+T('waterProtocolBody')+'</div>';
-  frag.appendChild(note);
+  // H5: νεφρικό → όχι «στόχος βάσει βάρους / +500 ml» (η κάρτα νερού έχει ήδη τη σημείωση του νεφρολόγου)
+  if(!((SNAP&&SNAP.hydration)||{}).renal) frag.appendChild(note);
   return frag;
 }
 function viewWater(){
@@ -4377,12 +4386,15 @@ function viewSupps(){
     const c=el('div','card');const cp=el('div','card-pad');
     cp.innerHTML='<div class="card-hdr" style="margin-bottom:6px"><i class="ti ti-pill"></i>'+T('suppsHdr')
       +'<span style="margin-left:auto;font-size:12px;color:var(--teal-l);font-weight:400">'+doneToday+' / '+s.supps.length+' '+T('suppsToday')+'</span></div>'
-      +'<div class="prog" style="margin:0 0 4px"><div style="width:'+Math.round(doneToday/s.supps.length*100)+'%"></div></div>';
+      +'<div class="prog" style="margin:0 0 4px"><div style="width:'+Math.round(doneToday/s.supps.length*100)+'%"></div></div>'
+      +(s.renalSuppWarn?'<div class="renal-supp-warn" style="background:#fdecea;border-left:4px solid #d32f2f;border-radius:6px;padding:8px 10px;margin:8px 0;font-size:13px;color:#b71c1c;font-weight:600">⚠️ '+esc(T('renalSuppNote'))+'</div>':'');
 
     s.supps.forEach(su=>{
       const row=el('div','supp');
       row.innerHTML='<div class="sh"><span class="sn">'+esc(su.name)+'</span>'+(su.dose?'<span class="sd">'+esc(su.dose)+'</span>':'')+'</div>'
-        +(su.timing?'<div class="stm">'+esc(su.timing)+'</div>':'');
+        +(su.timing?'<div class="stm">'+esc(su.timing)+'</div>':'')
+        +(su.renal?'<div class="renal-supp-inline" style="font-size:12px;color:#b71c1c;font-weight:600;margin-top:2px">⚠️ '+esc(T('renalSuppShort'))+'</div>':'')
+        +(su.cert?'<div class="supp-cert" style="font-size:12px;color:var(--teal-d);margin-top:2px">✓ '+esc(T('suppCertNote'))+'</div>':'');
       const days=el('div','days');
       week.forEach((d,i)=>{
         const k=dKey(d), on=!!(log[k]&&log[k][su.name]), isTod=(k===todK);
@@ -4447,8 +4459,24 @@ function viewFruits(){
   c.appendChild(cp); v.appendChild(c);
   return v;
 }
+// H5: νεφρικός πελάτης χωρίς οδηγία νεφρολόγου → ΚΑΝΕΝΑΣ στόχος νερού (μόνο καταμέτρηση + σημείωση)
+function hydNoGoal(){ const h=(SNAP&&SNAP.hydration)||{}; return !!(h.renal&&!h.baseMl); }
 function waterCard(mini){
   const s=SNAP, h=s.hydration||{};
+  if(hydNoGoal()){
+    const per=h.glassMl||250, have=getWater(), c=el('div','water');
+    c.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between"><div style="display:flex;align-items:center;gap:8px"><i class="ti ti-droplet" style="color:var(--teal);font-size:18px"></i><span style="font-size:14px;font-weight:600;color:var(--teal-d)">'+T('waterLabel')+'</span></div><span style="font-size:12px;color:var(--teal-l)">'+L(have*per)+'</span></div>';
+    const g=el('div','glasses');
+    for(let i=0;i<Math.max(6,have+1);i++){
+      const gl=el('span','glass'+(i<have?' on':''),'');
+      gl.innerHTML=glassSVG(i<have);
+      gl.onclick=()=>{const n=(i<have)?i:i+1;setWater(n);syncWaterCheckin();pushCheckin();go(curTab())};
+      g.appendChild(gl);
+    }
+    c.appendChild(g);
+    c.appendChild(el('div','swap-note',T('renalHydNote')));
+    return c;
+  }
   const day=s.days&&s.days[defaultDay()];
   const mi=matchInfoFor(defaultDay());
   const goalMl=(mi.isMatch&&h.matchMl)?h.matchMl:(day&&day.isTrain&&h.trainMl)?h.trainMl:(h.baseMl||2000);
@@ -4466,7 +4494,8 @@ function waterCard(mini){
     g.appendChild(gl);
   }
   c.appendChild(g);
-  if(mi.isMatch&&h.matchMl)c.appendChild(el('div','swap-note',T('waterMatchNote')));
+  if(h.renal)c.appendChild(el('div','swap-note',T('renalHydNote')));
+  else if(mi.isMatch&&h.matchMl)c.appendChild(el('div','swap-note',T('waterMatchNote')));
   if(!mini)c.appendChild(el('div','empty-glass-note',T('waterHint')));
   return c;
 }

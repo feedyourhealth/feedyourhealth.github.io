@@ -2,30 +2,36 @@
 // Split out of js/data.js (module split wave 1). Pure data, no logic.
 // Contents: MACRO_PRESETS, DEFAULT_MACRO_PRESET_BY_GOAL, SPORT_PROFILES, MEAL_TIMING_PROFILES, NUTRIENT_UNITS, SPORT_PROTOCOLS
 
+// H3 (protocol review 2026-12-18): η πρωτεΐνη ορίζεται σε g/kg βάρους αναφοράς (pGkg: lo–hi, def =
+// προεπιλογή), όχι ως % θερμίδων. Jäger 2017 (ISSN position stand, JISSN 14:20)· Thomas 2016
+// (ACSM/AND/DC). Τα p/c% μένουν μόνο για ιστορικούς/παλιούς πελάτες· το λίπος (f) μένει % θερμίδων
+// (με κατώφλι ≥20% kcal και ≥0.5 g/kg)· οι υδατάνθρακες = υπόλοιπο (βλ. calcTDEE).
 var MACRO_PRESETS={
-  balanced:{label:'Ισορροπημένο',p:25,f:25,c:50,icon:'⚖️'},
-  strength:{label:'Δύναμη / Μυϊκή',p:30,f:25,c:45,icon:'🏋️'},
-  endurance:{label:'Αντοχή',p:20,f:25,c:55,icon:'🏃'},
-  loss:{label:'Απώλεια λίπους',p:35,f:30,c:35,icon:'🔥'},
-  martial:{label:'Πολεμικές τέχνες',p:30,f:25,c:45,icon:'🥊'},
-  mediterranean:{label:'Μεσογειακή (30/30/40)',p:30,f:30,c:40,icon:'🫒'},
+  balanced:{label:'Ισορροπημένο',pGkg:{lo:0.8,hi:1.2,def:1.0},p:25,f:25,c:50,icon:'⚖️'},
+  strength:{label:'Δύναμη / Μυϊκή',pGkg:{lo:1.6,hi:2.2,def:1.8},p:30,f:25,c:45,icon:'🏋️'},
+  endurance:{label:'Αντοχή',pGkg:{lo:1.2,hi:1.6,def:1.4},p:20,f:25,c:55,icon:'🏃'},
+  loss:{label:'Απώλεια λίπους',pGkg:{lo:1.2,hi:1.6,def:1.4},p:35,f:30,c:35,icon:'🔥'},
+  martial:{label:'Πολεμικές τέχνες',pGkg:{lo:1.6,hi:2.2,def:1.8},p:30,f:25,c:45,icon:'🥊'},
+  mediterranean:{label:'Μεσογειακή (30/30/40)',pGkg:{lo:0.8,hi:1.2,def:1.0},p:30,f:30,c:40,icon:'🫒'},
   custom:{label:'Προσαρμοσμένο',p:25,f:25,c:50,icon:'✏️'}
 };
 // Sensible starting preset per goalMain — applied by applyGoalMacros() only as a first-time
 // default (never overrides a preset the dietitian already picked deliberately for this client).
 var DEFAULT_MACRO_PRESET_BY_GOAL={loss:'loss',mild:'loss',maintain:'balanced',gain:'strength',running:'endurance'};
+// H3: εύρη πρωτεΐνης g/kg ανά άθλημα — μάχιμα/δύναμη 1.6–2.2, αντοχή 1.2–1.6 (Jäger 2017· Thomas 2016)·
+// ομαδικά 1.4–2.0 = γενικό εύρος ISSN για ασκούμενους (Jäger 2017), δεν το ορίζει η ανασκόπηση.
 var SPORT_PROFILES={
-  bjj:{name:'Brazilian Jiu Jitsu',p:32,f:24,c:44,icon:'🥋',notes:'High protein for explosive power & recovery. Moderate carbs for training endurance.',isMET:true},
-  boxing:{name:'Boxing',p:30,f:24,c:46,icon:'🥊',notes:'High protein for power. Strategic carbs for rounds & recovery between sparring.',isMET:true},
-  mma:{name:'Mixed Martial Arts',p:32,f:23,c:45,icon:'🤼',notes:'Maximum protein (strength + cardio combo). Balanced carbs for both power & endurance.',isMET:true},
-  judo:{name:'Judo',p:32,f:24,c:44,icon:'🥋',notes:'High protein for explosive grappling power & recovery. Weight-category sport — monitor cutting closely (see SPORT_PROTOCOLS.judo).',isMET:true},
-  football:{name:'Ποδόσφαιρο',p:26,f:25,c:49,icon:'⚽',notes:'Balanced macro for mixed sport (speed, power, endurance). High carbs for match intensity.',isMET:true},
-  basketball:{name:'Μπάσκετ',p:27,f:25,c:48,icon:'🏀',notes:'Moderate protein. Higher carbs for explosive jumps & court sprints.',isMET:true},
-  weightlifting:{name:'Weightlifting',p:32,f:26,c:42,icon:'🏋️',notes:'Maximum protein for strength gains. Moderate carbs to preserve glycogen.',isMET:true},
-  cycling:{name:'Ποδηλασία',p:18,f:24,c:58,icon:'🚴',notes:'Very high carbs for endurance. Lower protein (endurance sport). Focus on glycogen.',isMET:true},
-  running:{name:'Τρέξιμο',p:16,f:23,c:61,icon:'🏃',notes:'Highest carbs for glycogen stores. Lower protein (endurance-focused). Recovery meals critical.',isMET:true},
-  swimming:{name:'Κολύμβηση',p:24,f:24,c:52,icon:'🏊',notes:'High carbs (full-body endurance). Adequate protein for shoulder/arm recovery.',isMET:true},
-  crossfit:{name:'CrossFit',p:31,f:25,c:44,icon:'⚡',notes:'High protein (power + metabolic). Moderate carbs (mixed intensity WODs).',isMET:true},
+  bjj:{name:'Brazilian Jiu Jitsu',pGkg:{lo:1.6,hi:2.2,def:1.8},p:32,f:24,c:44,icon:'🥋',notes:'High protein for explosive power & recovery. Moderate carbs for training endurance.',isMET:true},
+  boxing:{name:'Boxing',pGkg:{lo:1.6,hi:2.2,def:1.8},p:30,f:24,c:46,icon:'🥊',notes:'High protein for power. Strategic carbs for rounds & recovery between sparring.',isMET:true},
+  mma:{name:'Mixed Martial Arts',pGkg:{lo:1.6,hi:2.2,def:1.8},p:32,f:23,c:45,icon:'🤼',notes:'Maximum protein (strength + cardio combo). Balanced carbs for both power & endurance.',isMET:true},
+  judo:{name:'Judo',pGkg:{lo:1.6,hi:2.2,def:1.8},p:32,f:24,c:44,icon:'🥋',notes:'High protein for explosive grappling power & recovery. Weight-category sport — monitor cutting closely (see SPORT_PROTOCOLS.judo).',isMET:true},
+  football:{name:'Ποδόσφαιρο',pGkg:{lo:1.4,hi:2.0,def:1.6},p:26,f:25,c:49,icon:'⚽',notes:'Balanced macro for mixed sport (speed, power, endurance). High carbs for match intensity.',isMET:true},
+  basketball:{name:'Μπάσκετ',pGkg:{lo:1.4,hi:2.0,def:1.6},p:27,f:25,c:48,icon:'🏀',notes:'Moderate protein. Higher carbs for explosive jumps & court sprints.',isMET:true},
+  weightlifting:{name:'Weightlifting',pGkg:{lo:1.6,hi:2.2,def:1.8},p:32,f:26,c:42,icon:'🏋️',notes:'Maximum protein for strength gains. Moderate carbs to preserve glycogen.',isMET:true},
+  cycling:{name:'Ποδηλασία',pGkg:{lo:1.2,hi:1.6,def:1.4},p:18,f:24,c:58,icon:'🚴',notes:'Very high carbs for endurance. Lower protein (endurance sport). Focus on glycogen.',isMET:true},
+  running:{name:'Τρέξιμο',pGkg:{lo:1.2,hi:1.6,def:1.4},p:16,f:23,c:61,icon:'🏃',notes:'Highest carbs for glycogen stores. Lower protein (endurance-focused). Recovery meals critical.',isMET:true},
+  swimming:{name:'Κολύμβηση',pGkg:{lo:1.2,hi:1.6,def:1.4},p:24,f:24,c:52,icon:'🏊',notes:'High carbs (full-body endurance). Adequate protein for shoulder/arm recovery.',isMET:true},
+  crossfit:{name:'CrossFit',pGkg:{lo:1.6,hi:2.2,def:1.8},p:31,f:25,c:44,icon:'⚡',notes:'High protein (power + metabolic). Moderate carbs (mixed intensity WODs).',isMET:true},
   custom:{name:'Προσαρμοσμένο (χωρίς MET)',p:25,f:25,c:50,icon:'✏️',notes:'Custom macros without MET activity tracking.',isMET:false}
 };
 var MEAL_TIMING_PROFILES={

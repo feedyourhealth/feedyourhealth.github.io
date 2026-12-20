@@ -41,7 +41,7 @@ function ovStars(v){
 }
 var OV_DIET_LBL={normal:'Κανονική',vegetarian:'Χορτοφαγική',vegan:'Vegan',keto:'Κετογονική',orthodox_fasting:'Ορθόδοξη Νηστεία',intermittent_fasting:'Διαλείπουσα Νηστεία',bodybuilding_clean:'Bodybuilding Clean',kids_10_14:'Παιδιά 10-14',mediterranean:'Μεσογειακή'};
 var OV_GOAL_LBL={loss:'Απώλεια βάρους',mild:'Ήπια απώλεια',maintain:'Διατήρηση',gain:'Αύξηση μάζας',running:'Δρομείς'};
-var OV_MED_LBL={diabetes:'🍬 Διαβήτης',hypertension:'🩸 Υψηλή πίεση',cholesterol:'🩸 Υψηλή χοληστερόλη',celiac:'🌾 Κοιλιοκάκη',ibs:'🔄 IBS',fodmap:'🌿 Low-FODMAP',lactose:'🥛 Δυσανεξία λακτόζης',ironDeficiency:'🔋 Σιδηροπενία',hydration:'💧 Ενυδάτωση/ηλεκτρολύτες'};
+var OV_MED_LBL={diabetes:'🍬 Διαβήτης',hypertension:'🩸 Υψηλή πίεση',renal:'🫘 Νεφρική επιβάρυνση',cholesterol:'🩸 Υψηλή χοληστερόλη',celiac:'🌾 Κοιλιοκάκη',ibs:'🔄 IBS',fodmap:'🌿 Low-FODMAP',lactose:'🥛 Δυσανεξία λακτόζης',ironDeficiency:'🔋 Σιδηροπενία',hydration:'💧 Ενυδάτωση/ηλεκτρολύτες'};
 
 // Τικ της ατζέντας: μόνο για τη στιγμή (δεν αποθηκεύονται), αλλά επιβιώνουν ένα ovRefresh().
 var OV_TICKS={};

@@ -67,11 +67,16 @@ function exportPDF(lang){
     ?{sed:'Sedentary',light:'Lightly Active',mod:'Moderately Active',active:'Highly Active'}
     :{sed:'Καθιστικός',light:'Ελαφρά ενεργός',mod:'Μέτρια ενεργός',active:'Έντονα ενεργός'};
   var numTDays=(c.trainDays||[]).filter(function(x){return x;}).length;
-  var hydBase=t.hydBase||Math.round(c.weight*35);
-  var hydTrain=t.hydTrain||Math.round(hydBase+(c.trainHoursPerDay||1)*500);
-  var hydStr=isEn
-    ?'Hydration – Rest: '+hydBase+'ml  /  Training: '+hydTrain+'ml'
-    :'Ενυδάτωση Ανάπαυση: '+hydBase+'ml  /  Προπόνηση: '+hydTrain+'ml';
+  // H5: ενυδάτωση από getHydrationTarget — νεφρικό: μόνο η τιμή του νεφρολόγου, αλλιώς σημείωση
+  var hydT=getHydrationTarget(c);
+  var hydBase=hydT.ml, hydTrain=hydT.trainMl;
+  // κείμενο για τον πελάτη: απλή διατύπωση (όχι KDIGO/εσωτερικοί όροι)
+  var hydNoteTxt=isEn?'Fluid intake as advised by your nephrologist':'Πρόσληψη υγρών σύμφωνα με τις οδηγίες του νεφρολόγου σας';
+  var hydStr=!hydT.auto
+    ?(isEn?'Hydration: ':'Ενυδάτωση: ')+(hydBase?hydBase+'ml — ':'')+hydNoteTxt
+    :(isEn
+      ?'Hydration – Rest: '+hydBase+'ml  /  Training: '+hydTrain+'ml'
+      :'Ενυδάτωση Ανάπαυση: '+hydBase+'ml  /  Προπόνηση: '+hydTrain+'ml');
 
   // Prepare week plan data with expanded recipes for header calculations
   var weekPlanForPDF=expandedWeekPlan;
@@ -170,6 +175,9 @@ function exportPDF(lang){
 
   // ── Supplements ─────────────────────────────────────────────────────────────
   var suppHtml='';
+  // H5: δόσεις σε g/mg (όχι ανά κιλό) για τον πελάτη· νεφρικό → προειδοποίηση δίπλα σε κρεατίνη/πρωτεΐνη σε σκόνη
+  var _renalNoteTxt=isEn?'only with your nephrologist\'s approval':'μόνο με έγκριση του νεφρολόγου σας';
+  var _isRenal=(typeof isRenalClient==='function')&&isRenalClient(c);
   if(c.supps&&c.supps.length){
     if(!c.suppExclude)c.suppExclude=[];
     var sByT={};
@@ -177,12 +185,15 @@ function exportPDF(lang){
     c.supps.forEach(function(id){
       var sx=null;SUPPS.forEach(function(x){if(x.id===id)sx=x;});
       if(!sx)return;
+      // <18 εργογόνα: ΟΧΙ στον πίνακα ωρών («60' πριν / μετά την προπόνηση») — μόνο στη λίστα, απλό κείμενο
+      if(minorErgoFor(c,id)||caffeineHiddenFor(c,id))return;
       sx.timing.forEach(function(ti){
         if(!sByT[ti.t])return;
         if(c.suppExclude.indexOf(id+'|'+ti.t)>-1)return;
         var suppName=(isEn&&sx.nameEn)||sx.name;
-        var suppDose=ti.d&&((isEn&&ti.dEn)||ti.d);
-        sByT[ti.t].push(suppName+(suppDose?' ('+suppDose+')':''));
+        var suppDose=ti.d&&suppClientDose(id,(isEn&&ti.dEn)||ti.d,c,isEn?'en':'el');
+        sByT[ti.t].push(suppName+(suppDose?(isCaffeineSupp(id)?': '+suppDose:' ('+suppDose+')'):'')+((_isRenal&&isRenalSuppId(id))?' ⚠️ '+_renalNoteTxt:'')
+          +(suppCertFor(c,id)?' — '+SUPP_CERT_TXT[isEn?'en':'el']:''));
       });
     });
     var sAny=false;SUPP_TIMINGS.forEach(function(tm){if(sByT[tm].length)sAny=true;});
@@ -279,10 +290,13 @@ function exportPDF(lang){
   var currentSupps=c.supps||[];
   currentSupps.forEach(function(suppId){
     var suppObj=SUPPS.find(function(s){return s.id===suppId;});
+    if(suppObj&&caffeineHiddenFor(c,suppId)){processedSuppNames.add(suppObj.name);return;}   // <18 χωρίς βάρος
     if(suppObj){
       consolidatedSupps.push({
         supplement:(isEn&&suppObj.nameEn)||suppObj.name,
-        dose:suppObj.dose||(isEn?'(per product label)':'(βάσει ετικέτας προϊόντος)'),
+        dose:suppClientDoseOrLabel(suppId,suppObj.dose,c,isEn?'en':'el')
+          +((_isRenal&&isRenalSuppId(suppId))?' — ⚠️ '+_renalNoteTxt:'')
+          +(suppCertFor(c,suppId)?' — '+SUPP_CERT_TXT[isEn?'en':'el']:''),
         source:'existing',
         id:suppId
       });
@@ -293,10 +307,13 @@ function exportPDF(lang){
   // Step 2: Add recommended supplements that aren't already taken (from Page 2 - selected)
   if(c.selectedSupplements && c.selectedSupplements.length > 0){
     c.selectedSupplements.forEach(function(supp){
+      // H5: νεφρικό → κρεατίνη/πρωτεΐνη σε σκόνη ΔΕΝ μπαίνουν ως προτεινόμενα (μόνο η προειδοποίηση)
+      if(renalHidesRecommended(c,supp.supplement)||caffeineHiddenFor(c,supp.supplement)) return;
       if(!processedSuppNames.has(supp.supplement)){
         consolidatedSupps.push({
           supplement:supp.supplement,
-          dose:supp.dose||supp.info||'',
+          dose:suppClientDose(supp.supplement,supp.dose||supp.info||'',c,isEn?'en':'el')
+            +(suppCertFor(c,supp.supplement)?' — '+SUPP_CERT_TXT[isEn?'en':'el']:''),
           source:'recommended',
           info:supp.info
         });
@@ -318,13 +335,21 @@ function exportPDF(lang){
     selectedSuppHtml+='</tbody></table>';
   }
 
+  // H5: νεφρικό + κρεατίνη/πρωτεΐνη σε σκόνη — ίδια προειδοποίηση με την προβολή πλάνου
+  var renalSuppHtml='';
+  var _rsw=(typeof getRenalSuppWarning==='function')?getRenalSuppWarning(c,isEn):null;
+  if(_rsw) renalSuppHtml='<div style="border:1.5px solid #d32f2f;background:#fdecea;color:#b71c1c;border-radius:6px;padding:6px 10px;margin:6px 0 10px;font-size:9pt;font-weight:700">⚠️ '+esc(_rsw.clientMsg)+'</div>';
+
   // ── Hydration protocol (below supplements) ───────────────────────────────────
   var hydrationHtml='';
   (function(){
-    var hb=t.hydBase||Math.round(c.weight*35);
-    var ht=t.hydTrain||(hb+500);
-    var rows='<tr><td class="st-t">'+(isEn?'Daily baseline':'Ημερήσια βάση')+'</td><td>'+hb+' ml ('+(hb/1000).toFixed(1)+' L)</td></tr>';
-    rows+='<tr class="alt"><td class="st-t">'+(isEn?'Training day':'Ημέρα προπόνησης')+'</td><td>'+ht+' ml ('+(ht/1000).toFixed(1)+' L)</td></tr>';
+    var hb=hydBase, ht=hydTrain, rows;
+    if(!hydT.auto){
+      rows='<tr><td class="st-t">'+(isEn?'Daily':'Ημερησίως')+'</td><td>'+(hb?hb+' ml ('+(hb/1000).toFixed(1)+' L) — ':'')+esc(hydNoteTxt)+'</td></tr>';
+    } else {
+      rows='<tr><td class="st-t">'+(isEn?'Daily baseline':'Ημερήσια βάση')+'</td><td>'+hb+' ml ('+(hb/1000).toFixed(1)+' L)</td></tr>';
+      rows+='<tr class="alt"><td class="st-t">'+(isEn?'Training day':'Ημέρα προπόνησης')+'</td><td>'+ht+' ml ('+(ht/1000).toFixed(1)+' L)</td></tr>';
+    }
     var spProto=(c.sport&&SPORT_PROTOCOLS[c.sport])?SPORT_PROTOCOLS[c.sport]:null;
     var sp=spProto?spProto.hydration:null;
     var spEl=spProto?spProto.hydrationEl:null;
@@ -581,7 +606,7 @@ function exportPDF(lang){
        +'<div style="margin-top:5px;"><span style="background:rgba(255,255,255,.22);border-radius:20px;padding:2px 10px;font-size:7.5pt;font-weight:700;">🎯 '+avgTarget+' kcal '+(isEn?'(avg)':'(μέσο)')+'</span></div>'
        +'</div>'
        +'<div style="text-align:right;">'
-       +'<div style="background:#EEF9FF;border:2px solid #118AB2;border-radius:10px;padding:5px 9px;font-size:6.5pt;font-weight:700;color:#118AB2;">💧 '+t.hydBase+'ml<br><span style="font-weight:400;font-size:5.5pt;">'+(isEn?'+500ml training':'+500ml προπόνηση')+'</span></div>'
+       +'<div style="background:#EEF9FF;border:2px solid #118AB2;border-radius:10px;padding:5px 9px;font-size:6.5pt;font-weight:700;color:#118AB2;">💧 '+(hydT.auto?hydBase+'ml<br><span style="font-weight:400;font-size:5.5pt;">'+(isEn?'+500ml training':'+500ml προπόνηση')+'</span>':(hydBase?hydBase+'ml<br>':'')+'<span style="font-weight:400;font-size:5.5pt;">'+esc(hydNoteTxt)+'</span>')+'</div>'
        +'</div>'
        +'</div>'
        // Sticker bar
@@ -608,7 +633,7 @@ function exportPDF(lang){
          var result=delta<0?(isEn?'≈ weight loss ~'+kgPerWeek+'kg/week':'≈ απώλεια ~'+kgPerWeek+'kg/εβδ.'):(isEn?'≈ muscle gain phase':'≈ φάση αύξησης μάζας');
          return'<div class="hrdef">'+lbl+'<b>'+(delta<0?'':'+')+(isEn?delta+' kcal/day':delta+' kcal/ημ.')+'</b>  '+result+'</div>';
        })()
-       +'<div class="hrhyd">'+esc(hydStr)+'  ('+numTDays+(isEn?' training days':' ημ. προπ.')+')</div>'
+       +'<div class="hrhyd">'+esc(hydStr)+(hydT.auto?'  ('+numTDays+(isEn?' training days':' ημ. προπ.')+')':'')+'</div>'
        +'</div></div>'
        // Color legend
        +'<div class="legend">'
@@ -622,6 +647,7 @@ function exportPDF(lang){
     +choPdfHtml
     +selectedSuppHtml
     +suppHtml
+    +renalSuppHtml
     +hydrationHtml
     +'<div class="shop-page">'+fxHtml+spicesHtml+(shopHtml?'</div><div class="shop-page">'+shopHtml:'')
     +'<div class="footer">'
@@ -649,7 +675,7 @@ function escRtf(s){
     if(s[i]==='\\')o+='\\\\';
     else if(s[i]==='{')o+='\\{';
     else if(s[i]==='}')o+='\\}';
-    else if(code>127)o+='\\uc0\\u'+code+' ';
+    else if(code>127)o+='\\uc0\\u'+(code>32767?code-65536:code)+' ';   // RTF: \uN είναι signed 16-bit (π.χ. ⚠️ = U+26A0 U+FE0F)
     else o+=s[i];
   }
   return o;
@@ -757,7 +783,14 @@ function exportLipometriaPDF(){
   var whtr=(waist&&h>0)?+(waist/h).toFixed(2):null;
   var whtrCatLabel=whtr!=null?(whtr<0.5?T('Φυσιολογικό','Normal'):whtr<0.6?T('Αυξημένος κίνδυνος','Increased risk'):T('Υψηλός κίνδυνος','High risk')):'—';
   var whtrCatCol=whtr!=null?(whtr<0.5?'#2e7d32':whtr<0.6?'#f57c00':'#c62828'):'#555';
-  var bmr=(h>0&&weight&&c.age)?Math.round(10*weight+6.25*h-5*c.age+(isFem?-161:5)):null;
+  // H2 (2026-12-18): ίδιο BMR + εξίσωση με το πλάνο (calcTDEE) — πριν ήταν πάντα Mifflin εδώ,
+  // ενώ το πλάνο μπορεί να είχε Cunningham/Katch-McArdle/RMR/FAO-WHO-UNU.
+  var _bmrT=(typeof calcTDEE==='function')?calcTDEE(c):null;
+  var bmr=(_bmrT&&!_bmrT.incomplete&&_bmrT.bmr>0)?_bmrT.bmr:null;
+  var bmrMethodLbl=_bmrT?(_bmrT.bmrMethod||'Mifflin-St Jeor'):'Mifflin-St Jeor';
+  // L12 (review 2026-12-18): οι εξισώσεις <18 ετών είναι FAO/WHO/UNU 1985 (το t.bmrMethod μένει ίδιο, ώστε να μην
+  // ανάβει το banner «ο μεταβολισμός υπολογίζεται πλέον με…» σε κάθε ανήλικο)
+  if(_bmrT) bmrMethodLbl=bmrMethodLabel(_bmrT);
 
   // Skinfold raw data from latest entry
   var sfProto=entry&&entry.sfProtocol?entry.sfProtocol:null;
@@ -1042,7 +1075,7 @@ function exportLipometriaPDF(){
     +(whr!=null?'<tr><td style="padding:3px 0;color:#5b6b67">WHR</td><td style="text-align:right;font-weight:700">'+whr+'</td></tr>':'')
     +'<tr><td style="padding:3px 0;color:#5b6b67">'+T('Βασικός μεταβολισμός (BMR)*','Basal metabolic rate (BMR)*')+'</td><td style="text-align:right;font-weight:700">'+(bmr?bmr+' kcal':'—')+'</td></tr>'
     +'</table>'
-    +'<div style="font-size:6.5pt;color:#b3bab8;margin-top:5px">'+T('*εκτίμηση Mifflin-St Jeor, όχι μέτρηση BIA','*Mifflin-St Jeor estimate, not a BIA measurement')+'</div>'
+    +'<div style="font-size:6.5pt;color:#b3bab8;margin-top:5px">'+(/^RMR/.test(bmrMethodLbl)?T('*μέτρηση έμμεσης θερμιδομετρίας','*indirect calorimetry measurement'):T('*εκτίμηση '+esc(bmrMethodLbl)+', όχι μέτρηση BIA','*'+esc(bmrMethodLbl)+' estimate, not a BIA measurement'))+'</div>'
     +'</div>'
     +'<div class="card">'
     +'<div class="card-lbl">'+T('Σχόλια','Comments')+'</div>'
@@ -1431,7 +1464,9 @@ function showReferences(){
       {label:'Mifflin-St Jeor (1990)',desc:'Εξίσωση BMR — χρυσό πρότυπο για ενήλικες',citation:'Mifflin MD et al. "A new predictive equation for resting energy expenditure in healthy individuals." <i>Am J Clin Nutr</i> 1990;51(2):241-247.',url:'https://pubmed.ncbi.nlm.nih.gov/2305711/'},
       {label:'Harris-Benedict αναθ. (1984)',desc:'Κλασική εξίσωση BMR (αναθεωρημένη Roza & Shizgal)',citation:'Roza AM, Shizgal HM. "The Harris Benedict equation reevaluated." <i>Am J Clin Nutr</i> 1984;40(1):168-182.',url:'https://pubmed.ncbi.nlm.nih.gov/6741850/'},
       {label:'Katch-McArdle (1996)',desc:'BMR βάσει άλιπης μάζας (LBM)',citation:'McArdle WD, Katch FI, Katch VL. <i>Exercise Physiology</i> 4th ed. 1996. Lippincott Williams & Wilkins.',url:''},
-      {label:'Schofield (1985)',desc:'BMR παιδιών & εφήβων <18 ετών',citation:'Schofield WN. "Predicting basal metabolic rate, new standards and review of previous work." <i>Hum Nutr Clin Nutr</i> 1985;39C(Suppl 1):5-41.',url:'https://pubmed.ncbi.nlm.nih.gov/4044297/'},
+      {label:'Cunningham (1980)',desc:'BMR βάσει άλιπης μάζας — προεπιλογή για αθλητές με BMI<30',citation:'Cunningham JJ. "A reanalysis of the factors influencing basal metabolic rate in normal adults." <i>Am J Clin Nutr</i> 1980;33(11):2372-2374. · Thompson J, Manore MM. <i>J Am Diet Assoc</i> 1996;96(1):30-34. · Jagim AR et al. <i>J Strength Cond Res</i> 2018;32(7):1875-1881.',url:'https://pubmed.ncbi.nlm.nih.gov/7435418/'},
+      {label:'Frankenfield (2005)',desc:'Mifflin-St Jeor: η πιο αξιόπιστη εξίσωση σε άτομα με/χωρίς παχυσαρκία',citation:'Frankenfield D, Roth-Yousey L, Compher C. "Comparison of predictive equations for resting metabolic rate in healthy nonobese and obese adults." <i>J Am Diet Assoc</i> 2005;105(5):775-789.',url:'https://pubmed.ncbi.nlm.nih.gov/15883556/'},
+      {label:'FAO/WHO/UNU 1985',desc:'BMR παιδιών & εφήβων <18 ετών',citation:'Schofield WN. "Predicting basal metabolic rate, new standards and review of previous work." <i>Hum Nutr Clin Nutr</i> 1985;39C(Suppl 1):5-41.',url:'https://pubmed.ncbi.nlm.nih.gov/4044297/'},
       {label:'WHO/FAO/UNU (2004)',desc:'Συντελεστές φυσικής δραστηριότητας (PAL)',citation:'WHO/FAO/UNU. "Human Energy Requirements." <i>FAO Food and Nutrition Technical Report Series</i> 2004;1.',url:'https://www.fao.org/3/y5686e/y5686e.pdf'}
     ]},
     {cat:'📐 Σωματική Σύνθεση',items:[
@@ -1723,67 +1758,11 @@ function exportWord(){
 
   // ── Supplements section ──── (TWO-LEVEL CONSOLIDATION) ────────────────────────
   // STRATEGY A: Consolidated Supplement List (Existing + Recommended)
-  var consolidatedSuppsByT={};
-  var processedSuppNames=new Set();
-
-  // Step 1: Add currently taken supplements (from Page 1 - c.supps)
-  if(c.supps&&c.supps.length){
-    if(!c.suppExclude)c.suppExclude=[];
-    c.supps.forEach(function(suppId){
-      var suppObj=SUPPS.find(function(s){return s.id===suppId;});
-      if(suppObj){
-        processedSuppNames.add(suppObj.name);
-        suppObj.timing.forEach(function(ti){
-          if(!SUPP_TIMINGS.includes(ti.t))return;
-          if(c.suppExclude.indexOf(suppId+'|'+ti.t)>-1)return;
-          if(!consolidatedSuppsByT[ti.t])consolidatedSuppsByT[ti.t]=[];
-          consolidatedSuppsByT[ti.t].push({
-            name:suppObj.name,
-            dose:suppObj.dose||'(per product label)',
-            source:'existing',
-            dosage:ti.d||''
-          });
-        });
-      }
-    });
-  }
-
-  // Step 2: Add recommended supplements that aren't already taken (from Page 2 - selected)
-  if(c.selectedSupplements && c.selectedSupplements.length > 0){
-    c.selectedSupplements.forEach(function(supp){
-      if(!processedSuppNames.has(supp.supplement)){
-        processedSuppNames.add(supp.supplement);
-        // Find timing from SUPPS database if available
-        var suppObj=SUPPS.find(function(s){return s.name===supp.supplement;});
-        if(suppObj&&suppObj.timing){
-          suppObj.timing.forEach(function(ti){
-            if(!SUPP_TIMINGS.includes(ti.t))return;
-            if(!consolidatedSuppsByT[ti.t])consolidatedSuppsByT[ti.t]=[];
-            consolidatedSuppsByT[ti.t].push({
-              name:supp.supplement,
-              dose:supp.dose||supp.info||'',
-              source:'recommended',
-              dosage:ti.d||''
-            });
-          });
-        } else {
-          // If no timing found, add to 'During meals' as default
-          if(!consolidatedSuppsByT['During meals'])consolidatedSuppsByT['During meals']=[];
-          consolidatedSuppsByT['During meals'].push({
-            name:supp.supplement,
-            dose:supp.dose||supp.info||'',
-            source:'recommended',
-            dosage:''
-          });
-        }
-      }
-    });
-  }
+  // H-1 (review 2026-12-18): ίδιοι κανόνες με PDF/link — βλ. clientSuppGroups (app-part5.js)
+  var _sg=clientSuppGroups(c,'el');
 
   // Step 3: Generate RTF section with consolidated list
-  var suppAny=false;
-  Object.keys(consolidatedSuppsByT).forEach(function(tm){if(consolidatedSuppsByT[tm].length)suppAny=true;});
-  if(suppAny){
+  if(_sg.groups.length||_sg.renalMsg){
     r+='\\par\n';
     r+='{\\pard\\ql\\f0\\b\\fs30\\cf1 '+escRtf('Πρωτόκολλο Συμπληρωμάτων')+'\\par}\\par\n';
     // 3-column table: timing col | supplement col | status col
@@ -1797,6 +1776,8 @@ function exportWord(){
       if(bg===3)s+='\\clcbpat3';
       return s+'\\cellx'+x;
     }
+    // Re-review #5: χωρίς γραμμές → κανένας (άδειος) πίνακας, μόνο η σημείωση νεφρολόγου
+    if(_sg.groups.length){
     // header
     r+='\\trowd\\trgaph0'+sCell(SCX0,1)+sCell(SCX1,1)+sCell(SCX2,1)+'\n';
     r+='\\pard\\intbl\\ql\\li80\\f0\\b\\fs20\\cf2 '+escRtf('Χρόνος')+'\\cell\n';
@@ -1804,12 +1785,11 @@ function exportWord(){
     r+='\\pard\\intbl\\qc\\f0\\b\\fs20\\cf2 '+escRtf('Κατάστ.')+'\\cell\n';
     r+='\\pard\\row\n';
     var sRowBg=0;
-    SUPP_TIMINGS.forEach(function(tm){
-      if(!consolidatedSuppsByT[tm]||!consolidatedSuppsByT[tm].length)return;
+    _sg.groups.forEach(function(grp){
       sRowBg=sRowBg?0:3;
-      var suppsInTiming=consolidatedSuppsByT[tm];
+      var suppsInTiming=grp.items;
       suppsInTiming.forEach(function(supp,idx){
-        var tmLabel=idx===0?tm:'';
+        var tmLabel=idx===0?grp.timing:'';
         var statusMark=supp.source==='existing'?'✓':'NEW';
         var statusCol=supp.source==='existing'?4:2; // cf4=gray, cf2=black
         r+='\\trowd\\trgaph0'+sCell(SCX0,sRowBg?3:0)+sCell(SCX1,0)+sCell(SCX2,0)+'\n';
@@ -1819,6 +1799,9 @@ function exportWord(){
         r+='\\pard\\row\n';
       });
     });
+    }
+    // νεφρικό + κρεατίνη/πρωτεΐνη σε σκόνη: ίδια απλή προειδοποίηση με το PDF/link
+    if(_sg.renalMsg) r+='{\\pard\\ql\\sb120\\f0\\b\\fs20\\cf1 '+escRtf('⚠️ '+_sg.renalMsg)+'\\par}\n';
   }
 
   r+='}';
@@ -1936,7 +1919,10 @@ function exportGoogleDocs(){
 
   // compact header: logo left | client info right
   var numTDays=(c.trainDays||[]).filter(function(x){return x;}).length;
-  var hydStr='Ενυδάτωση Ανάπαυση: '+(t.hydBase||Math.round(c.weight*35))+'ml  /  Προπόνηση: '+(t.hydTrain||Math.round((t.hydBase||c.weight*35)+(c.trainHoursPerDay||1)*500))+'ml  ('+numTDays+' ημ. προπ.)';
+  var _hw=getHydrationTarget(c);   // H5
+  var hydStr=_hw.auto
+    ?'Ενυδάτωση Ανάπαυση: '+_hw.ml+'ml  /  Προπόνηση: '+_hw.trainMl+'ml  ('+numTDays+' ημ. προπ.)'
+    :'Ενυδάτωση: '+(_hw.ml?_hw.ml+'ml — ':'')+'Πρόσληψη υγρών σύμφωνα με τις οδηγίες του νεφρολόγου σας';
   var headerTbl='<w:tbl>'
     +'<w:tblPr><w:tblW w:w="'+PAGE_W+'" w:type="dxa"/>'
     +'<w:tblBorders>'
@@ -2021,72 +2007,18 @@ function exportGoogleDocs(){
 
   // ── supplements ──── (TWO-LEVEL CONSOLIDATION) ────────────────────────────────
   // STRATEGY A: Consolidated Supplement List (Existing + Recommended)
-  var consolidatedSuppsByT2={};
-  var processedSuppNames2=new Set();
-
-  // Step 1: Add currently taken supplements (from Page 1 - c.supps)
-  if(c.supps&&c.supps.length){
-    if(!c.suppExclude)c.suppExclude=[];
-    c.supps.forEach(function(suppId){
-      var suppObj=SUPPS.find(function(s){return s.id===suppId;});
-      if(suppObj){
-        processedSuppNames2.add(suppObj.name);
-        suppObj.timing.forEach(function(ti){
-          if(!SUPP_TIMINGS.includes(ti.t))return;
-          if(c.suppExclude.indexOf(suppId+'|'+ti.t)>-1)return;
-          if(!consolidatedSuppsByT2[ti.t])consolidatedSuppsByT2[ti.t]=[];
-          consolidatedSuppsByT2[ti.t].push({
-            name:suppObj.name,
-            dose:suppObj.dose||'(per product label)',
-            source:'existing',
-            dosage:ti.d||''
-          });
-        });
-      }
-    });
-  }
-
-  // Step 2: Add recommended supplements that aren't already taken (from Page 2 - selected)
-  if(c.selectedSupplements && c.selectedSupplements.length > 0){
-    c.selectedSupplements.forEach(function(supp){
-      if(!processedSuppNames2.has(supp.supplement)){
-        processedSuppNames2.add(supp.supplement);
-        // Find timing from SUPPS database if available
-        var suppObj=SUPPS.find(function(s){return s.name===supp.supplement;});
-        if(suppObj&&suppObj.timing){
-          suppObj.timing.forEach(function(ti){
-            if(!SUPP_TIMINGS.includes(ti.t))return;
-            if(!consolidatedSuppsByT2[ti.t])consolidatedSuppsByT2[ti.t]=[];
-            consolidatedSuppsByT2[ti.t].push({
-              name:supp.supplement,
-              dose:supp.dose||supp.info||'',
-              source:'recommended',
-              dosage:ti.d||''
-            });
-          });
-        } else {
-          // If no timing found, add to 'During meals' as default
-          if(!consolidatedSuppsByT2['During meals'])consolidatedSuppsByT2['During meals']=[];
-          consolidatedSuppsByT2['During meals'].push({
-            name:supp.supplement,
-            dose:supp.dose||supp.info||'',
-            source:'recommended',
-            dosage:''
-          });
-        }
-      }
-    });
-  }
+  // H-1 (review 2026-12-18): ίδιοι κανόνες με PDF/link — βλ. clientSuppGroups (app-part5.js)
+  var _sg2=clientSuppGroups(c,'el');
 
   // Step 3: Generate DOCX section with consolidated list
-  var sAny2=false;
-  Object.keys(consolidatedSuppsByT2).forEach(function(tm){if(consolidatedSuppsByT2[tm].length)sAny2=true;});
-  if(sAny2){
+  if(_sg2.groups.length||_sg2.renalMsg){
     body+=ep();
     body+=para1('Πρωτόκολλο Συμπληρωμάτων','left',true,30,CT,120,80);
     var STW2=3200,SNW2=2400,SSW2=PAGE_W-STW2-SNW2;
     var sgrid2='<w:tblGrid><w:gridCol w:w="'+STW2+'"/><w:gridCol w:w="'+SNW2+'"/><w:gridCol w:w="'+SSW2+'"/></w:tblGrid>';
     var stpr2='<w:tblPr><w:tblW w:w="'+PAGE_W+'" w:type="dxa"/><w:tblLook w:val="0000"/></w:tblPr>';
+    // Re-review #5: χωρίς γραμμές → κανένας (άδειος) πίνακας, μόνο η σημείωση νεφρολόγου
+    if(_sg2.groups.length){
     body+='<w:tbl>'+stpr2+sgrid2;
     body+='<w:tr>'
       +'<w:tc>'+tcp(STW2,CT)+'<w:p>'+pp('left',0,0)+'<w:r>'+rp(true,22,CW)+'<w:t>'+xe('Χρόνος')+'</w:t></w:r></w:p></w:tc>'
@@ -2094,11 +2026,10 @@ function exportGoogleDocs(){
       +'<w:tc>'+tcp(SSW2,CT)+'<w:p>'+pp('center',0,0)+'<w:r>'+rp(true,22,CW)+'<w:t>'+xe('Κατάστ.')+'</w:t></w:r></w:p></w:tc>'
       +'</w:tr>';
     var sAlt2=false;
-    SUPP_TIMINGS.forEach(function(stm2){
-      if(!consolidatedSuppsByT2[stm2]||!consolidatedSuppsByT2[stm2].length)return;
-      var suppsInTiming=consolidatedSuppsByT2[stm2];
+    _sg2.groups.forEach(function(grp2){
+      var suppsInTiming=grp2.items;
       suppsInTiming.forEach(function(supp,idx){
-        var tmLabel=idx===0?stm2:'';
+        var tmLabel=idx===0?grp2.timing:'';
         var sbg=sAlt2?CL:CW;
         if(idx===suppsInTiming.length-1)sAlt2=!sAlt2;
         var statusText=supp.source==='existing'?'✓':'NEW';
@@ -2111,6 +2042,8 @@ function exportGoogleDocs(){
       });
     });
     body+='</w:tbl>';
+    }
+    if(_sg2.renalMsg) body+=para1('⚠️ '+_sg2.renalMsg,'left',true,20,CT,120,80);
   }
 
   // ── Shopping List ────────────────────────────────────────────────────────────

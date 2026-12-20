@@ -420,10 +420,10 @@ var MEDICAL_PROTOCOLS = {
       // substring και στις 'Μελιτζάνες' (και σε κάθε συνταγή με μελιτζάνα) — έβγαζε μελιτζάνα από
       // το πλάνο κάθε διαβητικού.
       avoidFoods: ['Σοκολάτα', 'Γλυκίσματα', 'Αναψυκτικά', 'Γλυκά δημητριακά', 'Μέλι άβραστο', 'Σάλτσα σόγιας-μελιού'],
-      reduceCarbs: true,
-      carbPercentage: 40,
-      increaseProtein: true,
-      proteinPercentage: 35,
+      // H6 (2026-12-18): ΚΑΝΕΝΑ αυτόματο % μακροθρεπτικών. Η πρωτεΐνη έρχεται από το g/kg (H3/H4).
+      // Υδατάνθρακες 40–50% = ήπια προειδοποίηση μόνο (ADA 2019 consensus: χωρίς ιδανικό ποσοστό, ποιότητα πρώτα).
+      softCarbPct: {lo: 40, hi: 50},
+      carbLoadCapPct: 50,   // ανώτατο % υδατανθράκων στις ημέρες carb-loading
       preferFiber: true,
       minFiberGrams: 30
     },
@@ -441,7 +441,7 @@ var MEDICAL_PROTOCOLS = {
       {from:'Τορτίλια (large)', to:'Τορτίλια ολικής άλεσης (Alphamega)'}
     ],
     supplements: ['Μαγνήσιο', 'Χρώμιο', 'Ψευδάργυρος'],
-    notes: 'Σταθερή ζάχαρη αίματος. Αποφύγετε γρήγορες αλλαγές γευμάτων.',
+    notes: 'Σταθερή ζάχαρη αίματος. Αποφύγετε γρήγορες αλλαγές γευμάτων. Υδατάνθρακες ~40–50% ως οδηγός (όχι κλείδωμα): ολικής άλεσης, όσπρια, λαχανικά, ίνες ≥30 g/ημ.· λίγα πρόσθετα σάκχαρα.',
     sources: [
       { name: 'American Diabetes Association (ADA)', url: 'https://www.diabetes.org/nutrition', official: true },
       { name: 'NIH - Diabetes Nutrition Guidelines', url: 'https://www.niddk.nih.gov/health-information/diabetes', official: true },
@@ -693,6 +693,24 @@ var MEDICAL_PROTOCOLS = {
     ]
   },
 
+  // 🫘 H5 (2026-12-18) — KDIGO 2024. Πρωτεΐνη 0.8 g/kg βάρους αναφοράς (H4) ως ΠΡΟΕΠΙΛΟΓΗ στο calcTDEE
+  // (clientProteinInfo)· νάτριο <2000 mg· ενυδάτωση χωρίς αυτόματο στόχο (getHydrationTarget)· κρεατίνη/
+  // πρωτεΐνη σε σκόνη → getRenalSuppWarning. Σε εγκυμοσύνη/θηλασμό: καμία αυτόματη αλλαγή.
+  renal: {
+    name: 'Νεφρική επιβάρυνση / λευκωματουρία / ΧΝΝ',
+    icon: '🫘',
+    restrictions: {
+      avoidFoods: [],
+      maxSodium: 2000
+    },
+    foodReplacements: {},
+    supplements: [],
+    notes: 'Πρωτεΐνη: προεπιλογή 0,8 g/kg βάρους αναφοράς (KDIGO 2024, ΧΝΝ G3–G5)· αλλάζει χειροκίνητα σύμφωνα με τον νεφρολόγο· ποτέ πάνω από 1,3 g/kg χωρίς έγκριση. Νάτριο <2.000 mg/ημέρα. Ενυδάτωση: χωρίς αυτόματο στόχο — σύμφωνα με τον νεφρολόγο. Κάλιο και φώσφορος: περιορισμός μόνο αν το ζητήσει ο νεφρολόγος (eGFR <45 ή υψηλά επίπεδα). Κρεατίνη και πρωτεΐνη σε σκόνη: μόνο με έγκριση νεφρολόγου. Σε εγκυμοσύνη/θηλασμό: καμία αυτόματη αλλαγή — απαιτείται νεφρολόγος/μαιευτήρας. Κάτω των 18: καμία αυτόματη αλλαγή πρωτεΐνης ή νατρίου — απαιτείται νεφρολόγος.',
+    sources: [
+      { name: 'KDIGO 2024 Clinical Practice Guideline for the Evaluation and Management of CKD (Kidney Int 2024;105(4S))', url: 'https://kdigo.org/guidelines/ckd-evaluation-and-management/', official: true }
+    ]
+  },
+
   pregnancy: {
     name: 'Εγκυμοσύνη',
     icon: '🤰',
@@ -729,11 +747,11 @@ var MEDICAL_PROTOCOLS = {
     icon: '🤱',
     restrictions: {
       avoidFoods: [],
-      maxCaffeineMg: 300
+      maxCaffeineMg: 200   // L4 (2026-12-18): EFSA 2015 — ήταν 300
     },
     foodReplacements: {},
     supplements: ['DHA (200–300 mg/ημ.)', 'Ιώδιο (290 μg/ημ.)', 'Βιταμίνη D (600 IU/ημ.)', 'Χολίνη (550 mg/ημ.)', 'Ασβέστιο (1000 mg/ημ. από τροφή ή συμπλήρωμα)'],
-    notes: 'Ενέργεια: +330 kcal/ημ. τους μήνες 0–6 και +400 kcal/ημ. από τον 7ο μήνα πάνω από το TDEE (IOM/DRI). Ποτέ κάτω από ~1800 kcal/ημ. Απώλεια βάρους: όχι τις πρώτες ~6 εβδομάδες μετά τον τοκετό· μετά, ήπια (έως ~0,5 kg/εβδομάδα) — δεν επηρεάζει την παραγωγή γάλακτος. Πρωτεΐνη ≥1.3 g/kg (≈ +25 g/ημ.). Νερό: +700 ml/ημ. (ένα ποτήρι σε κάθε θηλασμό). Καφεΐνη ≤300 mg/ημ. Αλκοόλ: καλύτερα καθόλου· αν πιει, όχι θηλασμός για ~2 ώρες ανά ποτό. Ψάρια χαμηλού υδραργύρου 2–3 φορές/εβδομάδα για DHA.',
+    notes: 'Ενέργεια: +330 kcal/ημ. τους μήνες 0–6 και +400 kcal/ημ. από τον 7ο μήνα πάνω από το TDEE (IOM/DRI). Ποτέ κάτω από ~1800 kcal/ημ. Απώλεια βάρους: όχι τις πρώτες ~6 εβδομάδες μετά τον τοκετό· μετά, ήπια (έως ~0,5 kg/εβδομάδα) — δεν επηρεάζει την παραγωγή γάλακτος. Πρωτεΐνη ≥1.3 g/kg (≈ +25 g/ημ.). Νερό: +700 ml/ημ. (ένα ποτήρι σε κάθε θηλασμό). Καφεΐνη ≤200 mg/ημ. (EFSA 2015) Αλκοόλ: καλύτερα καθόλου· αν πιει, όχι θηλασμός για ~2 ώρες ανά ποτό. Ψάρια χαμηλού υδραργύρου 2–3 φορές/εβδομάδα για DHA.',
     sources: [
       { name: 'National Academies — Nutrition During Pregnancy and Lactation (DRI for Energy)', url: 'https://www.nationalacademies.org/read/25841/chapter/3', official: true },
       { name: 'CDC — Maternal Diet and Breastfeeding', url: 'https://www.cdc.gov/breastfeeding-special-circumstances/hcp/diet-micronutrients/maternal-diet.html', official: true },
@@ -798,6 +816,10 @@ function getPregnancySafetyFlags(client){
   if(client.pregnant && gd<0){
     flags.push(Object.assign({level:'block', msg:'Στόχος απώλειας βάρους ('+gd+' kcal) σε εγκυμοσύνη: δεν συστήνεται (ACOG/IOM) — ακόμα και σε παχυσαρκία η σύσταση είναι μικρότερη αύξηση βάρους, όχι θερμιδικό έλλειμμα, εκτός αν γίνεται υπό ιατρική παρακολούθηση. Ο στόχος δεν θα πέσει ποτέ κάτω από '+REPRO_KCAL_FLOOR+' kcal.'}, toMaint));
   }
+  // 🫘 H5: νεφρικό + εγκυμοσύνη/θηλασμός → τίποτα αυτόματο (πρωτεΐνη/νάτριο), μόνο προειδοποίηση
+  if(client.medConditions && client.medConditions.renal){
+    flags.push({level:'warn', msg:'Νεφρική επιβάρυνση + '+(client.pregnant?'εγκυμοσύνη':'θηλασμός')+': καμία αυτόματη αλλαγή πρωτεΐνης/νατρίου — απαιτείται νεφρολόγος/μαιευτήρας.'});
+  }
   if(lact){
     var li=(typeof getLactationInfo==='function')?getLactationInfo(client):{dateKnown:false};
     if(gd<0 && (!li.dateKnown || li.weeks<6)){
@@ -852,6 +874,209 @@ function getRedsFlags(client){
   return [];
 }
 
+// 🫘 H5: κρεατίνη / πρωτεΐνη σε σκόνη σε νεφρικό πελάτη → «μόνο με έγκριση νεφρολόγου». ΕΝΑ σημείο για
+// την προβολή πλάνου (renderSuppNotes) ΚΑΙ το PDF (exports). Ελέγχει c.supps (ids) και c.selectedSupplements
+// (ονόματα από τις προτάσεις). Επιστρέφει {names:[…], msg} ή null.
+var RENAL_SUPP_IDS = ['creatine', 'whey', 'casein', 'plant_prot'];
+var RENAL_SUPP_RX = /κρεατ[ιί]ν|creatin|whey|casein|πρωτε[ιΐί]νη σε σκόνη|protein powder|φυτικ[ηή] πρωτε[ιΐί]νη/i;
+function getRenalSuppWarning(c, isEn) {
+  if (!c || !c.medConditions || !c.medConditions.renal) return null;
+  var names = [];
+  (c.supps || []).forEach(function(id) {
+    if (RENAL_SUPP_IDS.indexOf(id) === -1) return;
+    var s = (typeof SUPPS !== 'undefined') ? SUPPS.find(function(x) { return x.id === id; }) : null;
+    var n = s ? ((isEn && s.nameEn) || s.name) : id;
+    if (names.indexOf(n) === -1) names.push(n);
+  });
+  (c.selectedSupplements || []).forEach(function(sp) {
+    var n = sp && sp.supplement;
+    if (n && RENAL_SUPP_RX.test(n) && names.indexOf(n) === -1) names.push(n);
+  });
+  if (!names.length) return null;
+  return {names: names,
+    // κείμενο για τον ΠΕΛΑΤΗ (PDF / link) — απλή διατύπωση, χωρίς εσωτερικούς όρους
+    clientMsg: isEn ? 'Do not start creatine or protein powder without your nephrologist\'s approval.'
+                    : 'Μην ξεκινήσετε κρεατίνη ή πρωτεΐνη σε σκόνη χωρίς έγκριση του νεφρολόγου σας.',
+    msg: isEn
+    ? '⚠️ ' + names.join(', ') + ': only with your nephrologist\'s approval (kidney condition).'
+    : '⚠️ ' + names.join(', ') + ': μόνο με έγκριση νεφρολόγου (νεφρική επιβάρυνση).'};
+}
+
+// 🫘 H5: νεφρικός πελάτης → κρεατίνη/πρωτεΐνη σε σκόνη ΔΕΝ εμφανίζονται ως προτεινόμενα (c.selectedSupplements)
+// σε πλάνο / PDF / link — μόνο η προειδοποίηση. Όσα πρόσθεσε ο διαιτολόγος (c.supps) μένουν, με προειδοποίηση δίπλα.
+function isRenalClient(c) { return !!(c && c.medConditions && c.medConditions.renal); }
+function isRenalSuppId(id) { return RENAL_SUPP_IDS.indexOf(id) > -1; }
+function isRenalSuppName(n) { return !!n && RENAL_SUPP_RX.test(n); }
+function isMinorClient(c) { return !!(c && c.age > 0 && c.age < 18); }
+// 🧒 <18: εργογόνα συμπληρώματα → food-first (Desbrow 2014, SDA position statement· AAP). ΟΧΙ: βιταμίνες/
+// μέταλλα/ω-3 (ιατρική ένδειξη) και αθλητικά τρόφιμα/ροφήματα καυσίμου (gel, ισοτονικά, ηλεκτρολύτες,
+// υδατάνθρακες, recovery drink) — αυτά ακολουθούν κανονικά το CHO module.
+var MINOR_ERGO_IDS = ['creatine', 'b_alanine', 'caffeine', 'citrulline', 'l_carn', 'nitrate', 'soda', 'hmb', 'bcaa', 'glutamine',
+  'whey', 'casein', 'plant_prot', 'tribulus', 'testoboost', 'ecdy', 'hgh'];
+var MINOR_ERGO_RX = /κρεατ[ιί]ν|creatin|αλαν[ιί]ν|alanin|καφε[ιΐί]ν|caffein|κιτρουλ|citrullin|καρνιτ[ιί]ν|carnitin|νιτρικ|nitrate|παντζ|beetroot|σόδα|bicarbonate|\bhmb\b|bcaa|γλουταμ[ιί]ν|glutamin|whey|casein|πρωτε[ιΐί]νη σε σκόνη|protein powder|φυτικ[ηή] πρωτε[ιΐί]νη|pre-?workout|tribulus|testo|ecdyster|hgh/i;
+function _suppMatch(ids, rx, idOrName) {
+  if (!idOrName) return false;
+  if (ids.indexOf(idOrName) > -1) return true;
+  if (typeof SUPPS !== 'undefined' && SUPPS.some(function(s) { return ids.indexOf(s.id) > -1 && (s.name === idOrName || s.nameEn === idOrName); })) return true;
+  return rx.test(idOrName);
+}
+function isMinorErgoSupp(idOrName) { return _suppMatch(MINOR_ERGO_IDS, MINOR_ERGO_RX, idOrName); }
+// 😴 Συμπληρώματα ύπνου — επίσης όχι για <18 (απόφαση 2026-12-18). Η μελατονίνη δεν είναι στον κατάλογο· πιάνεται με όνομα.
+var SLEEP_SUPP_IDS = ['htp', 'gaba', 'zma', 'valerian'];
+var SLEEP_SUPP_RX = /5-?htp|\bgaba\b|\bzma\b|βαλερι[αά]ν|valerian|μελατον[ιί]ν|melatonin|мелатонин/i;
+function isSleepSupp(idOrName) { return _suppMatch(SLEEP_SUPP_IDS, SLEEP_SUPP_RX, idOrName); }
+// 🚫 «Ενισχυτές ορμονών» — ΠΟΤΕ ως πρόταση, σε καμία ηλικία: χωρίς τεκμηρίωση, κίνδυνος doping (η ecdysterone
+// είναι στο πρόγραμμα παρακολούθησης του WADA). Αν τα προσθέσει ο διαιτολόγος → «⚠️ χωρίς τεκμηρίωση · κίνδυνος doping».
+var HORMONE_SUPP_IDS = ['tribulus', 'testoboost', 'ecdy', 'hgh'];
+var HORMONE_SUPP_RX = /tribulus|testo|ecdyster|εκδυστερ|\bhgh\b|hormone booster|ενισχυτ[ήη]ς ορμον|αυξητικ[ήη]ς ορμ/i;
+function isHormoneSupp(idOrName) { return _suppMatch(HORMONE_SUPP_IDS, HORMONE_SUPP_RX, idOrName); }
+function minorErgoFor(c, idOrName) { return isMinorClient(c) && (isMinorErgoSupp(idOrName) || isSleepSupp(idOrName)); }
+// Όχι ως ΠΡΟΤΕΙΝΟΜΕΝΟ: νεφρικό → κρεατίνη/πρωτεΐνη σε σκόνη· <18 → εργογόνα + ύπνου· όλοι → ενισχυτές ορμονών.
+// Ό,τι πρόσθεσε ο διαιτολόγος (c.supps) μένει, με προειδοποίηση/όρια και χωρίς οδηγία χρονισμού για απόδοση.
+function renalHidesRecommended(c, name) {
+  return (isRenalClient(c) && isRenalSuppName(name)) || minorErgoFor(c, name) || isHormoneSupp(name);
+}
+// Αθλητής (c.sport) + εργογόνο → «μόνο πιστοποιημένα προϊόντα (Informed Sport / NSF Certified for Sport)» στα κείμενα πελάτη.
+function suppCertFor(c, idOrName) { return !!(c && c.sport) && isMinorErgoSupp(idOrName); }
+var SUPP_CERT_TXT = {el: 'μόνο πιστοποιημένα προϊόντα (Informed Sport / NSF Certified for Sport)',
+  en: 'certified products only (Informed Sport / NSF Certified for Sport)',
+  ru: 'только сертифицированные продукты (Informed Sport / NSF Certified for Sport)',
+  tr: 'yalnızca sertifikalı ürünler (Informed Sport / NSF Certified for Sport)'};
+// Ετικέτες για την ΟΘΟΝΗ του διαιτολόγου (όχι για τον πελάτη).
+function suppDietitianFlags(c, id) {
+  var f = '';
+  if (isRenalClient(c) && isRenalSuppId(id)) f += ' ⚠️ μόνο με έγκριση νεφρολόγου';
+  if (minorErgoFor(c, id)) f += ' ⚠️ ανήλικος — μόνο με ενημέρωση γονέα';
+  if (isHormoneSupp(id)) f += ' ⚠️ χωρίς τεκμηρίωση · κίνδυνος doping';
+  return f;
+}
+
+// Δόσεις για τον ΠΕΛΑΤΗ σε γραμμάρια/mg, όχι ανά κιλό: «0.25-0.40g/kg» → «27-44g» (× βάρος αναφοράς
+// πρωτεΐνης H4 — ίδιο με το πραγματικό εκτός ΔΜΣ ≥30), «3-6mg/kg» → mg × πραγματικό βάρος. Και ru (г/кг, мг/кг).
+// Review 2026-12-18 (Low): ΜΟΝΟ οι πρωτεΐνες σε σκόνη παίρνουν το βάρος αναφοράς πρωτεΐνης· όλα τα άλλα g/kg
+// (π.χ. recovery drink «1g/kg CHO») = πραγματικό βάρος, όπως το CHO module.
+var PROTEIN_POWDER_IDS = ['whey', 'casein', 'plant_prot'];
+var PROTEIN_POWDER_RX = /whey|casein|πρωτε[ιΐί]νη σε σκόνη|protein powder|φυτικ[ηή] πρωτε[ιΐί]νη|plant protein|протеин|protein tozu/i;
+function isProteinPowder(idOrName) { return _suppMatch(PROTEIN_POWDER_IDS, PROTEIN_POWDER_RX, idOrName); }
+function suppDoseAbs(dose, c, idOrName) {
+  if (!dose || !c) return dose || '';
+  var w = +c.weight > 0 ? +c.weight : 0;
+  var ref = (isProteinPowder(idOrName) && typeof proteinRefWeight === 'function') ? (proteinRefWeight(c).kg || w) : w;
+  if (!(w > 0)) return dose;
+  return String(dose).replace(/(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*(\d+(?:[.,]\d+)?))?\s*(mg|g|мг|г)\s*\/\s*(kg|кг)/g, function(m, a, b, u) {
+    var isMg = (u === 'mg' || u === 'мг'), kg = isMg ? w : ref;
+    var f = function(x) { return Math.round(parseFloat(String(x).replace(',', '.')) * kg); };
+    return f(a) + (b ? '-' + f(b) : '') + (u === 'г' ? 'г' : (u === 'мг' ? 'мг' : u));
+  });
+}
+
+// ☕ Καφεΐνη (EFSA 2015 · ISSN 2021): 3–6 mg/kg πραγματικού βάρους, ΠΑΝΤΑ μέσα στα απόλυτα όρια —
+// ενήλικες: ≤400 mg/ημέρα, μία δόση πριν την άσκηση ~200 mg (ο διαιτολόγος μπορεί να ορίσει άλλη:
+// c.caffeineDoseMg, πάντα ≤ ημερήσιο όριο)· εγκυμοσύνη/θηλασμός: ≤200 mg/ημέρα (maxCaffeineMg πρωτοκόλλου)·
+// <18: ≤3 mg/kg/ημέρα. Επιστρέφει {single, daily, group, override}.
+function caffeinePlan(c) {
+  var w = (c && +c.weight > 0) ? +c.weight : 0;
+  var minor = !!(c && c.age > 0 && c.age < 18);
+  var daily = 400, group = 'adult';
+  if (minor) { daily = w > 0 ? Math.round(3 * w) : 0; group = 'minor'; }
+  (typeof getActiveProtocols === 'function' ? getActiveProtocols(c) : []).forEach(function(p) {
+    var m = p.restrictions && p.restrictions.maxCaffeineMg;
+    if (m && m < daily) { daily = m; group = c.pregnant ? 'pregnancy' : 'lactation'; }
+  });
+  var single = Math.min(w > 0 ? Math.round(6 * w) : 200, 200, daily);
+  var ov = (c && +c.caffeineDoseMg > 0) ? Math.round(+c.caffeineDoseMg) : 0;
+  if (ov) single = Math.min(ov, daily);
+  return {single: single, daily: daily, group: group, override: !!ov};
+}
+// Κείμενο δόσης καφεΐνης για τον ΠΕΛΑΤΗ (PDF / link), σε 4 γλώσσες.
+function caffeineDoseText(c, lang) {
+  var k = caffeinePlan(c), s = k.single, d = k.daily;
+  // <18: μόνο το ημερήσιο όριο — καμία οδηγία για απόδοση/προπόνηση
+  if (k.group === 'minor') {
+    if (!(d > 0)) return '';   // <18 χωρίς βάρος: κανένα «όχι πάνω από 0 mg» — η γραμμή δόσης κρύβεται
+    if (lang === 'en') return 'no more than ' + d + ' mg per day';
+    if (lang === 'ru') return 'не более ' + d + ' мг в сутки';
+    if (lang === 'tr') return 'günde en fazla ' + d + ' mg';
+    return 'όχι πάνω από ' + d + ' mg την ημέρα';
+  }
+  if (lang === 'en') return 'up to ' + s + ' mg about 60 minutes before training (no more than ' + d + ' mg in total per day)';
+  if (lang === 'ru') return 'до ' + s + ' мг примерно за 60 минут до тренировки (не более ' + d + ' мг в сутки)';
+  if (lang === 'tr') return 'antrenmandan yaklaşık 60 dakika önce en fazla ' + s + ' mg (günde toplam ' + d + ' mg\'ı geçmeyin)';
+  return 'έως ' + s + ' mg περίπου 60 λεπτά πριν την προπόνηση (όχι πάνω από ' + d + ' mg συνολικά την ημέρα)';
+}
+function isCaffeineSupp(idOrName) { return idOrName === 'caffeine' || /καφε[ιΐί]ν|caffein|кофеин|kafein/i.test(idOrName || ''); }
+// <18 χωρίς βάρος: δεν υπολογίζεται κανένα όριο (≤3 mg/kg) → η καφεΐνη ΔΕΝ εμφανίζεται καθόλου στα κείμενα πελάτη
+// (Word / Google Docs / PDF / link)· στον διαιτολόγο: «⚠️ ανήλικος χωρίς βάρος — καφεΐνη κρυμμένη».
+function caffeineHiddenFor(c, idOrName) { return isCaffeineSupp(idOrName) && isMinorClient(c) && !(+c.weight > 0); }
+// Δόση συμπληρώματος για τον ΠΕΛΑΤΗ: καφεΐνη → caffeineDoseText (με όρια), αλλιώς g/mg αντί ανά κιλό.
+var CHOC_MILK_TXT = {el: 'πρώτη επιλογή: σοκολατούχο γάλα', en: 'first choice: chocolate milk',
+  ru: 'лучший вариант: шоколадное молоко', tr: 'ilk tercih: çikolatalı süt'};
+// Re-review #1: όπως suppClientDose, με «(βάσει ετικέτας προϊόντος)» όταν δεν βγαίνει δόση — ΕΚΤΟΣ από
+// καφεΐνη σε <18 (χωρίς βάρος δεν υπάρχει όριο): τότε καμία γραμμή δόσης, όπως στο link.
+function suppClientDoseOrLabel(idOrName, dose, c, lang) {
+  var d = suppClientDose(idOrName, dose, c, lang);
+  if (d || (isCaffeineSupp(idOrName) && isMinorClient(c))) return d || '';
+  return lang === 'en' ? '(per product label)' : '(βάσει ετικέτας προϊόντος)';
+}
+function suppClientDose(idOrName, dose, c, lang) {
+  if (isCaffeineSupp(idOrName)) return caffeineDoseText(c, lang);
+  var d = suppDoseAbs(dose, c, idOrName);
+  // <18 + recovery drink (αθλητικό τρόφιμο, μένει): πρώτη επιλογή σοκολατούχο γάλα
+  if (isMinorClient(c) && (idOrName === 'recovery' || /recovery|αποκατάστασ/i.test(idOrName || '')))
+    d = (CHOC_MILK_TXT[lang] || CHOC_MILK_TXT.el) + (d ? ' · ' + d : '');
+  return d;
+}
+// 📄 Συμπληρώματα για τα έγγραφα ΠΕΛΑΤΗ Word (RTF) / Google Docs (docx) — ίδιοι κανόνες με PDF/link (review
+// 2026-12-18 H-1): νεφρικό (όχι ως πρόταση + σημείωση νεφρολόγου), <18 (εργογόνα/ύπνου όχι ως πρόταση· όσα
+// πρόσθεσε ο διαιτολόγος χωρίς χρονισμό), ενισχυτές ορμονών ποτέ ως πρόταση, καφεΐνη με όρια EFSA, δόσεις σε g/mg,
+// «μόνο πιστοποιημένα προϊόντα» για αθλητές. Επιστρέφει {groups:[{timing, items:[{name,dose,source}]}], renalMsg}.
+// timing '—' = χωρίς ώρα λήψης (εργογόνο ανηλίκου, πρόταση χωρίς χρονισμό στον κατάλογο).
+function clientSuppGroups(c, lang) {
+  lang = lang || 'el';
+  var isEn = lang === 'en', ll = isEn ? 'en' : 'el';
+  var out = {groups: [], renalMsg: null};
+  if (!c) return out;
+  var renalTxt = isEn ? 'only with your nephrologist\'s approval' : 'μόνο με έγκριση του νεφρολόγου σας';
+  var byT = {}, seen = {}, excl = c.suppExclude || [], extraT = [];
+  var list = (typeof SUPPS !== 'undefined') ? SUPPS : [];
+  function add(tm, it) { (byT[tm] = byT[tm] || []).push(it); }
+  function deco(idOrName, d) {
+    return (d || '') + ((isRenalClient(c) && (isRenalSuppId(idOrName) || isRenalSuppName(idOrName))) ? ' — ⚠️ ' + renalTxt : '')
+      + (suppCertFor(c, idOrName) ? ' — ' + SUPP_CERT_TXT[ll] : '');
+  }
+  (c.supps || []).forEach(function(id) {
+    var s = list.find(function(x) { return x.id === id; });
+    if (!s) return;
+    seen[s.name] = 1;
+    if (caffeineHiddenFor(c, id)) return;
+    var it = {name: (isEn && s.nameEn) || s.name, source: 'existing',
+      dose: deco(id, suppClientDoseOrLabel(id, s.dose, c, lang))};
+    if (minorErgoFor(c, id)) { add('—', it); return; }   // <18 εργογόνα: χωρίς «πριν/μετά την προπόνηση»
+    (s.timing || []).forEach(function(ti) {
+      if (SUPP_TIMINGS.indexOf(ti.t) === -1 || excl.indexOf(id + '|' + ti.t) > -1) return;
+      add(ti.t, it);
+    });
+  });
+  (c.selectedSupplements || []).forEach(function(su) {
+    var nm = su && su.supplement;
+    if (!nm || seen[nm]) return;
+    seen[nm] = 1;
+    if (renalHidesRecommended(c, nm) || caffeineHiddenFor(c, nm)) return;
+    var s = list.find(function(x) { return x.name === nm || x.nameEn === nm; });
+    var it = {name: nm, source: 'recommended', dose: deco(nm, suppClientDose(s ? s.id : nm, su.dose || su.info || '', c, lang))};
+    // Re-review #6: η ώρα λήψης που αποθηκεύτηκε με τη σύσταση (su.timing) — ίδια με το link· χωρίς → «—»
+    if (!su.timing || minorErgoFor(c, s ? s.id : nm)) { add('—', it); return; }
+    if (SUPP_TIMINGS.indexOf(su.timing) === -1 && extraT.indexOf(su.timing) === -1) extraT.push(su.timing);
+    add(su.timing, it);
+  });
+  SUPP_TIMINGS.concat(extraT, ['—']).forEach(function(tm) {
+    if (byT[tm] && byT[tm].length) out.groups.push({timing: (isEn && tm !== '—' && typeof EN_SUPP_TIMINGS !== 'undefined' && EN_SUPP_TIMINGS[tm]) || tm, items: byT[tm]});
+  });
+  var w = getRenalSuppWarning(c, isEn);
+  out.renalMsg = w ? w.clientMsg : null;
+  return out;
+}
+
 // Get protocol for a specific condition
 function getProtocol(condition) {
   return MEDICAL_PROTOCOLS[condition] || null;
@@ -892,55 +1117,33 @@ function getProtocolAvoidFoods(client) {
   return avoid;
 }
 
-// Sets the client's macro-% distribution (c.macroP/F/C) from any active protocol that specifies one
-// (currently only Διαβήτης: carbPercentage/proteinPercentage). If more than one active protocol specifies
-// a target, the most restrictive wins (lowest carb%, highest protein%; remainder to fat).
-// This is a one-time starting point applied when protocols are saved — NOT continuously enforced,
-// so the dietitian can freely edit it afterward in Κατανομή Μακροθρεπτικών without it snapping back.
-// Returns true if it changed anything (so callers can tailor their confirmation message).
-function applyProtocolMacros(client) {
-  var carbCandidates = [], proteinCandidates = [];
-  getActiveProtocols(client).forEach(function(protocol) {
-    var r = protocol.restrictions || {};
-    if (r.carbPercentage != null) carbCandidates.push(r.carbPercentage);
-    if (r.proteinPercentage != null) proteinCandidates.push(r.proteinPercentage);
-  });
-  if (!carbCandidates.length && !proteinCandidates.length) return false;
+// H6 (2026-12-18): η applyProtocolMacros (Διαβήτης → πρωτεΐνη 35% / υδατ. 40%) αφαιρέθηκε. Η πρωτεΐνη
+// έρχεται από το g/kg βάρους αναφοράς (H3/H4)· οι υδατάνθρακες του διαβήτη είναι ήπια προειδοποίηση
+// (getDiabetesCarbWarning).
 
-  var carbPct = carbCandidates.length ? Math.min.apply(null, carbCandidates) : (client.macroC != null ? client.macroC : 50);
-  var proteinPct = proteinCandidates.length ? Math.max.apply(null, proteinCandidates) : (client.macroP != null ? client.macroP : 25);
-
-  // 🛡️ Το λιπαρό πρέπει να έχει minimum 10% (κλινικό κατώφλι) ΚΑΙ το άθροισμα να είναι πάντα
-  // ακριβώς 100% — αν carbPct+proteinPct ξεπερνά το 90 (π.χ. δύο ενεργά πρωτόκολλα μαζί με
-  // υψηλά και τα δύο %), τα δύο αυτά ποσοστά scale down αναλογικά ώστε να χωρέσει το λιπαρό
-  // floor, αντί να αφήσουμε το άθροισμα να ξεφύγει πάνω από 100%. Χωρίς αυτό, το εμφανιζόμενο
-  // "Υ:X%" θα διαφωνούσε με τα πραγματικά γραμμάρια carbs — το calcTDEE υπολογίζει πάντα τους
-  // carbs ως υπόλοιπο θερμίδων (target-πρωτεΐνη-λιπαρά), όχι από το ίδιο το αποθηκευμένο %.
-  var fatPct = 100 - carbPct - proteinPct;
-  if (fatPct < 10) {
-    var pctSum = carbPct + proteinPct;
-    fatPct = 10;
-    carbPct = pctSum > 0 ? Math.round(90 * carbPct / pctSum) : 45;
-    proteinPct = 90 - carbPct;
-  }
-
-  client.macroPreset = 'custom';
-  client.macroP = proteinPct;
-  client.macroC = carbPct;
-  client.macroF = fatPct;
-  return true;
-}
-
-// Lowest carbPercentage among all active protocols (most restrictive), or null if none define one.
-// Used to cap carb-loading (see makeDayTgtDefaults in app-part2.js) so an event-prep carb boost never
-// silently exceeds a clinical limit — e.g. Διαβήτης — on those days. The protocol always wins.
+// Ανώτατο % υδατανθράκων για τις ημέρες carb-loading (Διαβήτης: 50%) — το μικρότερο από τα ενεργά
+// πρωτόκολλα, ή null. Ο στόχος 10 g/kg του carb-loading δεν ξεπερνά ποτέ αυτό το όριο.
 function getProtocolCarbCapPct(client) {
   var candidates = [];
   getActiveProtocols(client).forEach(function(protocol) {
     var r = protocol.restrictions || {};
-    if (r.carbPercentage != null) candidates.push(r.carbPercentage);
+    if (r.carbLoadCapPct != null) candidates.push(r.carbLoadCapPct);
   });
   return candidates.length ? Math.min.apply(null, candidates) : null;
+}
+// 🩺 Διαβήτης: ήπια προειδοποίηση αν οι υδατάνθρακες είναι εκτός 40–50% των θερμίδων. Όχι σε εγκυμοσύνη
+// (εκεί ισχύει το κατώτατο 175 g/ημ. — GDM). Επιστρέφει {msg, pct} ή null.
+function getDiabetesCarbWarning(c, carbG, kcal) {
+  if (!c || !c.medConditions || !c.medConditions.diabetes || c.pregnant || !(kcal > 0)) return null;
+  var p = PROTOCOLS_SOFT_CARB();
+  var pct = Math.round(carbG * 4 / kcal * 100);
+  if (pct >= p.lo && pct <= p.hi) return null;
+  return {pct: pct, msg: '🩺 Διαβήτης: υδατάνθρακες ' + pct + '% (' + carbG + ' g) — οδηγός ' + p.lo + '–' + p.hi + '%. '
+    + 'Ήπια σύσταση, όχι όριο: ποιότητα πρώτα — ολικής άλεσης, όσπρια, λαχανικά, ίνες ≥30 g/ημ., λίγα πρόσθετα σάκχαρα.'};
+}
+function PROTOCOLS_SOFT_CARB() {
+  var r = (typeof MEDICAL_PROTOCOLS !== 'undefined' && MEDICAL_PROTOCOLS.diabetes && MEDICAL_PROTOCOLS.diabetes.restrictions) || {};
+  return r.softCarbPct || {lo: 40, hi: 50};
 }
 
 // 🌾 Στόχος ινών/ημ. από ενεργά πρωτόκολλα (Διαβήτης, Χοληστερόλη: 30g) — το μεγαλύτερο κερδίζει.
@@ -958,12 +1161,27 @@ function getProtocolFiberTarget(client) {
 // ενεργά πρωτόκολλα — το αυστηρότερο κερδίζει. {na, naNames, sfPct, sfNames} ή null. 2026-10-15.
 function getProtocolNutrientLimits(client) {
   var o = {na: null, naNames: [], sfPct: null, sfNames: []};
+  var repro = !!(client && (client.pregnant || client.lactating));
+  // Review 2026-12-18: <18 με νεφρικό → ούτε αυτόματο όριο νατρίου (η παιδική ΧΝΝ μπορεί να έχει απώλεια
+  // αλατιού· το νάτριο το ορίζει ο νεφρολόγος) — ίδιο με την πρωτεΐνη (clientProteinInfo).
+  var minor = isMinorClient(client);
+  // Re-review #3: (νεφρικό + <18) Ή εγκυμοσύνη → ΚΑΝΕΝΑ αυτόματο όριο νατρίου από ΚΑΝΕΝΑ πρωτόκολλο (ούτε
+  // υπέρταση) — παιδική ΧΝΝ: πιθανή απώλεια αλατιού· ACOG: όχι συστηματικός περιορισμός αλατιού στην υπέρταση
+  // κύησης. Αντί για όριο: o.naDoctor = {reason, names} → ενημέρωση «σύμφωνα με τον γιατρό».
+  var renalOn = !!(client && client.medConditions && client.medConditions.renal);
+  var naBlock = (renalOn && minor) ? 'ανήλικος με νεφρική επιβάρυνση' : ((client && client.pregnant) ? 'εγκυμοσύνη' : null);
+  var naDocNames = [];
   getActiveProtocols(client).forEach(function(protocol) {
     var r = protocol.restrictions || {}, nm = protocol.icon + ' ' + protocol.name.replace(/\s*\(.*$/, '');
-    if (r.maxSodium) { o.na = o.na == null ? r.maxSodium : Math.min(o.na, r.maxSodium); o.naNames.push(nm); }
     if (r.maxSaturatedFatPercentage) { o.sfPct = o.sfPct == null ? r.maxSaturatedFatPercentage : Math.min(o.sfPct, r.maxSaturatedFatPercentage); o.sfNames.push(nm); }
+    if (!r.maxSodium) return;
+    if (naBlock) { naDocNames.push(nm); return; }
+    // H5: νεφρικό σε εγκυμοσύνη/θηλασμό ή ανήλικο → καμία αυτόματη αλλαγή νατρίου (απαιτείται νεφρολόγος)
+    if ((repro || minor) && protocol === MEDICAL_PROTOCOLS.renal) return;
+    o.na = o.na == null ? r.maxSodium : Math.min(o.na, r.maxSodium); o.naNames.push(nm);
   });
-  return (o.na != null || o.sfPct != null) ? o : null;
+  if (naDocNames.length) o.naDoctor = {reason: naBlock, names: naDocNames};
+  return (o.na != null || o.sfPct != null || o.naDoctor) ? o : null;
 }
 
 // ⚠️ «Προειδοποίηση» τρόφιμα (restrictions.warnFoods) που υπάρχουν τώρα στο πλάνο — μετριούνται ανά

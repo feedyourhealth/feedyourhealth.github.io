@@ -92,7 +92,7 @@ function makeDayTgtDefaults(c,t){
     // CRITICAL FIX v2: Recalculate macros based on ACTUAL daily kcal, not average
     // When using MET activities, each day has different kcal so macros must be recalculated
     var pPct=t.pPct/100;
-    var fPct=t.fPct/100;
+    var fPct=(t.fPctExact!=null)?t.fPctExact:t.fPct/100;   // H3: ακριβές κλάσμα λίπους (μετά το κατώφλι 20% / 0.5 g/kg)
     var cPct=t.cPct/100;
 
     // Πρωτεΐνη ΣΤΑΘΕΡΗ κάθε μέρα (2026-10-29): % του preset πάνω στον ΕΒΔΟΜΑΔΙΑΙΟ μέσο όρο (= t.p),
@@ -164,8 +164,11 @@ function getDayTgtEff(c,t){
   // CRITICAL FIX: Always recalculate daily targets to ensure growthAdd is included
   // Don't rely on cached c.dayTargets as it may be stale
   var eff=makeDayTgtDefaults(c,t);
-  // Store freshly calculated values for persistence
-  if(c) c.dayTargets=eff;
+  // Store freshly calculated values for persistence — ΕΚΤΟΣ από πελάτη που δεν έχει ακόμα μετατραπεί σε g/kg πριν
+  // τρέξει η μετατροπή αυτής της συνεδρίας (review M-3a, 2026-12-18): η μετατροπή διαβάζει τα ΑΠΟΘΗΚΕΥΜΕΝΑ
+  // c.dayTargets. Με cache, η εφαρμογή ζωγραφίζει πριν τελειώσει η φόρτωση από το cloud· χωρίς αυτόν τον έλεγχο
+  // η πρώτη ζωγραφιά έγραφε εδώ γραμμάρια του ΝΕΟΥ υπολογισμού και η μετατροπή τα έπαιρνε για «αποθηκευμένα».
+  if(c && !proteinMigrationPending(c)) c.dayTargets=eff;
   return eff;
 
 }
@@ -690,7 +693,8 @@ function buildMetHtml(c,t){
     var dayKcal=0;
     var boxes=idxs.map(function(i){
       var ma=acts[i];
-      var kcalSess=Math.round(ma.met*3.5*(c.weight||80)/200*ma.mins);
+      // H1: καθαρές kcal (μείον ηρεμία, Byrne 2005) — ίδια τιμή με αυτή που μπαίνει στο TDEE
+      var kcalSess=Math.round(metSessionKcal(ma,c.weight||80,t&&t.bmr).net);
       dayKcal+=kcalSess;
       return '<div class="met-sess'+(_metBoxEditing(i,d,editIdx)?' met-item-editing':'')+'" data-i="'+i+'" data-d="'+d+'" onclick="editMetActivity('+i+','+d+')" onpointerdown="metSessPointerDown(event,'+i+','+d+')" title="Κλικ για επεξεργασία · σύρε σε άλλη μέρα για αντιγραφή (Shift = μετακίνηση)">'
         +'<div class="met-sess-acts">'
@@ -716,7 +720,7 @@ function buildMetHtml(c,t){
   var totalStr='';
   if(useMET){
     totalStr='<div class="met-total">'
-      +'<span>📊 Σύνολο άσκησης: <b>'+t.exerciseWeekly+' kcal/εβδ.</b> · <b>~'+t.exerciseDaily+' kcal/ημέρα</b></span>'
+      +'<span>📊 Σύνολο άσκησης (καθαρές, μείον ηρεμία): <b>'+t.exerciseWeekly+' kcal/εβδ.</b> · <b>~'+t.exerciseDaily+' kcal/ημέρα</b></span>'
       +'<span class="met-note">TDEE = BMR×1.2 (NEAT) + άσκηση MET</span>'
       +'</div>';
   }
@@ -1163,11 +1167,16 @@ function moveMetActivityDay(idx,src,dst,copy){
 
 /* ── Macro Preset UI ─────────────────────────────────────────────────────── */
 // ✅ Focused macro-distribution block for Page 1 (presets + split bar only — diet type lives in its own modal)
+// H3 (2026-12-18): protein-first — πρωτεΐνη σε g/kg βάρους αναφοράς (Jäger 2017· Thomas 2016), λίπος %
+// θερμίδων (≥20% και ≥0.5 g/kg), υδατάνθρακες = υπόλοιπο. Δείχνει g/kg ΚΑΙ %.
+function _gkgStr(v){ return (Math.round(v*100)/100).toFixed(2).replace(/0$/,'').replace('.',','); }
+function _rangeStr(r){ return r?(String(r.lo).replace('.',',')+'–'+String(r.hi).replace('.',',')+' g/kg'):''; }
 function buildMacroDistributionHtml(c,t){
   var preset=c.macroPreset||'balanced';
   var secState=getSecState(c);
-  var macroPreview=(MACRO_PRESETS[preset]?MACRO_PRESETS[preset].label:preset)+' · Π'+t.pPct+'% Λ'+t.fPct+'% Υ'+t.cPct+'%';
-  // g per kg of body weight next to each macro (skipped when the client has no weight yet)
+  var presetLbl=MACRO_PRESETS[preset]?MACRO_PRESETS[preset].label:((typeof SPORT_PROFILES!=='undefined'&&SPORT_PROFILES[preset])?SPORT_PROFILES[preset].name:preset);
+  var macroPreview=presetLbl+' · Π '+_gkgStr(t.pGkg||t.protGperKg)+' g/kg ('+t.pPct+'%) Λ'+t.fPct+'% Υ'+t.cPct+'%';
+  // g per kg of body weight next to fat/carbs (skipped when the client has no weight yet)
   var wKg=parseFloat(c.weight)||0;
   function perKg(g){return wKg>0?'&nbsp;&nbsp;·&nbsp;&nbsp;'+(g/wKg).toFixed(1)+' γρ./κιλό':'';}
   var html='<div class="section-card" id="sec-macros" style="margin-top:12px;">'
@@ -1176,15 +1185,66 @@ function buildMacroDistributionHtml(c,t){
     +'<div class="macro-preset-btns">';
   Object.keys(MACRO_PRESETS).forEach(function(k){
     var pr=MACRO_PRESETS[k];
-    html+='<button class="macro-preset-btn'+(preset===k?' active':'')+'" onclick="setMacroPreset(\''+k+'\')" title="Π:'+pr.p+'% Λ:'+pr.f+'% Υ:'+pr.c+'%">'+pr.icon+' '+pr.label+'</button>';
+    var tip=pr.pGkg?('Πρωτεΐνη '+_rangeStr(pr.pGkg)+' (προεπιλογή '+String(pr.pGkg.def).replace('.',',')+') · Λίπος '+pr.f+'%'):'Πρωτεΐνη g/kg και λίπος % χειροκίνητα';
+    html+='<button class="macro-preset-btn'+(preset===k?' active':'')+'" onclick="setMacroPreset(\''+k+'\')" title="'+esc(tip)+'">'+pr.icon+' '+pr.label+'</button>';
   });
   html+='</div>';
-  if(preset==='custom'){
-    html+='<div class="macro-custom-row">'
-      +'<label>Πρωτεΐνη %</label><input class="macro-custom-inp" type="number" min="10" max="60" value="'+(c.macroP||25)+'" onchange="setMacroCustom(\'p\',this.value)">'
-      +'<label>Λιπαρά %</label><input class="macro-custom-inp" type="number" min="10" max="70" value="'+(c.macroF||25)+'" onchange="setMacroCustom(\'f\',this.value)">'
-      +'<label>Υδατ. %</label><input class="macro-custom-inp" type="number" min="10" max="75" value="'+(c.macroC||50)+'" onchange="setMacroCustom(\'c\',this.value)">'
+  // Πρωτεΐνη g/kg: πάντα επεξεργάσιμη (η τιμή γίνεται «χειροκίνητη»)· λίπος % μόνο στο «Προσαρμοσμένο»
+  var _ms=c.protMigration&&c.protMigration.source;
+  var migSrc=_ms==='calc-unpublished'?'από υπολογισμό — χωρίς δημοσιευμένο πλάνο':(_ms==='calc'?'μετατροπή από υπολογισμό':'από τους αποθηκευμένους στόχους');
+  var srcLbl={preset:'προεπιλογή',migrated:migSrc,legacy:'από το παλιό %',manual:'χειροκίνητη',reviewed:'ελέγχθηκε',renal:'🫘 KDIGO 2024 προεπιλογή',
+    'renal-manual':'🫘 σύμφωνα με νεφρολόγο'}[t.pSrc]||'';
+  html+='<div class="macro-custom-row">'
+    +'<label>Πρωτεΐνη g/kg</label><input id="inp-prot-gkg" class="macro-custom-inp" type="number" min="0.5" max="3.5" step="0.1" value="'+(t.pGkg?(Math.round(t.pGkg*100)/100):'')+'" onchange="setProteinGkg(this.value)"'+(t.pSrc==='renal'?' title="Νεφρικό: 0,8 g/kg (KDIGO 2024) — πληκτρολόγησε την τιμή του νεφρολόγου για να το αλλάξεις"':'')+'>'
+    +(preset==='custom'
+      ?'<label>Λιπαρά %</label><input class="macro-custom-inp" type="number" min="20" max="70" value="'+(c.macroF||25)+'" onchange="setFatPct(this.value)">'
+      :'')
+    +'<span style="font-size:12px;color:#5b6b67">× '+String(t.pRefKg||0).replace('.',',')+' kg ('+esc(t.pRefBasis||'')+')'
+    +(t.pRange?' · εύρος '+esc(t.pRange.label)+': '+_rangeStr(t.pRange):'')
+    +(srcLbl?' · '+esc(srcLbl):'')+'</span>'
+    // Review (Low): τιμή που έγραψε ο νεφρολόγος, ενώ το νεφρικό είναι πλέον ανενεργό → ενημέρωση, όχι αλλαγή
+    +(t.pNephroInactive?'<span class="prot-nephro-inactive" style="font-size:11px;background:#e3f2fd;color:#0d47a1;border-radius:10px;padding:1px 8px" title="Η τιμή γράφτηκε όσο ήταν ενεργό το «Νεφρική επιβάρυνση»">ℹ️ τιμή νεφρολόγου — νεφρικό ανενεργό</span>'
+      +'<button class="btn tertiary" style="padding:2px 8px;font-size:11px" onclick="proteinUsePresetDefault()">↺ προεπιλογή preset</button>':'')
+    +(t.pSrc==='renal-manual'?'<button class="btn tertiary" style="padding:2px 8px;font-size:11px" onclick="proteinUsePresetDefault()" title="Επιστροφή στην προεπιλογή KDIGO 2024">↺ 0,8 KDIGO</button>':'')
+    +'</div>';
+  // H5: νεφρικό — νάτριο, ενυδάτωση (μόνο του νεφρολόγου), κάλιο/φώσφορος, συμπληρώματα
+  if(t.hydRenal){
+    var _renRepro=!!(c.pregnant||c.lactating);
+    var _rsw=(typeof getRenalSuppWarning==='function')?getRenalSuppWarning(c):null;
+    html+='<div class="renal-box" style="background:#FFF8E1;border-left:4px solid #F9A825;border-radius:6px;padding:8px 10px;margin:4px 0 8px;font-size:12px;color:#5d4037;line-height:1.6">'
+      +'<b>🫘 Νεφρική επιβάρυνση</b>'+(t.pRenalMinor?' — <b style="color:#c62828">ανήλικος: καμία αυτόματη αλλαγή πρωτεΐνης ή νατρίου, απαιτείται νεφρολόγος</b>':'')+(_renRepro?' — <b style="color:#c62828">'+(c.pregnant?'εγκυμοσύνη':'θηλασμός')+': καμία αυτόματη αλλαγή πρωτεΐνης/νατρίου, απαιτείται νεφρολόγος/μαιευτήρας</b>':'')
+      +'<br>🧂 Νάτριο: '+((_renRepro||t.pRenalMinor)?'χωρίς αυτόματο όριο — σύμφωνα με τον νεφρολόγο':'<b>&lt;2.000 mg/ημέρα</b> (KDIGO 2024)')
+      +'<br>💧 Ενυδάτωση: <input id="inp-hyd-nephro" type="number" min="500" max="5000" step="50" placeholder="ml" value="'+(c.hydNephroMl>0?c.hydNephroMl:'')+'" onchange="setHydNephroMl(this.value)" style="width:72px;padding:2px 4px;font-size:12px"> ml/ημέρα — '+esc(t.hydNote||'σύμφωνα με τον νεφρολόγο')+(c.hydNephroMl>0?'':' · χωρίς αυτόματο στόχο')
+      +'<br>🍌 Κάλιο / φώσφορος: περιορισμός μόνο αν το ζητήσει ο νεφρολόγος (eGFR &lt;45 ή υψηλά επίπεδα)'
+      +(_rsw?'<br><b style="color:#c62828">'+esc(_rsw.msg)+'</b>':'<br>💊 Κρεατίνη / πρωτεΐνη σε σκόνη: μόνο με έγκριση νεφρολόγου')
       +'</div>';
+  }
+  // H4: ΔΜΣ ≥30 (ενήλικες) → η πρωτεΐνη υπολογίζεται σε προσαρμοσμένο βάρος ή βάρος ΔΜΣ 30, όχι στο πραγματικό
+  if(t.pRefObese){
+    html+='<div class="macro-custom-row" style="font-size:12px;color:#5b6b67">'
+      +'<label>Βάρος αναφοράς πρωτεΐνης</label>'
+      +'<select id="inp-prot-ref" class="macro-custom-inp" style="width:auto" onchange="setProtRefMode(this.value)">'
+      +'<option value="adjusted"'+(t.pRefMode==='adjusted'?' selected':'')+'>Προσαρμοσμένο (Devine IBW + 0,4 × περίσσεια)</option>'
+      +'<option value="bmi30"'+(t.pRefMode==='bmi30'?' selected':'')+'>Βάρος σε ΔΜΣ 30</option>'
+      +'<option value="actual"'+(t.pRefMode==='actual'?' selected':'')+'>Πραγματικό βάρος</option>'
+      +'</select>'
+      +'<span>ΔΜΣ '+String(t.pRefBmi).replace('.',',')+' · πραγματικό '+String(t.pRefActualKg).replace('.',',')+' kg'
+      +(t.pRefIbw?' · IBW '+String(t.pRefIbw).replace('.',',')+' kg':'')+' → '+String(t.pRefKg).replace('.',',')+' kg'
+      +(t.pRefAuto?' · αυτόματα':' · δική σου επιλογή')+'</span>'
+      +'</div>'
+      +'<div style="font-size:11px;color:#8a6d00;margin:-2px 0 4px">κλινική επιλογή — χωρίς ομοφωνία στη βιβλιογραφία · μόνο για την πρωτεΐνη, ποτέ για τις θερμίδες</div>'
+      +(t.pRefNote?'<div style="font-size:12px;color:#2e7d32;margin:-2px 0 6px">✓ '+esc(t.pRefNote)+'</div>':'');
+  }
+  if(t.pOutOfRange){
+    var nOut=(typeof proteinReviewList==='function')?proteinReviewList().length:0;
+    html+='<div class="macro-prot-flag" style="margin-top:8px;padding:8px 10px;border-radius:6px;background:#fff4e5;color:#8a4b00;font-size:12px;font-weight:600">'
+      +'⚠️ εκτός εύρους preset — έλεγξε: '+_gkgStr(t.pGkg)+' g/kg (εύρος '+esc(t.pRange.label)+' '+_rangeStr(t.pRange)+')'
+      +'<div style="font-weight:400;margin-top:4px">Η τιμή κράτησε τα γραμμάρια πρωτεΐνης που είχε ο πελάτης (μετατροπή σε g/kg).</div>'
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'
+      +'<button type="button" class="btn secondary" onclick="proteinUsePresetDefault()">→ '+String(t.pRange.def).replace('.',',')+' g/kg (προεπιλογή)</button>'
+      +'<button type="button" class="btn secondary" onclick="proteinKeepReviewed()">Κράτα '+_gkgStr(t.pGkg)+' g/kg</button>'
+      +(nOut?'<button type="button" class="btn tertiary" onclick="openProteinReviewList()">Όλοι οι πελάτες εκτός εύρους ('+nOut+')</button>':'')
+      +'</div></div>';
   }
   html+='<div class="macro-split-bar">'
     +'<span class="macro-split-p" style="width:'+t.pPct+'%">Π '+t.pPct+'%</span>'
@@ -1192,15 +1252,105 @@ function buildMacroDistributionHtml(c,t){
     +'<span class="macro-split-c" style="width:'+t.cPct+'%">Υ '+t.cPct+'%</span>'
     +'</div>'
     +'<div class="macro-split-vals">'
-    +'<span class="macro-p-val">Πρωτεΐνη: '+t.p+'g&nbsp;&nbsp;('+t.pPct+'%)'+perKg(t.p)+'</span>'
+    +'<span class="macro-p-val">Πρωτεΐνη: '+t.p+'g&nbsp;&nbsp;('+t.pPct+'%)&nbsp;&nbsp;·&nbsp;&nbsp;'+_gkgStr(t.protGperKg)+' g/kg</span>'
     +'<span class="macro-f-val">Λιπαρά: '+t.f+'g&nbsp;&nbsp;('+t.fPct+'%)'+perKg(t.f)+'</span>'
     +'<span class="macro-c-val">Υδατ/κες: '+t.carb+'g&nbsp;&nbsp;('+t.cPct+'%)'+perKg(t.carb)+'</span>'
     +'</div>'
-    +'<div style="font-size:12px;color:#666;margin-top:6px;font-style:italic">Προσαρμόζεται αυτόματα από το άθλημα — αλλάξτε ελεύθερα χειροκίνητα.</div>'
+    +'<div style="font-size:12px;color:#666;margin-top:6px;font-style:italic">Πρωτεΐνη σε g/kg (Jäger 2017· Thomas 2016) · λίπος % θερμίδων (ελάχιστο 20% και 0,5 g/kg) · υδατάνθρακες = ό,τι μένει.</div>'
     +buildInsightsPanelHtml(c,t)
     +'</div>'
     +'</div>';
   return html;
+}
+
+// ── H3: εφάπαξ μετατροπή παλιού % πρωτεΐνης → g/kg (ίδια γραμμάρια) + λίστα πελατών εκτός εύρους ──
+// Τρέχει μετά τη φόρτωση από το cloud (Cloud._afterLoadMigrations). Πελάτες χωρίς βάρος/ηλικία/ύψος
+// μένουν στο παλιό % (ίδια γραμμάρια) και μετατρέπονται σε επόμενη φόρτωση, όταν συμπληρωθούν.
+function migrateClientProteinGkg(c){
+  if(!c || c.deleted || c.protGkg>0 || c.protGkgSrc) return false;
+  if(!(c.weight>0)) return false;
+  var t; try{ t=calcTDEE(c); }catch(e){ return false; }
+  if(!t || t.incomplete || !(t.pRefKg>0) || !(t.p>0)) return false;
+  // Απόφαση 12-18 (α): γραμμάρια από τους ΑΠΟΘΗΚΕΥΜΕΝΟΥΣ ημερήσιους στόχους (ό,τι ίσχυε την τελευταία
+  // φορά που ανοίχτηκε ο πελάτης)· διαφορετικά ανά ημέρα → μέσος όρος εβδομάδας. Χωρίς αποθηκευμένους
+  // στόχους, ή χωρίς ΚΑΝΕΝΑ δημοσιευμένο πλάνο (οι στόχοι δεν έφτασαν ποτέ σε κανέναν και μπορεί να είναι από
+  // μισοσυμπληρωμένο προφίλ) → ο νέος (H1+H2) υπολογισμός. g/kg = γραμμάρια ÷ τρέχον βάρος αναφοράς
+  // (4 δεκαδικά → ίδια γραμμάρια).
+  var published=clientHasPublishedPlan(c);
+  var sv=published?savedDayProtein(c):null;
+  var grams=sv?sv.g:t.p;
+  c.protGkg=+(grams/t.pRefKg).toFixed(4);
+  c.protGkgSrc='migrated';
+  c.protMigration={fromPct:(c.macroP!=null?c.macroP:25), grams:grams, refKg:t.pRefKg,
+    source:sv?'dayTargets':(published?'calc':'calc-unpublished'), published:published, dayMin:sv?sv.min:null, dayMax:sv?sv.max:null, calcGrams:t.p,
+    date:new Date().toISOString().slice(0,10)};
+  return true;
+}
+// Έχει φτάσει ποτέ πλάνο στον πελάτη μέσω συνδέσμου; (δημοσίευση τώρα, «σταλμένο» στο Ιστορικό πλάνων,
+// παλιός σύνδεσμος που έληξε, ή Μενού επιλογών). Το c.shareToken ΔΕΝ μετρά — φτιάχνεται απλώς με το άνοιγμα.
+function clientHasPublishedPlan(c){
+  if(!c) return false;
+  if(c._publishedPlanHash!=null && c._publishedPlanHash!=='') return true;
+  if(Array.isArray(c.prevShareTokens) && c.prevShareTokens.length) return true;
+  if(Array.isArray(c.mixSent) ? c.mixSent.length : !!c.mixSent) return true;
+  return (c.savedPlans||[]).some(function(p){ return p && (p.kind==='sent' || (p.sentDates && p.sentDates.length)); });
+}
+// Πρωτεΐνη από τα αποθηκευμένα c.dayTargets (7 ημέρες, όλες με p>0) → {g: μέσος όρος, min, max, varied} ή null.
+function savedDayProtein(c){
+  var dt=c && c.dayTargets;
+  if(!Array.isArray(dt) || dt.length!==7) return null;
+  var ps=[];
+  for(var i=0;i<7;i++){ var d=dt[i]; if(!d || typeof d!=='object' || !(+d.p>0)) return null; ps.push(+d.p); }
+  var sum=ps.reduce(function(a,b){return a+b;},0), mn=Math.min.apply(null,ps), mx=Math.max.apply(null,ps);
+  return {g:Math.round(sum/7), min:mn, max:mx, varied:mn!==mx};
+}
+// Έχει τρέξει η μετατροπή σε αυτή τη συνεδρία; Μέχρι τότε η ζωγραφιά δεν ξαναγράφει τα c.dayTargets ενός παλιού
+// (χωρίς protGkg/protGkgSrc) πελάτη — βλ. getDayTgtEff. Ξεκινά false σε κάθε φόρτωση σελίδας.
+var _protMigrationRan=false;
+function proteinMigrationPending(c){
+  return !_protMigrationRan && !!c && !(c.protGkg>0) && !c.protGkgSrc;
+}
+function runProteinGkgMigration(){
+  _protMigrationRan=true;
+  if(typeof clients==='undefined' || !clients || !clients.length) return 0;
+  var n=0;
+  clients.forEach(function(c){ if(migrateClientProteinGkg(c)) n++; });
+  // Ένα upload μία φορά (όπως runAllergenListMigration)· μετά, όλοι έχουν protGkgSrc και δεν ξανατρέχει.
+  if(n && typeof save==='function') save();
+  return n;
+}
+// Πελάτες (όχι διαγραμμένοι) με πρωτεΐνη εκτός του εύρους του preset τους που δεν έχουν ελεγχθεί.
+function proteinReviewList(){
+  if(typeof clients==='undefined' || !clients) return [];
+  var out=[];
+  clients.forEach(function(c){
+    if(!c || c.deleted || !(c.weight>0)) return;
+    var t; try{ t=calcTDEE(c); }catch(e){ return; }
+    if(t && t.pOutOfRange) out.push({id:c.id, name:c.name||'—', former:(typeof lcIsFormer==='function')&&lcIsFormer(c),
+      gkg:t.pGkg, g:t.p, range:t.pRange});
+  });
+  out.sort(function(a,b){ return (a.former-b.former) || (Math.abs(b.gkg-(b.range.lo+b.range.hi)/2)-Math.abs(a.gkg-(a.range.lo+a.range.hi)/2)); });
+  return out;
+}
+function openProteinReviewList(){
+  var list=proteinReviewList();
+  var old=document.getElementById('prot-review-modal'); if(old) old.remove();
+  var rows=list.length?list.map(function(r){
+    return '<tr><td style="padding:6px 8px">'+esc(r.name)+(r.former?' <span style="color:#888">(πρώην)</span>':'')+'</td>'
+      +'<td style="padding:6px 8px;text-align:right"><b>'+_gkgStr(r.gkg)+'</b> g/kg · '+r.g+' g</td>'
+      +'<td style="padding:6px 8px">'+esc(r.range.label)+' '+_rangeStr(r.range)+'</td>'
+      +'<td style="padding:6px 8px"><button type="button" class="btn secondary" onclick="document.getElementById(\'prot-review-modal\').remove();selectClient(\''+esc(r.id)+'\');renderMain();swTab(1);">Άνοιγμα</button></td></tr>';
+  }).join(''):'<tr><td style="padding:10px">Κανένας πελάτης εκτός εύρους 🎉</td></tr>';
+  var m=document.createElement('div');
+  m.id='prot-review-modal'; m.className='modal-overlay';
+  m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:10000';
+  m.onclick=function(e){ if(e.target===m) m.remove(); };
+  m.innerHTML='<div style="background:var(--card-bg,#fff);color:var(--text,#222);border-radius:10px;max-width:720px;width:94%;max-height:80vh;overflow:auto;padding:16px">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>🥩 Πρωτεΐνη εκτός εύρους preset ('+list.length+')</b>'
+    +'<button type="button" class="btn tertiary" onclick="document.getElementById(\'prot-review-modal\').remove()">✕</button></div>'
+    +'<div style="font-size:12px;color:#5b6b67;margin-bottom:8px">Η μετατροπή σε g/kg κράτησε τα γραμμάρια πρωτεΐνης που είχε κάθε πελάτης. Σε κάθε πελάτη: «→ προεπιλογή» ή «Κράτα».</div>'
+    +'<table style="width:100%;border-collapse:collapse;font-size:13px">'+rows+'</table></div>';
+  document.body.appendChild(m);
 }
 
 // 💊 Creatine monohydrate suggestion for strength/power sports (ISSN Position Stand, Kreider et al. 2017).

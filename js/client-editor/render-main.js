@@ -74,6 +74,9 @@ function applyClientPreset(key){
     c.macroP=p.macroP;
     c.macroF=p.macroF;
     c.macroC=p.macroC;
+    // H3: πρωτεΐνη από το εύρος g/kg του αντίστοιχου preset
+    c.macroPreset={martial:'martial',runner:'endurance',loss:'loss',preg:'balanced'}[key]||c.macroPreset||'balanced';
+    c.protGkg=null; c.protGkgSrc='preset';
     if(p.pregnant)c.pregnant=true;
     // ✅ "Απώλεια βάρους" is literally named after its goal, but until now the preset only set
     // activity/dietType/macros — c.goalMain/c.goal (what the ΚΥΡΙΟΣ ΣΤΟΧΟΣ radio + validateClientData
@@ -132,10 +135,16 @@ function refreshGenChecklist(){
 // 🏷 Κεφαλίδα πελάτη σε μία γραμμή chips (2026-11-22) — αντικαθιστά τη λωρίδα των 7 καρτών των Στοιχείων.
 // Κρατάει τα ίδια ids (header-measures/-goal/-sport/-diet/-exclude/-bloodtest/-allergy-wrap) ώστε
 // οι ζωντανές ενημερώσεις (form-controls.js, exclusions.js refreshAllergyUI) να δουλεύουν όπως πριν.
+function missingDataChipsHtml(c){
+  var w=(typeof missingDataWarnings==='function')?missingDataWarnings(c):[];
+  return w.map(function(x){ return '<span class="cchip warn cchip-missing" data-missing="'+x.key+'" title="'+esc(x.msg)+'">⚠️ '+esc(x.short)+'</span>'; }).join('');
+}
 function clientChipsHtml(c){
   function chip(inner,cls,attrs){ return '<span class="cchip'+(cls?' '+cls:'')+'"'+(attrs||'')+'>'+inner+'</span>'; }
   var out=[];
   var bmi=(c.weight&&c.height)?Math.round(c.weight/((c.height/100)*(c.height/100))*10)/10:null;
+  // Re-review #4: ελλιπή στοιχεία (ηλικία/ύψος) — badge, όχι popup στη δημιουργία πλάνου
+  out.push('<span id="header-missing" style="display:contents">'+missingDataChipsHtml(c)+'</span>');
   out.push(chip('⚖️ <span id="header-measures">'+(c.weight||'—')+'kg / '+(c.height||'—')+'cm'+(bmi?' (BMI: '+bmi+')':'')+'</span>'+((c.bf>0)?' · '+String(c.bf).replace('.',',')+'% λίπος':'')));
   var wl=(c.weightLog||[]).filter(function(e){ return e&&e.weight; });
   if(wl.length>=2){
@@ -218,8 +227,8 @@ function renderMain(){
   var PAL_PRESETS=[{k:'sed',v:1.2,lbl:'Καθιστικός'},{k:'light',v:1.375,lbl:'Ελαφρύ'},{k:'mod',v:1.55,lbl:'Μέτριο'},{k:'active',v:1.725,lbl:'Έντονο'}];
   var PAL_BY_KEY={sed:1.2,light:1.375,mod:1.55,active:1.725};
   var effAF=(c.activityFactor>0)?c.activityFactor:(PAL_BY_KEY[c.activity]||'');
-  var hydBase=t.hydBase||Math.round(c.weight*35);
-  var hydTrain=t.hydTrain||Math.round(hydBase+(c.trainHoursPerDay||1)*500);
+  var _hy=getHydrationTarget(c);   // H5: ΕΝΑ σημείο για τον στόχο ενυδάτωσης
+  var hydBase=_hy.ml, hydTrain=_hy.trainMl;
   // ✅ Collapsible section state (Βασικά Στοιχεία / Άθλημα) — see getSecState()
   var secState=getSecState(c);
   var ageForPreview=c.birthDate?ageAtDate(c.birthDate):c.age;
@@ -318,8 +327,8 @@ function renderMain(){
     +'<div class="fgrp"><label>% Σώμ. Λίπος</label><input type="number" id="inp-bf" value="'+(c.bf||'')+'" min="3" max="60" step="0.1" placeholder="π.χ. 18.5"></div></div>'
     // ✅ Lean Mass + RMR now inside Anthropometry section
     // Lean Mass (kg): κρυφό όταν είναι κενό — μετράς με δερματοπτυχόμετρο, η άλιπη μάζα βγαίνει από τη μέτρηση.
-    // Αν έχει τιμή, υπερισχύει στον υπολογισμό (plan-energy.js, προτεραιότητα 1) → προειδοποίηση + καθαρισμός.
-    +'<div class="fg">'+((c.leanmass>0)?'<div class="fgrp"><label>Lean Mass (kg) <span style="font-weight:400;color:#b45309">⚠️ υπερισχύει των μετρήσεων</span></label><input type="number" id="inp-leanmass" value="'+(c.leanmass||'')+'" min="20" max="150" step="0.5" placeholder="π.χ. 63">'
+    // Αν έχει τιμή, υπερισχύει ως άλιπη μάζα για Cunningham/Katch-McArdle (H2: η Mifflin δεν τη χρησιμοποιεί) → προειδοποίηση + καθαρισμός.
+    +'<div class="fg">'+((c.leanmass>0)?'<div class="fgrp"><label>Lean Mass (kg) <span style="font-weight:400;color:#b45309">⚠️ υπερισχύει των μετρήσεων (Cunningham / Katch-McArdle)</span></label><input type="number" id="inp-leanmass" value="'+(c.leanmass||'')+'" min="20" max="150" step="0.5" placeholder="π.χ. 63">'
       +'<div style="font-size:12px;color:#8a5a00;margin-top:3px;line-height:1.4">Χειροκίνητη τιμή: ο μεταβολισμός υπολογίζεται από αυτήν και όχι από το δερματοπτυχόμετρο'+(c.lbm>0?' (τελευταία μέτρηση: '+c.lbm+' kg)':'')+'. '
       +'<a href="javascript:void(0)" onclick="upd(\'leanmass\',0);renderMain();" style="color:#025857;font-weight:600">✕ Καθαρισμός</a></div></div>':'')
     +'<div class="fgrp"><label>🧪 RMR (kcal)</label><input type="number" id="inp-rmr" value="'+(c.rmr||'')+'" min="500" max="5000" step="1" placeholder="π.χ. 1650 (εργαστηριακή)"></div></div>'
@@ -364,7 +373,12 @@ function renderMain(){
         var suppName=suppsObj?suppsObj.name:supp.id;
         var isSelected=(c.supps||[]).includes(supp.id);
         return'<label style="display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--card-bg);border:1px solid var(--border-light);border-radius:4px;cursor:pointer;"><input type="checkbox" value="'+supp.id+'" '+(isSelected?'checked':'')
-          +' onchange="toggleSportSupplement(\''+supp.id+'\',this.checked);" style="cursor:pointer;"/><span style="font-size:12px;">'+suppName+(supp.required?' ⭐':'')+'</span></label>';
+          +' onchange="toggleSportSupplement(\''+supp.id+'\',this.checked);" style="cursor:pointer;"/><span style="font-size:12px;">'+suppName
+          +((typeof isRenalClient==='function'&&isRenalClient(c)&&isRenalSuppId(supp.id))?' <span style="color:#c62828" title="Νεφρική επιβάρυνση">⚠️ μόνο με έγκριση νεφρολόγου</span>'
+            :(typeof caffeineHiddenFor==='function'&&caffeineHiddenFor(c,supp.id))?' <span style="color:#c62828">⚠️ ανήλικος χωρίς βάρος — καφεΐνη κρυμμένη</span>'
+            :(typeof minorErgoFor==='function'&&minorErgoFor(c,supp.id))?' <span style="color:#c62828">⚠️ ανήλικος — μόνο με ενημέρωση γονέα</span>'
+            :(typeof isHormoneSupp==='function'&&isHormoneSupp(supp.id))?' <span style="color:#c62828">⚠️ χωρίς τεκμηρίωση · κίνδυνος doping</span>'
+            :(supp.required?' ⭐':''))+'</span></label>';
       }).join('')
       +'</div>'
       +'<div style="font-size:12px;color:#666;margin-top:8px;font-style:italic;">⭐ = Strongly recommended for this sport</div>'
@@ -417,17 +431,28 @@ function renderMain(){
     +'<input type="hidden" id="inp-goal" value="'+(goalCalAdj)+'"/>'
     +'<div style="font-size:12px;color:#025857;margin-top:8px;font-style:italic;">⚠️ Αρνητικό = Μείωση | 0 = Διατήρηση | Θετικό = Αύξηση</div>'
     +'</div></div>'
-    // ✅ FORMULA AUTO-SELECT (Removed user picker - auto-detects)
-    +'<div style="background:#E2EEE5;padding:10px 12px;border-radius:6px;font-size:12px;color:#025857;font-weight:600;margin-top:12px;">'
-    +'🧮 Formula: '+
-    (function(){
-      if(c.rmr)return'<b>RMR (Laboratory-Measured)</b> ← Ακριβέστερη';
-      // ίδια σειρά με τον υπολογισμό (plan-energy.js): Lean Mass πριν από %λίπους
-      if(c.leanmass)return'<b>Katch-McArdle</b> (Lean Mass, χειροκίνητη) ← Καλή';
-      if(c.bf)return'<b>Katch-McArdle</b> (Body Fat %) ← Συνιστώμενη';
-      return'<b>Mifflin-St Jeor</b> (Default) ← Γενική';
+    // H2 (2026-12-18): επιλογέας εξίσωσης BMR — η επιλογή του διαιτολόγου υπερισχύει πάντα (εκτός από
+    // μετρημένο RMR και <18 ετών). «Αυτόματη» = Cunningham για αθλητή με BMI<30 και %λίπους, αλλιώς Mifflin.
+    // Δείχνει ΠΑΝΤΑ την εξίσωση που πραγματικά χρησιμοποιήθηκε (t.bmrMethod) — πριν, η αλλαγή σε
+    // Katch-McArdle γινόταν σιωπηλά μόλις υπήρχε %λίπους.
+    +(function(){
+      var locked=!!(c.rmr>0)||!!t.isMinor;
+      var cur=(c.formulaManual||c.formula==='katch'||c.formula==='cunningham')?(c.formula||'mifflin'):'auto';
+      function o(v,l){return '<option value="'+v+'"'+(cur===v?' selected':'')+'>'+l+'</option>';}
+      var why=t.usedRMR?'μετρημένο RMR — υπερισχύει'
+        :(t.isMinor?'κάτω των 18 — εξισώσεις FAO/WHO/UNU'
+        :(t.bmrReason||''));
+      var ffm=t.ffmUsed?' · άλιπη μάζα '+t.ffmUsed+' kg'+(t.ffmSrc?' ('+esc(t.ffmSrc)+')':''):'';
+      return '<div style="background:#E2EEE5;padding:10px 12px;border-radius:6px;font-size:12px;color:#025857;font-weight:600;margin-top:12px;">'
+        +'<label style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">🧮 Εξίσωση BMR: '
+        +'<select id="inp-bmr-eq" onchange="setBmrEquation(this.value)"'+(locked?' disabled title="Δεν εφαρμόζεται: '+esc(why)+'"':'')+' style="font-size:12px;padding:3px 6px;border-radius:4px;border:1px solid #cfe0dc">'
+        +o('auto','Αυτόματη')+o('mifflin','Mifflin-St Jeor')+o('katch','Katch-McArdle')+o('cunningham','Cunningham')
+        +'</select></label>'
+        +'<div style="font-weight:400;margin-top:6px">Υπολογίζεται με: <b>'+esc(bmrMethodLabel(t))+'</b> = '+(t.incomplete?'—':t.bmr+' kcal')
+        +(why?' <span style="color:#5b6b67">('+esc(why)+ffm+')</span>':'')+'</div>'
+        +(t.bmrWarnings||[]).map(function(w){return '<div style="font-weight:600;margin-top:6px;color:#b45309">'+esc(w.msg)+'</div>';}).join('')
+        +'</div>';
     })()
-    +'</div>'
     +'</div>'
     +'</div>'
 

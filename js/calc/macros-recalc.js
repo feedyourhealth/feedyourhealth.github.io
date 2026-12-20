@@ -294,12 +294,19 @@ var VALIDATION_RULES={
     name:'MET Activity Calculation',
     validate:function(c,t){
       if(!c.metActivities||!c.metActivities.length)return{ok:true,msg:'No MET activities'};
-      var totalWeekly=0;
+      // H1: ανεξάρτητος έλεγχος ΚΑΘΑΡΩΝ kcal (Compendium 2011/2024 μείον BMR/1440 ανά λεπτό, Byrne 2005).
+      // Ίδιο fallback ημερών με το calcMETkcal για παλιές εγγραφές (daysPerWeek χωρίς days).
+      var totalWeekly=0, td=c.trainDays||[];
       c.metActivities.forEach(function(act){
-        var kcalSession=Math.round(act.met*3.5*c.weight/200*act.mins);
-        var kcalWeek=kcalSession*(act.days||[]).length;
-        totalWeekly+=kcalWeek;
+        var dList=act.days;
+        if(!dList){
+          var n=act.daysPerWeek||3; dList=[];
+          for(var i=0;i<7&&dList.length<n;i++){if(td[i])dList.push(i);}
+          if(!dList.length){for(var j=0;j<n&&j<7;j++)dList.push(j);}
+        }
+        totalWeekly+=metSessionKcal(act,c.weight||80,t.bmr).net*dList.length;
       });
+      totalWeekly=Math.round(totalWeekly);
       var diff=Math.abs(t.exerciseWeekly-totalWeekly);
       if(diff>10)return{ok:false,msg:'MET weekly mismatch: expected '+totalWeekly+' but got '+t.exerciseWeekly,diff:diff};
       return{ok:true,msg:'✓ MET calculation correct: '+t.exerciseWeekly+' kcal/week'};
@@ -499,7 +506,8 @@ function recalculateMacros(c){
   // Do NOT re-apply it here to avoid double-counting
 
   // 5. Store updated targets and metadata
-  c.dayTargets=dayTargets;
+  // review M-3a: όχι πριν τρέξει η μετατροπή πρωτεΐνης (διαβάζει τα αποθηκευμένα c.dayTargets) — βλ. getDayTgtEff
+  if(!(typeof proteinMigrationPending==='function' && proteinMigrationPending(c))) c.dayTargets=dayTargets;
   c._lastTDEE=t.tdee;
   c._lastTarget=t.target;
   c._lastSportApplied=c.sport;
