@@ -199,7 +199,58 @@ function buildTmplSelectorHtml(c){
     +'<input type="search" class="tmpl-sel-search" placeholder="🔍 Αναζήτηση πελάτη ή προτύπου…" aria-label="Αναζήτηση στη βάση πλάνου" oninput="tmplSelFilter(this)" onkeydown="tmplSelSearchKey(event,this)">'
     +'<select id="tmpl-sel-drop" class="tmpl-sel-drop" onchange="tmplSelFilterReset(this);selectTmplForClient(this.value)">'+opts+'</select>'
     +'<span class="tmpl-sel-count" aria-live="polite"></span>'
+    +'</div>'
+    +'<div id="tmpl-if-warn">'+tmplIfWarnHtml(c)+'</div>';
+}
+// ⚠️ 2026-12-21: IF + μη προεπιλεγμένη «Βάση πλάνου» → η βάση αντικαθιστά εντελώς το πρότυπο
+// IF (resolveClientTemplate, gen-plan.js) και φέρνει τα δικά της γεύματα, μαζί με Πρωινό.
+// Ξαναχτίζεται σε κάθε renderMain και σε κάθε save() (refreshTmplIfWarn), ώστε να ενημερώνεται
+// και όταν αλλάζει η βάση και όταν αλλάζει ο τύπος διατροφής.
+function tmplIfWarnHtml(c){
+  if(!c || c.dietType!=='intermittent_fasting' || !c.selectedTemplate) return '';
+  return '<div class="tmpl-if-warn" role="alert" style="margin:6px 0;padding:8px 10px;border-radius:8px;background:#fff4e5;border:1px solid #f0b46a;color:#7a4a00;font-size:13px">'
+    +'⚠️ Η επιλεγμένη βάση πλάνου παρακάμπτει το πρότυπο Intermittent Fasting και μπορεί να προσθέσει πρωινό.'
+    +'<div lang="en" style="font-size:12px;opacity:.85;margin-top:2px">The selected plan base overrides the Intermittent Fasting template and may add breakfast.</div>'
+    +'<button type="button" class="tmpl-if-reset" onclick="resetTmplToDefault()" style="margin-top:6px;padding:4px 10px;border-radius:6px;border:1px solid #f0b46a;background:#fff;color:#7a4a00;cursor:pointer;font-size:12px">↩️ Επιστροφή στο «Προεπιλεγμένο» · Back to default</button>'
     +'</div>';
+}
+function refreshTmplIfWarn(){
+  var w=document.getElementById('tmpl-if-warn'); if(!w) return;
+  var h=tmplIfWarnHtml(getC());
+  if(w.innerHTML!==h) w.innerHTML=h;
+}
+function resetTmplToDefault(){
+  var sel=document.getElementById('tmpl-sel-drop'); if(sel) sel.value='';
+  selectTmplForClient('');
+}
+// ⏰ 2026-12-21: ο τύπος διατροφής ΓΙΝΕΤΑΙ IF ενώ υπάρχει «Βάση πλάνου» → ρωτάμε αν να γυρίσει στο
+// «Προεπιλεγμένο» (αλλιώς η βάση παρακάμπτει το πρότυπο IF, βλ. resolveClientTemplate). Καλείται από
+// setDietType και saveDietSettings (που καλύπτει και το inline-sections). «Όχι»/Esc = τίποτα, μένει η
+// προειδοποίηση tmplIfWarnHtml. Το μήνυμα μπαίνει με textContent (showConfirmDialog) → ασφαλές για ⭐ ονόματα.
+function tmplBaseLabel(c){
+  var s=c && c.selectedTemplate; if(!s) return '';
+  if(s.indexOf('__kcal_')===0){ var k=s.slice(7); return '📊 '+(GOAL_LABELS[k]||k); }
+  if(s.indexOf('__client_')===0){
+    var id=s.slice(9), cl=null;
+    clients.forEach(function(x){ if(String(x.id)===id) cl=x; });
+    return (cl && cl.isMealTemplate ? '⭐ ' : '👤 ')+((cl && cl.name)||'πελάτης');
+  }
+  var ct=null; customTemplates.forEach(function(x){ if(x.id===s) ct=x; });
+  return ct ? '⭐ '+ct.name : s;
+}
+function offerTmplResetForIF(prevDiet){
+  var c=getC(); if(!c) return;
+  if(prevDiet==='intermittent_fasting' || c.dietType!=='intermittent_fasting' || !c.selectedTemplate) return;
+  var base=tmplBaseLabel(c), cid=c.id;
+  var msg='Η τρέχουσα βάση πλάνου ('+base+') θα παρακάμψει το πρότυπο Intermittent Fasting και θα προσθέσει πρωινό. Να γυρίσει η βάση στο «Προεπιλεγμένο»;'
+    +'\n\nThe current plan base ('+base+') will override the Intermittent Fasting template and add breakfast. Reset the plan base to Default?';
+  showConfirmDialog(msg, function(){
+    var cc=getC(); if(!cc || cc.id!==cid) return;   // μόνο αν είμαστε ακόμα στον ίδιο πελάτη
+    resetTmplToDefault();
+    showSuccessToast('Η βάση επανήλθε στο Προεπιλεγμένο. Πάτα «Δημιουργία πλάνου» για νέο πλάνο IF.'
+      +'\nPlan base reset to Default. Click \'Create plan\' for a new IF plan.');
+  }, {title:'⏰ Intermittent Fasting', icon:'⏰', confirmStyle:'safe',
+      confirmLabel:'Ναι, επαναφορά · Yes, reset', cancelLabel:'Όχι, κράτα τη βάση · No, keep base'});
 }
 // 🔍 Φιλτράρει τις επιλογές της «Βάσης πλάνου» (χωρίς τόνους/κεφαλαία). Με κείμενο, η λίστα
 // ανοίγει επί τόπου (size) ώστε να φαίνονται τα αποτελέσματα· κλικ ή Enter = επιλογή.

@@ -11,7 +11,7 @@
      and Chromium logs a console error for it, which trips tests/smoke_test.py. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://vqmzrmotdqqoswlgfgrn.supabase.co wss://vqmzrmotdqqoswlgfgrn.supabase.co; object-src 'none'; base-uri 'none'">
 <!-- 🔄 Έκδοση: τα ?v=… και το fyh-build τα γράφει το scripts/stamp-version.py (τρέξ' το πριν από κάθε commit). -->
-<meta name="fyh-build" content="68711be3d830">
+<meta name="fyh-build" content="b1126a0725ec">
 <script src="js/version-check.js?v=4b664cc38a"></script>
 <!-- ☁️ CLOUD (Supabase) — αποθήκευση στο cloud + login -->
 <!-- Self-hosted (vendor/) — pinned @supabase/supabase-js 2.113.0, no CDN / no SRI needed -->
@@ -21,7 +21,7 @@
   window.SUPABASE_URL = 'https://vqmzrmotdqqoswlgfgrn.supabase.co';
   window.SUPABASE_KEY = 'sb_publishable_qnxqf2mg_yxMitIjQ5iaAA__Obnd_z1';
 </script>
-<link rel="stylesheet" href="css/styles.css?v=2dba422afa">
+<link rel="stylesheet" href="css/styles.css?v=1017922f8d">
 <!-- JSZip 3.10.1 (vendor/, self-hosted) φορτώνεται ΚΑΤ' ΑΠΑΙΤΗΣΗ από το exportGoogleDocs()
      μέσω ensureJSZip() (js/reports/exports.js). Έμενε ~95KB στο boot path που η εφαρμογή
      δεν χρειάζεται μέχρι να ζητηθεί μαζική εξαγωγή .docx/zip. -->
@@ -367,7 +367,7 @@ setTimeout(function(){
      Zero load-time code; UI deps (getC, renderWeekTable, getDayTgtEff…) resolve at call time. -->
 <script defer src="js/calc/portion-optimizer.js?v=3c8df9ca2b"></script>
 <!-- core/* — state persistence: storage, debounced save, tab-lock, backup, auto-save -->
-<script defer src="js/core/persistence.js?v=868943167f"></script>
+<script defer src="js/core/persistence.js?v=86e4245685"></script>
 <!-- core/templates — load-time DEFAULT_TMPLS normalisation + TMPLS + TRACKING_DATA
      (needs snapWholeG, cm, deepClone, DEFAULT_TMPLS — all loaded above) -->
 <script defer src="js/core/templates.js?v=4f045a551d"></script>
@@ -388,7 +388,7 @@ setTimeout(function(){
 <!-- client-list/clients-tab — the ΠΕΛΑΤΕΣ browsing page + bulk group-assign +
      SPORT_INFO, carved out of app-part5-home.js. renderClients is runtime. -->
 <script defer src="js/client-list/clients-tab.js?v=064b51ac61"></script>
-<script defer src="js/app-part2.js?v=aff818377e"></script>
+<script defer src="js/app-part2.js?v=ddc6893f79"></script>
 <!-- appointments/* — the "📝 Ραντεβού" tab, carved out of app-part2.js. Pure fns;
      callers (renderMain/swTab, app-part5 portal refresh) are runtime. -->
 <script defer src="js/appointments/appointments.js?v=8b9985adb6"></script>
@@ -401,7 +401,7 @@ setTimeout(function(){
 <script defer src="js/client-editor/tracker.js?v=61237a262c"></script>
 <script defer src="js/client-editor/tracker-results.js?v=87cdd456e0"></script>
 <script defer src="js/client-editor/day-targets.js?v=27701ae144"></script>
-<script defer src="js/client-editor/form-controls.js?v=4b531c5f3f"></script>
+<script defer src="js/client-editor/form-controls.js?v=627eec4649"></script>
 <script defer src="js/client-editor/render-main.js?v=878072b337"></script>
 <!-- client-editor/overview — the "📇 Επισκόπηση" client sub-tab: read-only status
      header + chronological history feed + right rail, all recomputed from c.* and the
@@ -419,7 +419,7 @@ setTimeout(function(){
 <script defer src="js/client-editor/food-diary.js?v=528c85c087"></script>
 <!-- client-editor/diet-panels — template editor (plan history → plan-history.js), the last
      of the old app-part1.js (now removed). Only `var curTmplGoal` at parse time. -->
-<script defer src="js/client-editor/diet-panels.js?v=0db708dc06"></script>
+<script defer src="js/client-editor/diet-panels.js?v=9c18b77a36"></script>
 <!-- client-editor/plan-history — 📊 Ιστορικό πλάνων (s4): auto-save on publish, backups, chart, compare. -->
 <script defer src="js/client-editor/plan-history.js?v=0a845c0f98"></script>
 <script defer src="js/client-editor/plan-history-athlete.js?v=84f829370a"></script>
@@ -435,7 +435,7 @@ setTimeout(function(){
 <script defer src="js/plan-gen/combos-tips.js?v=dc49ada703"></script>
 <script defer src="js/plan-gen/meal-library.js?v=697f3931ec"></script>
 <script defer src="js/plan-gen/recipe-finder.js?v=a7d88ecb6a"></script>
-<script defer src="js/plan-gen/plan-transform.js?v=c4dd4387d7"></script>
+<script defer src="js/plan-gen/plan-transform.js?v=c13ede1f8a"></script>
 <script defer src="js/plan-gen/mediterranean.js?v=9a5fcf4c19"></script>
 <script defer src="js/plan-gen/cho-protocol.js?v=c8befb1703"></script>
 <script defer src="js/plan-gen/gen-plan.js?v=d0ba1dff41"></script>
@@ -749,7 +749,7 @@ setTimeout(function(){
 </div>
 
 <!-- VALIDATION JAVASCRIPT -->
-<script defer src="js/app-part6.js?v=9059365f52"></script>
+<script defer src="js/app-part6.js?v=4e460d70e2"></script>
 
 <!-- ☁️ Ένδειξη αποθήκευσης στο cloud -->
 <div id="cloud-save-toast" style="position:fixed;bottom:20px;right:20px;background:#025857;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .3s;z-index:99999;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.2);">✓ Αποθηκεύτηκε</div>

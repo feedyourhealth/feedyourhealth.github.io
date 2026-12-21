@@ -553,7 +553,7 @@ function closeDietModal(){
 
 function saveDietSettings(){
   var c=getC();if(!c)return;
-
+  var prevDiet=c.dietType;
   c.dietType=document.getElementById('dietType-modal').value;
   // ✅ FIX: Only sync exclusions when the Food Picker is actually open in the DOM.
   // Otherwise the picker checkboxes don't exist, the query returns 0, and we would
@@ -592,6 +592,7 @@ function saveDietSettings(){
   closeDietModal();
   showSuccessToast('✅ Διατροφικές ρυθμίσεις αποθηκεύτηκαν!');
   renderMain();
+  if(typeof offerTmplResetForIF==='function') offerTmplResetForIF(prevDiet);  // ⏰ βάση πλάνου + IF (diet-panels.js)
 }
 
 // Per-day FOOD-level exceptions (finer than the category grid in buildDietExceptionsHtml —

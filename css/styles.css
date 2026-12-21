@@ -2156,6 +2156,9 @@ body.dark-mode #confirmBtn {
   background: #c62828 !important;
   color: white !important;
 }
+body.dark-mode #confirmBtn[data-style="safe"] {
+  background: #2e7d32 !important;
+}
 
 body.dark-mode #successToast {
   background: #2e7d32 !important;

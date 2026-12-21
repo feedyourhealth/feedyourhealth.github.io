@@ -78,6 +78,7 @@ function buildInsightsPanelHtml(c,t){
 
 function setDietType(dtype){
   var c=getC();if(!c)return;
+  var prevDiet=c.dietType;
   c.dietType=dtype;
   // If keto is selected, automatically set keto macros (Π25/Λ60/Υ15)
   if(dtype==='keto'){
@@ -91,6 +92,7 @@ function setDietType(dtype){
   }
   save();
   onClientChange();
+  if(typeof offerTmplResetForIF==='function') offerTmplResetForIF(prevDiet);  // ⏰ βάση πλάνου + IF (diet-panels.js)
 }
 // H2 (2026-12-18): εξίσωση BMR από τον επιλογέα. 'auto' = κανόνας του calcTDEE (Cunningham για αθλητή
 // με BMI<30 και %λίπους, αλλιώς Mifflin-St Jeor)· οτιδήποτε άλλο = ρητή επιλογή που υπερισχύει.

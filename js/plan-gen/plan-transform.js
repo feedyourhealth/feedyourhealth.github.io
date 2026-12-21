@@ -148,31 +148,47 @@ function removeOatsFromMainMeals(tmplDays) {
 // vanished from the plan on every genPlan() call. This now uses the same classifyMealSlot()
 // classifier used elsewhere in the pipeline (case-insensitive, stem-based — consistent with
 // harvestMealLibrary/findMealAlternates/generateSmartMeal), and — critically — every meal
-// from the input day is guaranteed to appear somewhere in the output: only the FIRST
-// breakfast/lunch/dinner and the first two snacks are placed in the standard sequence;
-// anything left over (extra snacks, duplicate main meals, unrecognized custom slots) is
-// appended afterward in its original order instead of being discarded.
+// from the input day is guaranteed to appear somewhere in the output: the FIRST
+// breakfast/lunch/dinner are placed in the standard sequence and every snack goes into the
+// zone it occupied in the template (see the 2026-12-21 note below); anything left over
+// (duplicate main meals, unrecognized custom slots) is appended afterward in its original
+// order instead of being discarded.
 function reorderMealsToStandardSequence(tmplDays){
   var reorderedDays=[];
   tmplDays.forEach(function(day){
     if(!day || !day.length){ reorderedDays.push(day||[]); return; }
-    var breakfast=null, lunch=null, dinner=null, snacks=[];
-    day.forEach(function(m){
+    var breakfast=null, lunch=null, dinner=null, snacks=[], lunchIdx=-1, dinnerIdx=-1;
+    day.forEach(function(m,i){
       var slot=classifyMealSlot(m && m.name);
       if(slot==='breakfast' && !breakfast) breakfast=m;
-      else if(slot==='lunch' && !lunch) lunch=m;
-      else if(slot==='dinner' && !dinner) dinner=m;
-      else if(slot==='snack') snacks.push(m);
+      else if(slot==='lunch' && !lunch){ lunch=m; lunchIdx=i; }
+      else if(slot==='dinner' && !dinner){ dinner=m; dinnerIdx=i; }
+      else if(slot==='snack') snacks.push({m:m,i:i});
       // else: 'other' (unrecognized name) or a duplicate breakfast/lunch/dinner —
       // preserved below as a leftover instead of being lost.
     });
+    // 🔧 2026-12-21: κάθε ενδιάμεσο κατατάσσεται από τη ΘΕΣΗ του στο πρότυπο ως προς τα κύρια
+    // γεύματα — όχι «το 1ο = πρωινό σνακ». Πριν: το IF (Μεσημεριανό → Ενδιάμεσο → Βραδινό) έβγαινε
+    // Ενδιάμεσο → Μεσημεριανό → Βραδινό. Ζώνες: πριν το μεσημεριανό = πρωί, ανάμεσα σε μεσημεριανό
+    // και βραδινό = απόγευμα, μετά το βραδινό = βράδυ (μένει μετά το βραδινό). Χωρίς μεσημεριανό,
+    // ό,τι είναι πριν το βραδινό μπαίνει ανάμεσα σε πρωινό και βραδινό. Τα σνακ κάθε ζώνης
+    // κρατούν τη μεταξύ τους σειρά (π.χ. 2 σνακ πριν το μεσημεριανό → και τα 2 πριν το μεσημεριανό).
+    var amSnacks=[], pmSnacks=[], lateSnacks=[];
+    snacks.forEach(function(s){
+      if(lunchIdx>-1 && s.i<lunchIdx) amSnacks.push(s.m);
+      else if(dinnerIdx>-1 && s.i>dinnerIdx) lateSnacks.push(s.m);
+      else if(lunchIdx>-1) pmSnacks.push(s.m);
+      else amSnacks.push(s.m);
+    });
     var placed=[];
     var newDay=[];
-    if(breakfast){newDay.push(breakfast); placed.push(breakfast);}
-    if(snacks.length>0){newDay.push(snacks[0]); placed.push(snacks[0]);} // 1st snack (breakfast↔lunch)
-    if(lunch){newDay.push(lunch); placed.push(lunch);}
-    if(snacks.length>1){newDay.push(snacks[1]); placed.push(snacks[1]);} // 2nd snack (lunch↔dinner)
-    if(dinner){newDay.push(dinner); placed.push(dinner);}
+    function put(m){ newDay.push(m); placed.push(m); }
+    if(breakfast) put(breakfast);
+    amSnacks.forEach(put);   // πρωινά σνακ (πρωινό ↔ μεσημεριανό)
+    if(lunch) put(lunch);
+    pmSnacks.forEach(put);   // απογευματινά (μεσημεριανό ↔ βραδινό)
+    if(dinner) put(dinner);
+    lateSnacks.forEach(put); // βραδινό σνακ (μετά το βραδινό)
     day.forEach(function(m){
       if(placed.indexOf(m)===-1) newDay.push(m); // leftovers, original relative order, nothing lost
     });

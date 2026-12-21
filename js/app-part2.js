@@ -100,7 +100,13 @@ function showConfirmDialog(message, onConfirm, opts){
     msgEl.textContent = message;
   }
   document.getElementById('confirmIcon').textContent = opts.icon || '⚠️';
-  document.getElementById('confirmBtn').textContent = opts.confirmLabel || 'Διαγραφή';
+  var okBtn = document.getElementById('confirmBtn');
+  okBtn.textContent = opts.confirmLabel || 'Διαγραφή';
+  // opts.confirmStyle='safe' → πράσινο κουμπί για μη καταστροφικές επιβεβαιώσεις (2026-12-21)·
+  // κάθε άλλη κλήση μένει κόκκινη. Το data-style το χρειάζεται και το dark mode (css/styles.css).
+  var safe = opts.confirmStyle === 'safe';
+  okBtn.style.background = safe ? '#2e7d32' : '#c62828';
+  okBtn.setAttribute('data-style', safe ? 'safe' : 'danger');
   var secBtn = document.getElementById('confirmSecondaryBtn');
   if(opts.secondary){
     secBtn.textContent = opts.secondary.label;
@@ -114,7 +120,8 @@ function showConfirmDialog(message, onConfirm, opts){
   dlg.style.display = 'flex';
   dlg.setAttribute('data-open', 'true'); // css/styles.css forces #confirmDialog{display:none!important} unless this is set
   var cancelBtn = dlg.querySelector('button[onclick="closeConfirmDialog()"]');
-  if(cancelBtn) cancelBtn.focus();
+  // opts.cancelLabel (2026-12-21): χωρίς αυτό γυρίζει πάντα σε «Ακύρωση», ώστε μια προηγούμενη κλήση να μη «κολλάει».
+  if(cancelBtn){ cancelBtn.textContent = opts.cancelLabel || 'Ακύρωση'; cancelBtn.focus(); }
 }
 
 function closeConfirmDialog(){

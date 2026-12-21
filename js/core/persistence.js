@@ -172,7 +172,11 @@ function _doSave(){
   // Βήμα 6: χωρίς δεύτερο «✓ Αποθηκεύτηκε» πάνω δεξιά σε κάθε αλλαγή — την αποθήκευση την επιβεβαιώνει
   // ένα μικρό «✓ Αποθηκεύτηκε» κάτω στη μέση όταν φτάσει στο cloud (#cloud-save-toast, app-part7.js).
 }
-function save(){clearTimeout(_saveTimer);_saveTimer=setTimeout(_doSave,800);}
+function save(){
+  clearTimeout(_saveTimer);_saveTimer=setTimeout(_doSave,800);
+  // ⚠️ IF + «Βάση πλάνου» (diet-panels.js): κάθε αλλαγή τύπου διατροφής/βάσης περνά από εδώ
+  try{ if(typeof refreshTmplIfWarn==='function') refreshTmplIfWarn(); }catch(e){}
+}
 function saveNow(){clearTimeout(_saveTimer);_doSave();}
 window.addEventListener('beforeunload',function(){
   saveNow();

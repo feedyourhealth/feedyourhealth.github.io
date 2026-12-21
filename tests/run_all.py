@@ -45,6 +45,7 @@
   mix_menu_test.py    🧩 Μενού επιλογών: ποσότητες, αποκλεισμοί/νηστεία/vegan/ανήλικοι, editor, clientHasPlan, μπλοκ δημοσίευσης, PDF
   mix_link_test.py    🧩 Μενού στο link: snapshot, Μενού/Αρχική/«Αυτό έφαγα», sync, εβδομάδα, ru, ξεπερασμένο link, Ιστορικό
   mix_progress_test.py  🧩 τι βλέπει ο διαιτολόγος: κάρτα Προόδου (πιάτα, κανόνες, προτιμήσεις, ειδοποιήσεις), ×N/💤 στον editor, 📲 πάνελ
+  if_template_order_test.py  ⏰ IF: σειρά γευμάτων κατά ζώνη (σνακ πριν/μετά μεσημεριανό/βραδινό) + ⚠️ «Βάση πλάνου» el/en
   former_search_test.py  αναζήτηση πελάτη βρίσκει και Πρώην (Πελάτες, Αρχική, γρήγορες ενέργειες)
   theme_toggle_test.py   🌓 Αυτόματο/Φωτεινό/Σκοτεινό στα links (plan + 6 μικρές σελίδες)
   client_errors_test.py  ⚠️ σφάλματα links/εφαρμογής → client_errors → 🔔 «Τεχνικά προβλήματα»
@@ -57,7 +58,7 @@ import subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-TESTS = ['version_check_test.py', 'smoke_test.py', 'smoke_html_test.py', 'sync_test.py', 'protein_migration_test.py', 'renal_h5_test.py', 'diabetes_h6_test.py', 'review_fixes_test.py', 'snapshot_storage_test.py', 'backup_restore_test.py', 'favorites_sync_test.py', 'allergen_test.py', 'allergy_ui_test.py', 'repro_test.py', 'clinical_test.py', 'household_test.py', 'food_diary_test.py', 'food_diary_photos_goals_test.py', 'diary_csp_test.py', 'diary_photo_cleanup_test.py', 'waiting_test.py', 'lifecycle_test.py', 'client_tabs_test.py', 'overview_test.py', 'plan_history_test.py', 'plan_history_athlete_test.py', 'progress_insights_test.py', 'alt_preferences_test.py', 'alt_variety_test.py', 'alt_reject_test.py', 'auto_portion_test.py', 'quick_measure_test.py', 'workout_log_test.py', 'notifications_test.py', 'notif_digest_test.py', 'usage_proposals_test.py', 'trainers_test.py', 'weighin_test.py', 'trainer_team_test.py', 'trainer_followups_test.py', 'trainer_workflow_test.py', 'mix_menu_test.py', 'mix_link_test.py', 'mix_progress_test.py', 'former_search_test.py', 'theme_toggle_test.py', 'client_errors_test.py', 'push_notify_test.py', 'push_link_test.py', 'announcements_test.py']
+TESTS = ['version_check_test.py', 'smoke_test.py', 'smoke_html_test.py', 'sync_test.py', 'protein_migration_test.py', 'renal_h5_test.py', 'diabetes_h6_test.py', 'review_fixes_test.py', 'snapshot_storage_test.py', 'backup_restore_test.py', 'favorites_sync_test.py', 'allergen_test.py', 'allergy_ui_test.py', 'repro_test.py', 'clinical_test.py', 'household_test.py', 'food_diary_test.py', 'food_diary_photos_goals_test.py', 'diary_csp_test.py', 'diary_photo_cleanup_test.py', 'waiting_test.py', 'lifecycle_test.py', 'client_tabs_test.py', 'overview_test.py', 'plan_history_test.py', 'plan_history_athlete_test.py', 'progress_insights_test.py', 'alt_preferences_test.py', 'alt_variety_test.py', 'alt_reject_test.py', 'auto_portion_test.py', 'quick_measure_test.py', 'workout_log_test.py', 'notifications_test.py', 'notif_digest_test.py', 'usage_proposals_test.py', 'trainers_test.py', 'weighin_test.py', 'trainer_team_test.py', 'trainer_followups_test.py', 'trainer_workflow_test.py', 'mix_menu_test.py', 'mix_link_test.py', 'mix_progress_test.py', 'if_template_order_test.py', 'former_search_test.py', 'theme_toggle_test.py', 'client_errors_test.py', 'push_notify_test.py', 'push_link_test.py', 'announcements_test.py']
 
 failed = []
 for name in TESTS:
