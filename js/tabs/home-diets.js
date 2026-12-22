@@ -321,13 +321,14 @@ function homeActivityScoreChipHtml(score,pillars){
 function homeActivityPillarsHtml(ps){
   if(!ps || !ps.anyData) return '';
   var parts=[];
-  function seg(icon,done,tot){
+  function seg(icon,done,tot,sum){
     if(!tot) return;
-    var cls=(done/tot)<0.6?' class="hm-pill-lo"':'';
-    parts.push('<span'+cls+'>'+icon+' '+done+'/'+tot+'</span>');
+    var fr=(sum==null?done:sum)/tot;   // sum = αναλογικό (νερό) → δείχνει % αντί για μέρες
+    var cls=fr<0.6?' class="hm-pill-lo"':'';
+    parts.push('<span'+cls+'>'+icon+' '+(sum==null?done+'/'+tot:Math.round(fr*100)+'%')+'</span>');
   }
   seg('🍽',ps.dietDone,ps.dietTot);
-  seg('💧',ps.watDone,ps.watTot);
+  seg('💧',ps.watDone,ps.watTot,ps.watSum);
   seg('💊',ps.supDone,ps.supTot);
   return parts.length?'<span class="hm-pillars">'+parts.join(' · ')+'</span>':'';
 }

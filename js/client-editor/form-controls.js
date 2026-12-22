@@ -251,11 +251,12 @@ function buildClientProgressHtml(c){
 
   var weightStrip=clientWeightStripHtml(c);
 
-  function bar(label,done,tot){
+  // sum = αναλογική τήρηση (νερό): η μπάρα δείχνει το μέσο ποσοστό, όχι μόνο τις πλήρεις μέρες.
+  function bar(label,done,tot,sum){
     if(!tot) return '';
-    var pct=Math.round(done/tot*100);
+    var pct=Math.round((sum==null?done:sum)/tot*100);
     var weak=pct<60;
-    return '<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>'+label+(weak?' <span style="color:#c62828">⚠</span>':'')+'</span><span style="color:#6B756F">'+done+'/'+tot+' μέρες</span></div>'
+    return '<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>'+label+(weak?' <span style="color:#c62828">⚠</span>':'')+'</span><span style="color:#6B756F">'+(sum==null?'':pct+'% · όλος ο στόχος ')+done+'/'+tot+' μέρες</span></div>'
       +'<div style="height:6px;border-radius:3px;background:#E2EEE5;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:'+(weak?'#c62828':'#0F6E56')+'"></div></div></div>';
   }
   var hist='';
@@ -285,7 +286,7 @@ function buildClientProgressHtml(c){
     +'<div style="font-size:12px;color:#888">Τελευταίο check-in: '+lastTxt+'</div>'
     +'</div>'
     +bar('Διατροφή',st.dietDone,st.dietTot)
-    +bar('Νερό',st.watDone,st.watTot)
+    +bar('Νερό',st.watDone,st.watTot,st.watSum)
     +bar('Συμπληρώματα',st.supDone,st.supTot)
     +'<div style="display:flex;align-items:center;gap:8px;margin-top:10px"><span style="font-size:12px;color:#888">4 εβδ.:</span><div style="display:flex;gap:4px;align-items:flex-end;height:28px">'+hist+'</div></div>'
     +'<div style="display:flex;align-items:center;gap:8px;margin-top:8px"><span style="font-size:12px;color:#888">14 ημ.:</span><div style="display:flex;gap:3px;align-items:flex-end;height:30px;flex:1;max-width:240px">'+spark+'</div></div>'

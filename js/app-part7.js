@@ -2205,18 +2205,21 @@ function ckWeekDates(offset){
 function ckRowsByDate(rows){
   var m={}; (rows||[]).forEach(function(r){m[r.date]=r;}); return m;
 }
+// 2026-12-22: το νερό μετράει ΑΝΑΛΟΓΙΚΑ στο ποσοστό/σκορ (11/12 ποτήρια = 92%, όχι 0) μέσω watSum.
+// watDone = μέρες με ολόκληρο τον στόχο. Το σερί (ckIsGoodDay) θέλει πάντα ολόκληρο. Ίδιος κανόνας σε
+// plan.html (pillarStats) και syntonismos.html.
 function ckPillarStats(rows){
-  var dietDone=0,dietTot=0,supDone=0,supTot=0,watDone=0,watTot=0,any=false;
+  var dietDone=0,dietTot=0,supDone=0,supTot=0,watDone=0,watSum=0,watTot=0,any=false;
   (rows||[]).forEach(function(r){
     if(r.meals_total){dietTot++; if(r.meals_done>=r.meals_total)dietDone++;}
     if(r.supps_total){supTot++; if(r.supps_done>=r.supps_total)supDone++;}
-    if(r.water_goal){watTot++; if(r.water_glasses>=r.water_goal)watDone++;}
+    if(r.water_goal){watTot++; watSum+=Math.min(1,(r.water_glasses||0)/r.water_goal); if(r.water_glasses>=r.water_goal)watDone++;}
     if(r.meals_done>0||r.supps_done>0||r.water_glasses>0)any=true;
   });
-  return {dietDone:dietDone,dietTot:dietTot,supDone:supDone,supTot:supTot,watDone:watDone,watTot:watTot,anyData:any};
+  return {dietDone:dietDone,dietTot:dietTot,supDone:supDone,supTot:supTot,watDone:watDone,watSum:watSum,watTot:watTot,anyData:any};
 }
 function ckOverallScore(st){
-  var ps=[]; if(st.dietTot)ps.push(st.dietDone/st.dietTot); if(st.supTot)ps.push(st.supDone/st.supTot); if(st.watTot)ps.push(st.watDone/st.watTot);
+  var ps=[]; if(st.dietTot)ps.push(st.dietDone/st.dietTot); if(st.supTot)ps.push(st.supDone/st.supTot); if(st.watTot)ps.push(st.watSum/st.watTot);
   if(!ps.length)return null; return Math.round(ps.reduce(function(a,b){return a+b;},0)/ps.length*100);
 }
 function ckWeekScore(byDate,offset){

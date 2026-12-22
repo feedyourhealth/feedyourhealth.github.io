@@ -3826,7 +3826,7 @@ function pillarStats(dates,opts){
   const suppAll=getSuppLog();
   const supCount=(s.supps||[]).length;
   const today=new Date(); today.setHours(23,59,59,999);
-  const r={dietDone:0,dietTot:0,supDone:0,supTot:0,watDone:0,watTot:0,days:0,anyData:false};
+  const r={dietDone:0,dietTot:0,supDone:0,supTot:0,watDone:0,watSum:0,watTot:0,days:0,anyData:false};
   dates.forEach(d=>{
     if(opts&&opts.upToToday&&d>today)return;
     const pd=planForDate(d); if(!pd)return;
@@ -3838,14 +3838,15 @@ function pillarStats(dates,opts){
     const mi=matchInfoFor([6,0,1,2,3,4,5][d.getDay()],d);
     const goalMl=(mi.isMatch&&h.matchMl)?h.matchMl:(pd.isTrain&&h.trainMl)?h.trainMl:(h.baseMl||2000);
     const tg=Math.max(6,Math.round(goalMl/per)); const wn=waterAll[k]||0;
-    r.watTot++; if(hydNoGoal()?wn>0:wn>=tg)r.watDone++;
+    // 2026-12-22: αναλογικά στο ποσοστό (watSum), ίδιο με ckPillarStats του app· watDone = πλήρεις μέρες
+    r.watTot++; r.watSum+=hydNoGoal()?(wn>0?1:0):Math.min(1,wn/tg); if(hydNoGoal()?wn>0:wn>=tg)r.watDone++;
     if(e>0||c>0||wn>0)r.anyData=true;
   });
   return r;
 }
 // Συνολικό σκορ = μέσος όρος των ποσοστών των πυλώνων που ισχύουν.
 function overallScore(st){
-  const ps=[]; if(st.dietTot)ps.push(st.dietDone/st.dietTot); if(st.supTot)ps.push(st.supDone/st.supTot); if(st.watTot)ps.push(st.watDone/st.watTot);
+  const ps=[]; if(st.dietTot)ps.push(st.dietDone/st.dietTot); if(st.supTot)ps.push(st.supDone/st.supTot); if(st.watTot)ps.push(st.watSum/st.watTot);
   if(!ps.length)return null; return Math.round(ps.reduce((a,b)=>a+b,0)/ps.length*100);
 }
 // Σερί: συνεχόμενες «τέλειες» ημέρες (όλοι οι πυλώνες ✓) μέχρι σήμερα — ΜΕ ένα «πάγωμα» τον μήνα:
@@ -3932,7 +3933,7 @@ function buildTips(cur,prev){
       low:T('tipDietLow'), mid:T('tipDietMid'), ok:T('tipDietOk')},
     {pct:P(cur.supDone,cur.supTot),miss:cur.supTot-cur.supDone,
       low:T('tipSuppLow'), mid:T('tipSuppMid'), ok:T('tipSuppOk')},
-    {pct:P(cur.watDone,cur.watTot),miss:cur.watTot-cur.watDone,
+    {pct:P(cur.watSum,cur.watTot),miss:cur.watTot-cur.watDone,
       low:T('tipWaterLow'), mid:T('tipWaterMid'), ok:T('tipWaterOk')}
   ];
   if(prev&&prev.anyData){
@@ -3955,12 +3956,12 @@ function scoreGreeting(sc){
   if(sc>=85)return T('greetExcellent'); if(sc>=70)return T('greetGood');
   if(sc>=50)return T('greetOk'); return T('greetNew');
 }
-function pillarRow(icon,label,done,tot){
-  const pct=tot?Math.round(done/tot*100):0;
+function pillarRow(icon,label,done,tot,sum){   // sum = αναλογικό (νερό) → δείχνει %
+  const pct=tot?Math.round((sum==null?done:sum)/tot*100):0;
   return '<div style="margin-bottom:13px">'
     +'<div style="display:flex;justify-content:space-between;margin-bottom:6px">'
     +'<span style="font-size:13px"><i class="ti '+icon+'" style="color:var(--teal);margin-right:6px"></i>'+label+'</span>'
-    +'<span style="font-size:12px;color:var(--muted)">'+(tot?done+' / '+tot:'—')+'</span></div>'
+    +'<span style="font-size:12px;color:var(--muted)">'+(tot?(sum==null?done+' / '+tot:pct+'%'):'—')+'</span></div>'
     +'<div class="prog" style="background:var(--tint2);margin:0"><div style="width:'+pct+'%"></div></div></div>';
 }
 
@@ -4042,7 +4043,7 @@ function viewProg(){
   wp.innerHTML='<div class="card-hdr"><i class="ti ti-chart-bar"></i>'+T('thisWeekHdr')+'</div>'
     +pillarRow('ti-salad',T('pillarDiet'),cur.dietDone,cur.dietTot)
     +pillarRow('ti-pill',T('pillarSupps'),cur.supDone,cur.supTot)
-    +pillarRow('ti-droplet',T('pillarWater'),cur.watDone,cur.watTot);
+    +pillarRow('ti-droplet',T('pillarWater'),cur.watDone,cur.watTot,cur.watSum);
   wk.appendChild(wp); v.appendChild(teen?teenBadgesCard():wk);
 
   // αυτόματες συμβουλές

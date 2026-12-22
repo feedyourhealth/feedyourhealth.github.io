@@ -199,16 +199,16 @@ function weekKeysFor(ref){
 }
 function weekDates(off){const d=new Date();d.setDate(d.getDate()+(off||0)*7);return weekKeysFor(d);}
 function pillarStats(rows){
-  let dD=0,dT=0,sD=0,sT=0,wD=0,wT=0,any=false;
+  let dD=0,dT=0,sD=0,sT=0,wS=0,wT=0,any=false;
   (rows||[]).forEach(r=>{
     if(r.meals_total){dT++;if(r.meals_done>=r.meals_total)dD++;}
     if(r.supps_total){sT++;if(r.supps_done>=r.supps_total)sD++;}
-    if(r.water_goal){wT++;if(r.water_glasses>=r.water_goal)wD++;}
+    if(r.water_goal){wT++;wS+=Math.min(1,(r.water_glasses||0)/r.water_goal);}
     if(r.meals_done>0||r.supps_done>0||r.water_glasses>0)any=true;
   });
-  return {dD,dT,sD,sT,wD,wT,any};
+  return {dD,dT,sD,sT,wS,wT,any};
 }
-function overallScore(st){const p=[];if(st.dT)p.push(st.dD/st.dT);if(st.sT)p.push(st.sD/st.sT);if(st.wT)p.push(st.wD/st.wT);return p.length?Math.round(p.reduce((a,b)=>a+b,0)/p.length*100):null;}
+function overallScore(st){const p=[];if(st.dT)p.push(st.dD/st.dT);if(st.sT)p.push(st.sD/st.sT);if(st.wT)p.push(st.wS/st.wT);return p.length?Math.round(p.reduce((a,b)=>a+b,0)/p.length*100):null;}
 function weekScore(byDate,off){const st=pillarStats(weekDates(off).map(k=>byDate[k]).filter(Boolean));return st.any?overallScore(st):null;}
 function isGoodDay(r){if(!r)return false;if(r.meals_total&&r.meals_done<r.meals_total)return false;if(r.supps_total&&r.supps_done<r.supps_total)return false;if(r.water_goal&&r.water_glasses<r.water_goal)return false;return true;}
 function streak(byDate){let n=0;const d=today0();if(!isGoodDay(byDate[dayKey(d)]))d.setDate(d.getDate()-1);let g=0;while(isGoodDay(byDate[dayKey(d)])){n++;d.setDate(d.getDate()-1);if(++g>365)break;}return n;}

@@ -140,12 +140,12 @@ function progressWeakestPillarTxt(pillars){
   if(!pillars) return '';
   var cands=[];
   if(pillars.dietTot) cands.push({icon:'🍽',done:pillars.dietDone,tot:pillars.dietTot});
-  if(pillars.watTot) cands.push({icon:'💧',done:pillars.watDone,tot:pillars.watTot});
+  if(pillars.watTot) cands.push({icon:'💧',done:pillars.watSum,tot:pillars.watTot,pct:true});
   if(pillars.supTot) cands.push({icon:'💊',done:pillars.supDone,tot:pillars.supTot});
   if(!cands.length) return '';
   cands.sort(function(a,b){return (a.done/a.tot)-(b.done/b.tot);});
   var w=cands[0];
-  return w.icon+' '+w.done+'/'+w.tot;
+  return w.icon+' '+(w.pct?Math.round(w.done/w.tot*100)+'%':w.done+'/'+w.tot);
 }
 // 2η γραμμή της κάρτας πελάτη: ΤΟ πιο επείγον πράγμα, χρωματισμένο — οι υπόλοιπες σημαίες (αν
 // υπάρχουν παραπάνω από 1) μένουν σε ουδέτερο γκρι δίπλα, ώστε να μη χαθεί πληροφορία αλλά να μην
@@ -508,7 +508,7 @@ function progressWeeklyPillarPct(byDate,offset,key){
   var rows=ckWeekDates(offset).map(function(k){return byDate[k];}).filter(Boolean);
   var st=ckPillarStats(rows);
   var tot=st[key+'Tot'];
-  return tot?Math.round(st[key+'Done']/tot*100):null;
+  return tot?Math.round((key==='wat'?st.watSum:st[key+'Done'])/tot*100):null;   // νερό = αναλογικά
 }
 // Σε ποιο week-offset (0=τρέχουσα εβδομάδα Δευτέρα-Κυριακή, αρνητικό=παλιότερη) πέφτει μια
 // ημερομηνία — ίδιο όριο εβδομάδας (Δευτέρα) με το ckWeekKeysFor, ώστε ένα ραντεβού να ευθυγραμμίζεται
@@ -567,7 +567,7 @@ function progressWeakPillarCalloutHtml(rows){
   var st=ckPillarStats(ckWeekDates(0).map(function(k){return byDate[k];}).filter(Boolean));
   var cands=[];
   if(st.dietTot) cands.push({label:'Διατροφή', pct:Math.round(st.dietDone/st.dietTot*100)});
-  if(st.watTot) cands.push({label:'Νερό', pct:Math.round(st.watDone/st.watTot*100)});
+  if(st.watTot) cands.push({label:'Νερό', pct:Math.round(st.watSum/st.watTot*100)});
   if(st.supTot) cands.push({label:'Συμπληρώματα', pct:Math.round(st.supDone/st.supTot*100)});
   if(!cands.length) return '';
   cands.sort(function(a,b){return a.pct-b.pct;});
@@ -589,7 +589,7 @@ function progressAdherenceChartPanel(c,rows){
 // ── Συνέπεια ανά εβδομάδα (2026-10-02, μετά από mockup) ─────────────────────────────────────
 // Μία γραμμή για ΚΑΘΕ εβδομάδα από την πρώτη καταχώρηση μέχρι σήμερα (το γράφημα πάνω κόβει στις
 // 10 και κρύβει τις άδειες εβδομάδες). Ίδια μαθηματικά με το γράφημα: % πυλώνα = μέρες που τηρήθηκε
-// πλήρως / μέρες με στόχο (progressWeeklyPillarPct), σκορ = ckOverallScore. Αρχή = εβδομάδα πρώτου
+// πλήρως / μέρες με στόχο (νερό: αναλογικά — progressWeeklyPillarPct), σκορ = ckOverallScore. Αρχή = εβδομάδα πρώτου
 // check-in, γιατί το app δεν κρατά πότε δημιουργήθηκε το λινκ.
 var PROGRESS_GOOD_MIN=70;      // ≥ αυτό = πράσινο· < PROGRESS_LOW_MAX (45) = κόκκινο· ενδιάμεσα πορτοκαλί
 var PROGRESS_WEEKS_VISIBLE=5;  // οι υπόλοιπες πίσω από το «Δες και τις N παλιότερες»
@@ -692,7 +692,7 @@ function progressWeeklyConsistencyHtml(c,rows){
     +tile('Εβδ. ≥ '+PROGRESS_GOOD_MIN+'%',goodWeeks+' / '+weeks.length)
     +tile('Εβδ. χωρίς τίποτα',emptyWeeks,emptyWeeks>0)
     +'</div>';
-  html+='<div class="pr-wk-scroll"><table class="pr-wk-t"><thead><tr><th>Εβδομάδα</th><th>Δε Τρ Τε Πε Πα Σα Κυ</th><th>Διατροφή</th><th>Νερό</th><th>Συμπλ.</th><th>Σκορ</th>'+(showGym?'<th title="Προπονήσεις: έγιναν / προγραμματισμένες (+ εξτρά). Δεν μετράει στο σκορ.">🏃 Γυμν.</th>':'')+'</tr></thead>'
+  html+='<div class="pr-wk-scroll"><table class="pr-wk-t"><thead><tr><th>Εβδομάδα</th><th>Δε Τρ Τε Πε Πα Σα Κυ</th><th>Διατροφή</th><th title="Μέσο ποσοστό του στόχου νερού (π.χ. 6 από 12 ποτήρια = 50%)">Νερό</th><th>Συμπλ.</th><th>Σκορ</th>'+(showGym?'<th title="Προπονήσεις: έγιναν / προγραμματισμένες (+ εξτρά). Δεν μετράει στο σκορ.">🏃 Γυμν.</th>':'')+'</tr></thead>'
     +'<tbody>'+visible.map(rowHtml).join('')+'</tbody>'
     +(older.length?'<tbody id="pr-wk-older" style="display:none">'+older.map(rowHtml).join('')+'</tbody>':'')
     +'</table></div>';
