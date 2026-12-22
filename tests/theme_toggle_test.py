@@ -79,7 +79,7 @@ try:
         for scheme, auto_bg in (('light', LIGHT_BG), ('dark', DARK_BG)):
             print(f'1. plan.html · συσκευή {scheme}')
             cx, cp = page(scheme, 'plan.html?t=tokA')
-            cp.wait_for_selector('.hdr .thm-btn', timeout=8000)
+            cp.wait_for_selector('#hdr-more', timeout=8000); cp.locator('#hdr-more').click()
             btn = cp.locator('.hdr .thm-btn')
             check(btn.count() == 1, 'one theme button in the header')
             check(theme(cp) == 'auto' and bg(cp) == auto_bg, f'starts Αυτόματο = device ({bg(cp)})')
@@ -103,10 +103,10 @@ try:
 
         print('2. Μένει μετά από reload και σε άλλο link · αγγλικό link')
         cx, cp = page('light', 'plan.html?t=tokB')
-        cp.wait_for_selector('.hdr .thm-btn', timeout=8000)
+        cp.wait_for_selector('#hdr-more', timeout=8000); cp.locator('#hdr-more').click()
         cp.locator('.hdr .thm-btn').click(); cp.locator('.hdr .thm-btn').click(); cp.wait_for_timeout(150)
         check(cp.inner_text('#thm-toast') == 'Appearance: Dark', f"toast in English ({cp.inner_text('#thm-toast')!r})")
-        cp.reload(wait_until='domcontentloaded'); cp.wait_for_selector('.hdr .thm-btn', timeout=8000)
+        cp.reload(wait_until='domcontentloaded'); cp.wait_for_selector('#hdr-more', timeout=8000); cp.locator('#hdr-more').click()
         check(theme(cp) == 'dark' and bg(cp) == DARK_BG, 'still dark after reload (no flash: set in <head>)')
         check('Dark' in (cp.locator('.hdr .thm-btn').get_attribute('aria-label') or ''), 'button shows the dark state')
         cp.goto(f'http://localhost:{PORT}/kouzina.html', wait_until='domcontentloaded')
