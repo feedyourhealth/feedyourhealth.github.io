@@ -404,51 +404,31 @@ function buildTrackerHtml(c){
       wHtml+='<div style="font-size:12px;color:var(--text-muted);background:var(--panel-bg);border:1px dashed #ddd;border-radius:8px;padding:8px 12px;margin-bottom:15px">📈 Το γράφημα τάσης θα εμφανιστεί μετά τη 2η μέτρηση.</div>';
     }
 
-    // circumference columns only when at least one measurement has them (tape isn't always used)
-    var trHasCol={};
-    ['waist','hip','arm'].forEach(function(k){trHasCol[k]=c.weightLog.some(function(e){return e[k]>0;});});
+    // ✅ 12-22: απλός πίνακας ιστορικού — ημερομηνία, βάρος και τα 5 σημεία δερματοπτυχών (mm),
+    // όπως τα φέρνει το CSV του εργομετρικού. Λίπος%/LBM/σημειώσεις/ύπνος κ.λπ. μένουν αποθηκευμένα
+    // (Αποτελέσματα + γράφημα), απλώς δεν εμφανίζονται εδώ. Άλλα σημεία (π.χ. Γάμπα σε Slaughter,
+    // Στήθος/Μεσομάσχαλο σε JP7) προστίθενται ως στήλες μόνο αν κάποια μέτρηση τα έχει.
+    var trSfCols=['tricep','subscapular','abdomen','suprailiac','thigh'];
+    ['chest','midaxillary','calf'].forEach(function(k){
+      if(c.weightLog.some(function(e){return e.sfFields&&e.sfFields[k]>0;}))trSfCols.push(k);
+    });
     wHtml+='<div style="overflow-x:auto"><table class="tracker-table"><thead><tr>'
         +'<th title="Ημερομηνία μέτρησης">Ημ/νία</th>'
         +'<th title="Σωματικό βάρος (kg)">Βάρος</th>'
-        +'<th title="Ποσοστό σωματικού λίπους">Λίπος%</th>'
-        +'<th title="Lean Body Mass - μυϊκή μάζα (kg)">LBM</th>'
-        +(trHasCol.waist?'<th title="Περίμετρος μέσης (cm)">Μέση</th>':'')
-        +(trHasCol.hip?'<th title="Περίμετρος γοφών (cm)">Γοφοί</th>':'')
-        +(trHasCol.arm?'<th title="Περίμετρος δικέφαλου (cm)">Δικέφ.</th>':'')
-        +'<th title="Ποιότητα ύπνου">Ύπνος</th>'
-        +'<th title="Επίπεδο ενέργειας">Ενέρ.</th>'
-        +'<th title="Συμμόρφωση με πλάνο (0-10)">Συμμ.</th>'
-        +(P?'':'<th title="Διάφορες σημειώσεις">Σημειώσεις</th><th></th>')
+        +trSfCols.map(function(k){return '<th title="Δερματοπτυχή (mm)">'+TRACKER_SF_LBL[k]+'</th>';}).join('')
+        +(P?'':'<th></th>')
         +'</tr></thead><tbody>';
-    // ✅ each value shows its change vs the previous visit BY DATE (tracker-results.js helpers);
-    // a row whose %BF was measured with a different method than the previous one is tinted.
     var trSortedAll=trSorted(c),trM={};
     trMetrics(c,trSortedAll).forEach(function(m){trM[m.k]=m;});
     c.weightLog.slice().reverse().forEach(function(e,ri){
       var i=c.weightLog.length-1-ri;
       var si=trSortedAll.indexOf(e),pv=si>0?trSortedAll[si-1]:null;
-      var mMis=pv&&e.bf>0&&pv.bf>0&&trMethodMismatch(e,pv);
-      var lbm=(e.bf>0)?+(e.weight*(1-e.bf/100)).toFixed(1):'—';
-      var sleepStars=e.sleep?'⭐'.repeat(e.sleep):'—';
-      var energyBolts=e.energy?'⚡'.repeat(e.energy):'—';
-      var sfProtoLabel={jp4:'JP4',jp3:'JP3',jp7:'JP7',slaughter:'SL'};
-      var sfBadge=e.sfProtocol?'<span title="Μέτρηση με δερματοπτυχόμετρο ('+e.sfProtocol.toUpperCase()+')" style="font-size:12px;background:#e8f5e9;color:#2e7d32;border-radius:3px;padding:1px 4px;margin-left:3px;font-weight:700;cursor:default">📐'+(sfProtoLabel[e.sfProtocol]||e.sfProtocol)+'</span>':'';
-      // ✅ μέθοδος μέτρησης για μη-δερματοπτυχικές εγγραφές (οι δερματοπτυχικές έχουν ήδη το 📐 badge)
-      var bfMethodLabel={caliper:'📐',bia:'⚡BIA',dexa:'🩻DEXA',estimate:'≈'};
-      var methBadge=(e.bfMethod&&!e.sfProtocol)?'<span title="Μέθοδος μέτρησης λίπους" style="font-size:12px;background:#eef2f7;color:#456;border-radius:3px;padding:1px 4px;margin-left:3px;font-weight:700;cursor:default">'+(bfMethodLabel[e.bfMethod]||e.bfMethod)+'</span>':'';
-      wHtml+='<tr'+(mMis?' style="background:#fff8e1" title="Το %BF μετρήθηκε με διαφορετική μέθοδο από την προηγούμενη μέτρηση — η σύγκριση λίπους δεν είναι αξιόπιστη"':'')+'>'
+      var f=e.sfFields||{};
+      wHtml+='<tr>'
         +'<td style="white-space:nowrap">'+e.date+'</td>'
-        +'<td><b>'+e.weight+' kg</b>'+trTableDelta(e,pv,trM.weight)+'</td>'
-        +'<td>'+(e.bf?e.bf+'%'+(lbm!=='—'?' <span style="color:#888;font-size:0.92em" title="Λιπώδης μάζα = βάρος × %BF">('+(e.weight-lbm).toFixed(1)+' kg)</span>':'')+trTableDelta(e,pv,trM.bf)+sfBadge+methBadge:'—')+'</td>'
-        +'<td>'+(lbm!=='—'?lbm+' kg'+trTableDelta(e,pv,trM.lm):'—')+'</td>'
-        +(trHasCol.waist?'<td>'+(e.waist?e.waist+' cm'+trTableDelta(e,pv,trM.waist):'—')+'</td>':'')
-        +(trHasCol.hip?'<td>'+(e.hip?e.hip+' cm'+trTableDelta(e,pv,trM.hip):'—')+'</td>':'')
-        +(trHasCol.arm?'<td>'+(e.arm?e.arm+' cm'+trTableDelta(e,pv,trM.arm):'—')+'</td>':'')
-        +'<td style="font-size:12px">'+sleepStars+'</td>'
-        +'<td style="font-size:12px">'+energyBolts+'</td>'
-        +'<td>'+(e.compliance?'<b>'+e.compliance+'/10</b>':'—')+'</td>'
-        +(P?'':'<td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#666">'+esc(e.notes||'')+'</td>'
-        +'<td style="white-space:nowrap"><button class="met-del" onclick="editWeightEntry('+i+')" title="Επεξεργασία">✏️</button> <button class="met-del" onclick="removeWeightEntry('+i+')" title="Διαγραφή">&#10005;</button></td>')
+        +'<td style="white-space:nowrap"><b>'+e.weight+' kg</b>'+trTableDelta(e,pv,trM.weight)+'</td>'
+        +trSfCols.map(function(k){return '<td>'+(f[k]>0?f[k]:'<span style="color:#aaa">—</span>')+'</td>';}).join('')
+        +(P?'':'<td style="white-space:nowrap"><button class="met-del" onclick="editWeightEntry('+i+')" title="Επεξεργασία">✏️</button> <button class="met-del" onclick="removeWeightEntry('+i+')" title="Διαγραφή">&#10005;</button></td>')
         +'</tr>';
     });
     wHtml+='</tbody></table></div>';
