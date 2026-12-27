@@ -34,26 +34,7 @@ BLOB = {'clients': [cl('c1', 'Alpha'), cl('c2', 'Beta')], 'customTemplates': [],
 # Ψεύτικος φάκελος: ίδια API με το File System Access (queryPermission/requestPermission/
 # getFileHandle/createWritable/values). requestPermission πετυχαίνει ΜΟΝΟ με ενεργό κλικ
 # (navigator.userActivation.isActive), όπως ο πραγματικός Chrome.
-FAKE_FS = r'''
-window.__FS={files:{}, perm:'granted', reqAnswer:'granted', failWrite:false, reqCalls:0, reqNoGesture:0, pickerCalls:0};
-window.__mkHandle=function(){ return {
-  kind:'directory', name:'bk',
-  queryPermission:function(){ return Promise.resolve(__FS.perm); },
-  requestPermission:function(){ __FS.reqCalls++;
-    if(!(navigator.userActivation && navigator.userActivation.isActive)){ __FS.reqNoGesture++; return Promise.reject(new DOMException('User activation is required','SecurityError')); }
-    __FS.perm=__FS.reqAnswer; return Promise.resolve(__FS.perm); },
-  getFileHandle:function(name,o){
-    if(!(name in __FS.files) && !(o&&o.create)) return Promise.reject(new DOMException('not found','NotFoundError'));
-    return Promise.resolve({kind:'file', name:name,
-      getFile:function(){ return Promise.resolve(new File([__FS.files[name]||''], name)); },
-      createWritable:function(){ var buf=''; return Promise.resolve({
-        write:function(c){ if(__FS.failWrite) return Promise.reject(new Error('disk full')); buf+=c; return Promise.resolve(); },
-        close:function(){ __FS.files[name]=buf; return Promise.resolve(); } }); } }); },
-  values:function(){ var n=Object.keys(__FS.files), i=0; var it={ next:function(){ return Promise.resolve(i<n.length?{done:false,value:{kind:'file',name:n[i++]}}:{done:true}); } };
-    it[Symbol.asyncIterator]=function(){ return it; }; return it; }
-}; };
-window.showDirectoryPicker=function(){ __FS.pickerCalls++; __FS.perm='granted'; return Promise.resolve(__mkHandle()); };
-'''
+FAKE_FS = (Path(__file__).parent / 'fake_fs.js').read_text(encoding='utf-8')
 
 def banner(page):
     return page.evaluate('''(()=>{var b=document.getElementById("disk-backup-banner");
@@ -161,15 +142,17 @@ try:
           var s=await _snapIdbGet();return s.slice(-2).map(x=>x.data.clients[0].weight);})()''')
         check(r == [75, 76], f'snapshots: 75 και 76 κρατήθηκαν και τα δύο ({r})')
 
-        print('2a-7. Μπαγιάτικο αλλά τα δεδομένα δεν έχουν φορτώσει → banner, ΠΟΤΕ άδειο backup')
-        page.evaluate('__FS.files={};window.__keep=clients;clients=[];localStorage.setItem("fyh_disk_backup_ok_at",' + days_ago(3) + ');_checkDiskBackupHealth()')
-        page.wait_for_timeout(400)
-        b = banner(page)
-        check(b is not None and b['kind'] == 'stale' and '3 ημέρες' in b['text'] and '3 days' in b['text'], 'banner «κανένα backup εδώ και 3 ημέρες»')
-        check(page.evaluate('Object.keys(__FS.files).length') == 0, 'δεν γράφτηκε άδειο αρχείο')
-        page.click('#disk-backup-fix-btn'); page.wait_for_timeout(400)
-        check(page.evaluate('Object.keys(__FS.files).length') == 0, 'ούτε από το κουμπί όσο δεν έχουν φορτώσει')
-        page.evaluate('clients=window.__keep;null')
+        print('2a-7. Μπαγιάτικο αλλά (α) άδεια λίστα πελατών ή (β) τα δεδομένα δεν έχουν φορτώσει → banner, ΠΟΤΕ άδειο backup')
+        for what, js, undo in (('clients=[]', 'window.__keep=clients;clients=[];', 'clients=window.__keep;null'),
+                               ('Cloud._loaded=false', 'Cloud._loaded=false;Cloud._retryLoadNow=()=>new Promise(()=>{});', 'Cloud._loaded=true;null')):
+            page.evaluate('__FS.files={};' + js + 'localStorage.setItem("fyh_disk_backup_ok_at",' + days_ago(3) + ');_checkDiskBackupHealth()')
+            page.wait_for_timeout(400)
+            b = banner(page)
+            check(b is not None and b['kind'] == 'stale' and '3 ημέρες' in b['text'] and '3 days' in b['text'], what + ': banner «κανένα backup εδώ και 3 ημέρες»')
+            check(page.evaluate('Object.keys(__FS.files).length') == 0, what + ': δεν γράφτηκε άδειο αρχείο')
+            if b is not None: page.click('#disk-backup-fix-btn'); page.wait_for_timeout(400)
+            check(page.evaluate('Object.keys(__FS.files).length') == 0, what + ': ούτε από το κουμπί')
+            page.evaluate(undo)
 
         print('2a-8. «Αργότερα» κρύβει το banner για 4 ώρες')
         page.evaluate('_diskBannerSnoozeUntil=0;_renderDiskBackupBanner()')

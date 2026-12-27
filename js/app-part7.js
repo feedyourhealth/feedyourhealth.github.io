@@ -1473,7 +1473,7 @@
     _retryLoadNow:function(){
       var self=this;
       clearTimeout(self._loadRetryT);
-      self.load({background:true}).then(function(){ if(self._loaded) self._afterBackgroundLoad(); });
+      return self.load({background:true}).then(function(){ if(self._loaded) self._afterBackgroundLoad(); });
     },
     _hideLoadFailed:function(){
       clearTimeout(this._loadRetryT);
@@ -1596,9 +1596,11 @@
     // η οθόνη Συνταγές απλά δείχνει μόνο τη στατική βιβλιοθήκη, όπως και σήμερα.
     _loadCustomRecipes:function(){
       var self=this;
+      var seq=self._recipesSeq=(self._recipesSeq||0)+1;   // αργοπορημένη παλιά απάντηση δεν πατά νεότερη
       return new Promise(function(resolve){
         if(!self.user){ window.customRecipes=[]; resolve(); return; }
         self.sb.from('custom_recipes').select('*').eq('dietitian_id',self.user.id).then(function(res){
+          if(seq!==self._recipesSeq){ resolve(); return; }
           if(res.error){ console.error('[CLOUD] loadCustomRecipes', res.error); window.customRecipes=window.customRecipes||[]; resolve(); return; }
           window.customRecipes=(res.data||[]).map(function(row){
             return {
@@ -1607,6 +1609,7 @@
               prepTimeMin:row.prep_time_min||null, source:'custom'
             };
           });
+          self._srcDone('customRecipes',[]);
           resolve();
         }).catch(function(e){ console.error('[CLOUD] loadCustomRecipes', e); window.customRecipes=window.customRecipes||[]; resolve(); });
       });
@@ -1809,6 +1812,26 @@
         .catch(function(e){ console.error('[CLOUD] '+label, e && (e.message||e)); return null; });
     },
 
+    // ── 💾 Τι έχει φορτώσει ΕΠΙΤΥΧΩΣ (2026-12-27) ── Το backup δίσκου (persistence.js) περιμένει όλα αυτά.
+    // Γράφεται μόνο σε επιτυχία (0 γραμμές = επιτυχία, σφάλμα = όχι), ανά λογαριασμό και με τα tokens που
+    // καλύφθηκαν: νέο link πελάτη που δεν έχει διαβαστεί ακόμα → η πηγή μετρά ξανά ως «λείπει».
+    _srcOk:{}, _srcBusy:{},
+    _srcDone:function(key,tokens){
+      var m={}; (tokens||[]).forEach(function(t){ m[t]=1; });
+      this._srcOk[key]={uid:this.user&&this.user.id, toks:m};
+    },
+    srcLoaded:function(key){
+      var self=this, r=this._srcOk[key];
+      if(key==='clients') return this._loaded===true;
+      if(!r || !this.user || r.uid!==this.user.id) return false;
+      if(key==='customRecipes') return true;
+      return (Array.isArray(window.clients)?window.clients:[]).every(function(c){
+        if(c.deleted) return true;
+        var t=(key==='clientLogs'||key==='planFeedback')?(c.shareToken?[c.shareToken]:[]):self.checkinTokensFor(c);
+        return t.every(function(x){ return r.toks[x]; });
+      });
+    },
+
     // ── 📈 ΠΡΟΟΔΟΣ ΠΕΛΑΤΗ (διάβασμα των checkins που στέλνει το plan.html) ──
     _checkinsCache:{},
     // Μία κλήση για όλους τους πελάτες μαζί (πιο γρήγορο από μία-μία).
@@ -1822,10 +1845,11 @@
       var self=this;
       var tokens=[];
       (window.clients||[]).forEach(function(c){ if(!c.deleted) tokens=tokens.concat(self.checkinTokensFor(c)); });
-      if(!tokens.length){ self._checkinsLoaded=true; return Promise.resolve(); }
+      if(!tokens.length){ self._checkinsLoaded=true; self._srcDone('checkins',[]); return Promise.resolve(); }
       return this.fetchAllCheckins(tokens).then(function(byToken){
         if(!byToken) return;   // αποτυχία — κράτα το προηγούμενο cache αντί για μισά/κενά δεδομένα
         self._checkinsCache=byToken;
+        self._srcDone('checkins',tokens);
         // 2026-11-22 Ενεργός/Σε παύση/Πρώην (js/client-list/lifecycle.js): οι προτάσεις «Πρώην» περιμένουν
         // να έρθουν και τα 3 caches (αλλιώς η «τελευταία δραστηριότητα» θα έβγαινε ψευδώς παλιά), και
         // ένας Πρώην που ξαναέκανε check-in επιστρέφει μόνος του στους Ενεργούς.
@@ -1881,10 +1905,11 @@
     refreshClientLogsCache:function(){
       var self=this;
       var tokens=(window.clients||[]).filter(function(c){return c.shareToken && !c.deleted;}).map(function(c){return c.shareToken;});
-      if(!tokens.length){ self._clientLogsLoaded=true; return Promise.resolve(); }
+      if(!tokens.length){ self._clientLogsLoaded=true; self._srcDone('clientLogs',[]); return Promise.resolve(); }
       return this.fetchAllClientLogs(tokens).then(function(byToken){
         if(!byToken) return;   // αποτυχία — κράτα το προηγούμενο cache αντί για μισά/κενά δεδομένα
         self._clientLogsCache=byToken;
+        self._srcDone('clientLogs',tokens);
         self._clientLogsLoaded=true;   // βλ. refreshCheckinsCache (lifecycle.js)
         if(typeof lcAfterPortalRefresh==='function') lcAfterPortalRefresh();
         // ✅ 2026-08-01: πριν έλειπε από εδώ (μόνο το refreshCheckinsCache το έκανε) — το 💬 badge στη
@@ -1920,10 +1945,11 @@
     refreshPlanFeedbackCache:function(){
       var self=this;
       var tokens=(window.clients||[]).filter(function(c){return c.shareToken && !c.deleted;}).map(function(c){return c.shareToken;});
-      if(!tokens.length){ self._planFeedbackLoaded=true; return Promise.resolve(); }
+      if(!tokens.length){ self._planFeedbackLoaded=true; self._srcDone('planFeedback',[]); return Promise.resolve(); }
       return this.fetchAllPlanFeedback(tokens).then(function(byToken){
         if(!byToken) return;   // αποτυχία — κράτα το προηγούμενο cache αντί για μισά/κενά δεδομένα
         self._planFeedbackCache=byToken;
+        self._srcDone('planFeedback',tokens);
         self._planFeedbackLoaded=true;   // βλ. refreshCheckinsCache (lifecycle.js)
         if(typeof lcAfterPortalRefresh==='function') lcAfterPortalRefresh();
         // ✅ 2026-08-01: πριν έλειπε από εδώ (μόνο το refreshCheckinsCache το έκανε) — το 😕 badge
@@ -1956,9 +1982,9 @@
       if(!this.enabled || !this.user) return Promise.resolve();
       var tokens=[];
       (window.clients||[]).forEach(function(c){ if(!c.deleted) tokens=tokens.concat(self.checkinTokensFor(c)); });
-      if(!tokens.length) return Promise.resolve();
+      if(!tokens.length) { self._srcDone('mealLog',[]); return Promise.resolve(); }
       return this._fetchAllByToken('client_meal_log','token,date,meals_map',tokens,'date','fetchAllMealLogs').then(function(byToken){
-        if(byToken) self._mealLogCache=byToken;   // null = σφάλμα — κράτα το προηγούμενο cache
+        if(byToken){ self._mealLogCache=byToken; self._srcDone('mealLog',tokens); }   // null = σφάλμα — κράτα το προηγούμενο cache
       });
     },
     // Μόνο τα λινκ ΕΝΟΣ πελάτη (πριν από τη δημοσίευση) — συγχωνεύεται στο cache χωρίς να σβήνει τους
@@ -1987,9 +2013,9 @@
       if(!this.enabled || !this.user) return Promise.resolve();
       var tokens=[];
       (window.clients||[]).forEach(function(c){ if(!c.deleted) tokens=tokens.concat(self.checkinTokensFor(c)); });
-      if(!tokens.length) return Promise.resolve();
+      if(!tokens.length) { self._srcDone('workoutLog',[]); return Promise.resolve(); }
       return this._fetchAllByToken('client_workout_log','token,date,data',tokens,'date','fetchAllWorkoutLogs').then(function(byToken){
-        if(byToken) self._workoutLogCache=byToken;
+        if(byToken){ self._workoutLogCache=byToken; self._srcDone('workoutLog',tokens); }
         // 🏋️ πίνακας ομάδας στους συνδέσμους γυμναστών (js/tabs/trainers.js) — το πολύ κάθε 12 ώρες
         if(typeof trainerHubsPeriodicRefresh==='function'){ try{ trainerHubsPeriodicRefresh(); }catch(e){} }
       },function(){});
@@ -2029,9 +2055,9 @@
       if(!this.enabled || !this.user) return Promise.resolve();
       var tokens=[];
       (window.clients||[]).forEach(function(c){ if(!c.deleted) tokens=tokens.concat(self.checkinTokensFor(c)); });
-      if(!tokens.length) return Promise.resolve();
+      if(!tokens.length) { self._srcDone('altRejects',[]); return Promise.resolve(); }
       return this._fetchAllByToken('client_alt_reject','token,data,updated_at',tokens,'updated_at','fetchAllAltRejects').then(function(byToken){
-        if(byToken) self._altRejCache=byToken;
+        if(byToken){ self._altRejCache=byToken; self._srcDone('altRejects',tokens); }
       },function(){});
     },
     refreshAltRejectFor:function(c){
@@ -2074,9 +2100,9 @@
       if(!this.enabled || !this.user) return Promise.resolve();
       var tokens=[];
       (window.clients||[]).forEach(function(c){ if(!c.deleted) tokens=tokens.concat(self.checkinTokensFor(c)); });
-      if(!tokens.length) return Promise.resolve();
+      if(!tokens.length) { self._srcDone('suppLog',[]); return Promise.resolve(); }
       return this._fetchAllByToken('client_supp_log','token,date,supps_map',tokens,'date','fetchAllSuppLogs').then(function(byToken){
-        if(byToken) self._suppLogCache=byToken;
+        if(byToken){ self._suppLogCache=byToken; self._srcDone('suppLog',tokens); }
       });
     },
     suppLogFor:function(c){
@@ -2160,6 +2186,22 @@
       return {checked:true, exists:has, expired:!!expired, expiresAt:expiresAt};
     }
   };
+  // 💾 _srcBusy[πηγή] = το φόρτωμα που τρέχει τώρα, ώστε το backup δίσκου να το περιμένει αντί να ξαναρωτά τη βάση.
+  [['clients','load'],['customRecipes','_loadCustomRecipes'],['checkins','refreshCheckinsCache'],['clientLogs','refreshClientLogsCache'],
+   ['planFeedback','refreshPlanFeedbackCache'],['mealLog','refreshMealLogCache'],['workoutLog','refreshWorkoutLogCache'],
+   ['altRejects','refreshAltRejectCache'],['suppLog','refreshSuppLogCache']].forEach(function(x){
+    var key=x[0], orig=Cloud[x[1]];
+    Cloud[x[1]]=function(){
+      var p=orig.apply(this,arguments);
+      Cloud._srcBusy[key]=p;
+      var end=function(){
+        if(Cloud._srcBusy[key]===p) delete Cloud._srcBusy[key];
+        if(typeof _backupSourceSettled==='function') _backupSourceSettled();
+      };
+      p.then(end,end);
+      return p;
+    };
+  });
   window.Cloud = Cloud;
 
   // 🛡️ Αν ο χρήστης κλείσει/αλλάξει καρτέλα ενώ εκκρεμεί debounced save (1.5s),

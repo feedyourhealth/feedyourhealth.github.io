@@ -26,6 +26,9 @@ function goToApp(){
     // Πρόοδος, και το backup του φακέλου (portalData) τα έγραφε άδεια.
     if(window.Cloud && typeof window.Cloud.refreshMealLogCache==='function') window.Cloud.refreshMealLogCache();
     if(window.Cloud && typeof window.Cloud.refreshAltRejectCache==='function') window.Cloud.refreshAltRejectCache();
+    if(window.Cloud && typeof window.Cloud.refreshSuppLogCache==='function') window.Cloud.refreshSuppLogCache();
+    // 💾 backup δίσκου: περιμένει μόνο του να φορτώσουν ΟΛΑ (persistence.js), ακόμα κι αν κάποιο από τα παραπάνω αποτύχει
+    if(typeof _writeFileBackup==='function') _writeFileBackup(false);
     if(typeof updateNotifBell==='function') updateNotifBell();
     // 2026-08-23: κρατά τα παραπάνω 4 caches ζωντανά όσο ο διαιτολόγος έχει ανοιχτή την εφαρμογή —
     // πριν ανανεώνονταν μόνο εδώ, στο login, βλ. js/app-part1.js.

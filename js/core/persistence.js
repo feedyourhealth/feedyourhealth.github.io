@@ -319,30 +319,53 @@ function _buildBackupObj(){
 }
 
 // 2026-11-22: ό,τι έστειλαν οι πελάτες από τον σύνδεσμο (check-ins, μηνύματα/βάρος, αξιολογήσεις,
-// «Αυτό έφαγα», προπονήσεις, «Όχι για μένα») ζει ΜΟΝΟ στο Supabase. Μπαίνει στα αρχεία backup
+// «Αυτό έφαγα», προπονήσεις, «Όχι για μένα», συμπληρώματα) ζει ΜΟΝΟ στο Supabase. Μπαίνει στα αρχεία backup
 // (φάκελος + «Εξαγωγή») ως ΑΡΧΕΙΟ ανάγνωσης, ώστε να μη χαθεί αν πάθει κάτι η βάση. Δεν επαναφέρεται
 // (_applyBackupData αγνοεί το κλειδί) και δεν μπαίνει στα snapshots (θα τα φούσκωνε). Παίρνει ό,τι είναι
 // ήδη φορτωμένο στη μνήμη (ανανεώνεται κάθε 2 λεπτά) — καμία επιπλέον κλήση στη βάση.
+// 2026-12-27: ό,τι δεν έχει φορτώσει ποτέ ΛΕΙΠΕΙ από το αντικείμενο (όχι ψεύτικο κενό {}) και γράφεται στο `incomplete`.
 function _portalBackupData(){
-  var C = window.Cloud;
-  if(!C || !(C._checkinsLoaded && C._clientLogsLoaded && C._planFeedbackLoaded)) return null;
-  function pick(k){ var o = C[k]; return (o && typeof o === 'object') ? o : {}; }
-  return {
+  var C = window.Cloud, any = false;
+  if(!C) return null;
+  var o = {
     note: 'Αρχείο δεδομένων από τον σύνδεσμο πελάτη (ανά token). Μόνο για ανάγνωση — δεν επαναφέρεται.',
-    savedAt: new Date().toISOString(),
-    checkins: pick('_checkinsCache'),
-    clientLogs: pick('_clientLogsCache'),
-    planFeedback: pick('_planFeedbackCache'),
-    mealLog: pick('_mealLogCache'),
-    workoutLog: pick('_workoutLogCache'),
-    altRejects: pick('_altRejCache')
+    savedAt: new Date().toISOString()
   };
+  _BACKUP_SOURCES.forEach(function(s){
+    if(!s.cache) return;
+    var v = C[s.cache];
+    if(!v || typeof v !== 'object' || !(C.srcLoaded(s.key) || Object.keys(v).length)) return;
+    o[s.key] = v; any = true;
+  });
+  return any ? o : null;
 }
 function _buildFileBackupObj(){
   var o = _buildBackupObj();
   var p = _portalBackupData();
   if(p) o.portalData = p;
+  var miss = _backupMissing().map(function(s){ return s.key; });
+  if(miss.length){
+    o.incomplete = miss;
+    if(miss.indexOf('customRecipes') >= 0 && !o.customRecipes.length) delete o.customRecipes;
+  }
   return o;
+}
+
+// Ό,τι πρέπει να έχει φορτώσει ΕΠΙΤΥΧΩΣ πριν γραφτεί κανονικό backup στον δίσκο.
+var _BACKUP_SOURCES = [
+  { key:'clients',       el:'πελάτες',                  en:'clients' },
+  { key:'customRecipes', el:'δικές σου συνταγές',       en:'your own recipes',      load:'_loadCustomRecipes' },
+  { key:'checkins',      el:'check-ins πελατών',        en:'client check-ins',      load:'refreshCheckinsCache',     cache:'_checkinsCache' },
+  { key:'clientLogs',    el:'μηνύματα/βάρη πελατών',    en:'client notes/weights',  load:'refreshClientLogsCache',   cache:'_clientLogsCache' },
+  { key:'planFeedback',  el:'αξιολογήσεις πλάνου',      en:'plan feedback',         load:'refreshPlanFeedbackCache', cache:'_planFeedbackCache' },
+  { key:'mealLog',       el:'«Αυτό έφαγα»',             en:'meal log',              load:'refreshMealLogCache',      cache:'_mealLogCache' },
+  { key:'workoutLog',    el:'προπονήσεις',              en:'workouts',              load:'refreshWorkoutLogCache',   cache:'_workoutLogCache' },
+  { key:'altRejects',    el:'«Όχι για μένα»',           en:'“Not for me” list',     load:'refreshAltRejectCache',    cache:'_altRejCache' },
+  { key:'suppLog',       el:'συμπληρώματα που πήραν',   en:'supplement log',        load:'refreshSuppLogCache',      cache:'_suppLogCache' }
+];
+function _backupMissing(){
+  var C = window.Cloud;
+  return _BACKUP_SOURCES.filter(function(s){ return !(C && typeof C.srcLoaded === 'function' && C.srcLoaded(s.key)); });
 }
 // Αποτύπωμα περιεχομένου (cyrb53, 53 bit) + μήκος. Σκέτο μήκος δεν έφτανε: βάρος 73→74 = ίδιο μήκος → κανένα backup.
 function _contentHash(v){
@@ -359,7 +382,7 @@ function _contentHash(v){
 function _portalDataSignature(){
   var p = _portalBackupData();
   if(!p) return '';
-  try { return ':' + [p.checkins, p.clientLogs, p.planFeedback, p.workoutLog, p.mealLog, p.altRejects].map(_contentHash).join(':'); }
+  try { return ':' + [p.checkins, p.clientLogs, p.planFeedback, p.workoutLog, p.mealLog, p.altRejects, p.suppLog].map(_contentHash).join(':'); }
   catch(e){ return ''; }
 }
 
@@ -883,16 +906,111 @@ function _queryDirPermission(cb){
   }catch(e){ cb(false); }
 }
 
+// ── 💾 Ποτέ ελλιπές αρχείο στη θέση του κανονικού (2026-12-27) ─────────────────────────
+// Το backup της 27/12 γράφτηκε μόλις ήρθαν τα check-ins, πριν από το «Αυτό έφαγα» και τις δικές του συνταγές.
+// Τώρα: λείπει κάτι → το περιμένουμε/ζητάμε, μία νέα προσπάθεια, και αν αποτύχει ξανά γράφεται ΧΩΡΙΣΤΟ
+// αρχείο «ΕΛΛΙΠΕΣ» (ένα ανά περιστατικό). Ημερήσιο + latest μένουν άθικτα, δεν μετρά ως επιτυχία, banner λέει
+// τι λείπει. Ξαναδοκιμάζει κάθε 2 λεπτά· μόλις φορτώσουν όλα → πλήρες backup.
+var _BK_MS = { retry:5000, again:120000, timeout:45000 };
+var _bkRun = null;             // όσοι περιμένουν το τρέχον φόρτωμα (done callbacks)
+var _bkAgainT = null;          // επόμενη προσπάθεια μετά από ελλιπές
+var _bkIncompleteName = null, _bkIncompleteSig = null, _bkMissingShown = [];
+
+function _backupLoadSource(s){
+  var C = window.Cloud;
+  return new Promise(function(resolve){
+    var p = C._srcBusy[s.key];
+    if(!p){ try{ p = s.load ? C[s.load]() : C._retryLoadNow(); }catch(e){ console.warn('[BACKUP] load ' + s.key, e && e.message); } }
+    var t = setTimeout(function(){
+      // Κρέμασε: την επόμενη φορά νέο αίτημα. ΟΧΙ για τους πελάτες — δύο παράλληλα Cloud.load() θα μπορούσαν
+      // να εφαρμόσουν παλιά απάντηση πάνω σε νεότερες αλλαγές· εκεί ξαναδοκιμάζει το ίδιο το Cloud.
+      if(s.load && C._srcBusy[s.key] === p) delete C._srcBusy[s.key];
+      resolve();
+    }, _BK_MS.timeout);
+    var end = function(){ clearTimeout(t); resolve(); };
+    Promise.resolve(p).then(end, end);
+  });
+}
+// Πρώτα οι πελάτες (από αυτούς βγαίνουν τα tokens), μετά ό,τι λείπει ακόμα.
+function _backupLoadMissing(){
+  var cl = _backupMissing().filter(function(s){ return s.key === 'clients'; });
+  return Promise.all(cl.map(_backupLoadSource)).then(function(){
+    return Promise.all(_backupMissing().filter(function(s){ return s.key !== 'clients'; }).map(_backupLoadSource));
+  });
+}
+function _backupLoadThenWrite(done){
+  if(_bkRun){ _bkRun.push(done); return; }
+  _bkRun = [done];
+  clearTimeout(_bkAgainT); _bkAgainT = null;
+  function finish(ok){ var w = _bkRun || []; _bkRun = null; w.forEach(function(d){ d(ok); }); }
+  function attempt(n){
+    _backupLoadMissing().then(function(){
+      if(!_backupMissing().length){ _writeFullBackup(true, finish); return; }
+      if(n < 2){ setTimeout(function(){ attempt(n + 1); }, _BK_MS.retry); return; }
+      _writeIncompleteBackup(function(){
+        _bkAgainT = setTimeout(function(){ _bkAgainT = null; _backupLoadThenWrite(function(){}); }, _BK_MS.again);
+        finish(false);
+      });
+    });
+  }
+  setTimeout(function(){ attempt(1); }, 0);   // όχι σύγχρονα: το goToApp τρέχει λίγο πριν ξεκινήσει το Cloud.load()
+}
+// Καλείται όποτε τελειώνει κάποιο φόρτωμα (app-part7.js): αν ήταν το τελευταίο που έλειπε, πλήρες backup τώρα.
+function _backupSourceSettled(){
+  if(_bkAgainT && !_bkRun && !_backupMissing().length) _writeFullBackup(true);
+}
+function _writeIncompleteBackup(done){
+  _queryDirPermission(function(granted){
+    if(!granted){ _setDiskBackupState('noperm'); done(); return; }
+    _bkMissingShown = _backupMissing();
+    if(_bkIncompleteName && _backupNoClients()){ _setDiskBackupState('incomplete'); done(); return; }   // μην πατήσεις «ΕΛΛΙΠΕΣ» που έχει πελάτες
+    var sig = _bkMissingShown.map(function(s){ return s.key; }).join() + '|' + _dataSignature() + _portalDataSignature();
+    if(sig === _bkIncompleteSig){ _setDiskBackupState('incomplete'); done(); return; }
+    if(!_bkIncompleteName){
+      var d = new Date(), z = function(n){ return (n < 10 ? '0' : '') + n; };
+      _bkIncompleteName = 'Dietologist_Backup_ΕΛΛΙΠΕΣ_' + d.getFullYear() + '-' + z(d.getMonth()+1) + '-' + z(d.getDate())
+        + '_' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()) + '.json';
+    }
+    _writeToDir(_bkIncompleteName, JSON.stringify(_buildFileBackupObj(), null, 2)).then(function(ok){
+      _bkIncompleteSig = ok ? sig : null;
+      _setDiskBackupState(ok ? 'incomplete' : 'error');
+      done();
+    });
+  });
+}
+
+// Άδεια λίστα πελατών = ΠΟΤΕ κανονικό backup, ακόμα κι αν όλα φόρτωσαν επιτυχώς: ένα άδειο αρχείο θα πατούσε το
+// σημερινό ημερήσιο και το latest. true = αρνήθηκε (done(false), δεν μετρά ως επιτυχία).
+function _backupNoClients(){ return !Array.isArray(clients) || !clients.length; }
+function _backupRefuseEmpty(done){
+  if(!_backupNoClients()) return false;
+  if(_diskBackupState === 'incomplete' && window.Cloud._loaded === true && Array.isArray(clients) && !_backupMissing().length) _diskBackupState = 'unknown';   // δεν λείπει πια κάτι
+  _renderDiskBackupBanner();
+  done(false);
+  return true;
+}
 // done(ok) προαιρετικό: true = γράφτηκαν και τα δύο αρχεία.
 function _writeFileBackup(force, done){
   done = done || function(){};
-  if(!_backupDirHandle){ done(false); return; }
+  if(!_backupDirHandle || !(window.Cloud && window.Cloud.user)){ done(false); return; }
+  if(window.Cloud._loaded === true && _backupRefuseEmpty(done)) return;
+  if(_backupMissing().length){
+    if(!force && _bkAgainT){ done(false); return; }      // μόλις γράφτηκε ελλιπές· η επόμενη προσπάθεια είναι ήδη προγραμματισμένη
+    _backupLoadThenWrite(done); return;
+  }
+  _writeFullBackup(force, done);
+}
+// Μόνο όταν _backupMissing() είναι άδειο.
+function _writeFullBackup(force, done){
+  done = done || function(){};
+  if(_backupRefuseEmpty(done)) return;
   var sig = _dataSignature() + _portalDataSignature();   // + νέα check-ins/μηνύματα πελατών (portalData)
   var now = Date.now();
   if(!force && sig === _lastFileBackupSig){ done(false); return; }          // no change since last file backup
   if(!force && (now - _lastFileBackupTime) < 60000){ done(false); return; } // throttle: at most once per minute
   _queryDirPermission(function(granted){
     if(!granted){ _setDiskBackupState('noperm'); done(false); return; }
+    if(_backupRefuseEmpty(done)) return;             // άδειασε όσο περιμέναμε την άδεια
     var json = JSON.stringify(_buildFileBackupObj(), null, 2);
     _lastFileBackupSig = sig;
     _lastFileBackupTime = now;
@@ -901,7 +1019,10 @@ function _writeFileBackup(force, done){
       _writeToDir('Dietologist_Backup_' + new Date().toISOString().slice(0,10) + '.json', json) // daily rotating copy
     ]).then(function(r){
       var ok = r[0] && r[1];
-      if(ok){ try{ localStorage.setItem(_DISK_OK_KEY, new Date().toISOString()); }catch(e){} }
+      if(ok){
+        try{ localStorage.setItem(_DISK_OK_KEY, new Date().toISOString()); }catch(e){}
+        clearTimeout(_bkAgainT); _bkAgainT = null; _bkIncompleteName = _bkIncompleteSig = null;
+      }
       else { _lastFileBackupSig = null; }      // ξαναδοκίμασε στην επόμενη αλλαγή
       _setDiskBackupState(ok ? 'ok' : 'error');
       done(ok);
@@ -918,7 +1039,7 @@ function _writeFileBackup(force, done){
 // ═══════════════════════════════════════════════════════════════════════════════════
 var _DISK_OK_KEY = 'fyh_disk_backup_ok_at';      // ISO: τελευταία επιτυχημένη εγγραφή (αυτός ο browser)
 var _DISK_STALE_MS = 2*24*3600*1000;
-var _diskBackupState = 'unknown';                 // 'unknown' | 'ok' | 'noperm' | 'error'
+var _diskBackupState = 'unknown';                 // 'unknown' | 'ok' | 'noperm' | 'error' | 'incomplete'
 var _diskBannerSnoozeUntil = 0;
 
 function _setDiskBackupState(s){ _diskBackupState = s; _renderDiskBackupBanner(); }
@@ -927,11 +1048,12 @@ function _diskBackupLastOk(){
   try{ var v = localStorage.getItem(_DISK_OK_KEY); var t = v ? Date.parse(v) : NaN; return isNaN(t) ? null : t; }catch(e){ return null; }
 }
 
-// Τι πρέπει να δείξει το banner τώρα: null | 'noperm' | 'error' | 'stale'
+// Τι πρέπει να δείξει το banner τώρα: null | 'noperm' | 'error' | 'incomplete' | 'stale'
 function _diskBackupProblem(){
   if(!backupFolderSupported() || !_backupDirHandle) return null;
   if(_diskBackupState === 'noperm') return 'noperm';
   if(_diskBackupState === 'error') return 'error';
+  if(_diskBackupState === 'incomplete') return 'incomplete';
   var last = _diskBackupLastOk();
   if(last !== null && (Date.now() - last) > _DISK_STALE_MS) return 'stale';
   return null;
@@ -949,6 +1071,12 @@ function _diskBackupBannerText(kind){
   if(kind === 'error') return {
     el:'⚠️ Η τελευταία εγγραφή backup στον δίσκο απέτυχε. Τελευταίο επιτυχημένο: ' + lastEl + '.',
     en:'The last disk backup write failed. Last successful: ' + lastEn + '.',
+    btnEl:'💾 Δοκίμασε ξανά', btnEn:'Retry' };
+  if(kind === 'incomplete') return {
+    el:'⚠️ Ελλιπές backup στον δίσκο. Δεν φόρτωσαν: ' + _bkMissingShown.map(function(s){ return s.el; }).join(', ')
+      + '. Γράφτηκε χωριστό αρχείο «ΕΛΛΙΠΕΣ»· τα κανονικά backup δεν άλλαξαν. Ξαναδοκιμάζει μόνο του. Τελευταίο πλήρες: ' + lastEl + '.',
+    en:'Incomplete disk backup. Not loaded: ' + _bkMissingShown.map(function(s){ return s.en; }).join(', ')
+      + '. Saved as a separate “ΕΛΛΙΠΕΣ” file; your normal backups were not changed. Retrying automatically. Last full backup: ' + lastEn + '.',
     btnEl:'💾 Δοκίμασε ξανά', btnEn:'Retry' };
   return {
     el:'⚠️ Κανένα backup στον δίσκο εδώ και ' + days + ' ημέρες (τελευταίο: ' + lastEl + ').',
@@ -991,17 +1119,15 @@ function diskBackupFixNow(){
   if(!_backupDirHandle){ chooseBackupFolder(); return; }
   _ensureDirPermission(function(granted){
     if(!granted){ chooseBackupFolder(); return; }
-    if(!_diskBackupDataReady()){ showErrorToast('Περίμενε να φορτώσουν τα δεδομένα και ξαναπάτα. / Wait for your data to load, then try again.'); return; }
+    var emptyList = function(){ return window.Cloud && window.Cloud._loaded === true && _backupNoClients(); };
+    if(!emptyList() && _backupMissing().length) showSuccessToast('⏳ Φορτώνω ό,τι λείπει… / Loading what is missing…');
     _writeFileBackup(true, function(ok){
       if(ok) showSuccessToast('✅ Backup στον δίσκο ολοκληρώθηκε. / Disk backup done.');
+      else if(emptyList()) showErrorToast('⚠️ Η λίστα πελατών είναι άδεια, γι’ αυτό δεν γράφτηκε backup. Τα υπάρχοντα αρχεία δεν άλλαξαν. / Your client list is empty, so no backup was written. Your existing files were not changed.');
+      else if(_backupMissing().length) showErrorToast('❌ Κάποια δεδομένα δεν φόρτωσαν ακόμα, δεν γράφτηκε πλήρες backup. Θα ξαναδοκιμάσει μόνο του. / Some data has not loaded, no full backup yet. It will retry automatically.');
       else showErrorToast('❌ Το backup στον δίσκο απέτυχε ξανά. Διάλεξε φάκελο από τις Ρυθμίσεις. / Disk backup failed again — choose the folder in Settings.');
     });
   });
-}
-
-// Ποτέ backup πριν φορτώσουν τα δεδομένα: ένα άδειο αρχείο θα πατούσε το σημερινό ημερήσιο.
-function _diskBackupDataReady(){
-  try{ return !!(window.Cloud && window.Cloud._loaded === true) && Array.isArray(clients) && clients.length > 0; }catch(e){ return false; }
 }
 
 // Περιοδικός έλεγχος: ενημερώνει την άδεια και, αν είναι «μπαγιάτικο» αλλά υπάρχει άδεια,
@@ -1013,8 +1139,9 @@ function _checkDiskBackupHealth(){
     if(_diskBackupState === 'noperm') _diskBackupState = 'unknown';
     var last = _diskBackupLastOk();
     var stale = last === null || (Date.now() - last) > _DISK_STALE_MS;
-    if(stale && _diskBackupDataReady()) _writeFileBackup(true);
-    else _renderDiskBackupBanner();
+    var missing = _backupMissing().length > 0;
+    if(stale || missing) _writeFileBackup(stale && !missing);
+    if(!stale || missing) _renderDiskBackupBanner();
   });
 }
 
@@ -1022,7 +1149,12 @@ function _checkDiskBackupHealth(){
 document.addEventListener('DOMContentLoaded', function(){
   if(!backupFolderSupported()) return;
   _idbGet(function(handle){
-    if(handle){ _backupDirHandle = handle; }
+    if(handle){
+      _backupDirHandle = handle;
+      // Αν η εφαρμογή άνοιξε πριν βρεθεί ο φάκελος, το backup του goToApp δεν έτρεξε
+      var app = document.getElementById('app-container');
+      if(app && app.style.display === 'flex') _writeFileBackup(false);
+    }
     // 🔴 υγεία backup δίσκου: πρώτος έλεγχος αφού φορτώσουν τα δεδομένα, μετά κάθε 30'
     setTimeout(_checkDiskBackupHealth, 20000);
     setInterval(_checkDiskBackupHealth, 30*60*1000);
@@ -1079,6 +1211,7 @@ function startPortalPollInterval(){
     if(_portalPollTick===0){
       if(typeof window.Cloud.refreshMealLogCache==='function') window.Cloud.refreshMealLogCache();
       if(typeof window.Cloud.refreshAltRejectCache==='function') window.Cloud.refreshAltRejectCache();
+      if(typeof window.Cloud.refreshSuppLogCache==='function') window.Cloud.refreshSuppLogCache();
     }
   }, 120000);  // 2 λεπτά
 }
@@ -1105,7 +1238,7 @@ function exportData(){
   var url=URL.createObjectURL(blob);
   var link=document.createElement('a');
   link.href=url;
-  link.download='Dietologist_Backup_' + new Date().toISOString().split('T')[0] + '.json';
+  link.download='Dietologist_Backup_' + (exportObj.incomplete ? 'ΕΛΛΙΠΕΣ_' : '') + new Date().toISOString().split('T')[0] + '.json';
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

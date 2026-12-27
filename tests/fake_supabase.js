@@ -17,11 +17,13 @@
   Q.prototype.delete=function(){ this.op='delete'; return this; };
   Q.prototype.then=function(res,rej){
     var self=this;
-    return new Promise(function(r){ setTimeout(function(){ r(self._exec()); }, (window.__SERVER&&window.__SERVER.latency)||30); }).then(res,rej);
+    return new Promise(function(r){ setTimeout(function(){ r(self._exec()); }, (window.__SERVER&&((window.__SERVER.slowTables||{})[self.t]||window.__SERVER.latency))||30); }).then(res,rej);
   };
   Q.prototype._exec=function(){
     var S=window.__SERVER, self0=this;
     S.calls=S.calls||[]; S.calls.push(this.t+':'+this.op);
+    // S.failTables[name] = πόσες αναγνώσεις θα αποτύχουν ακόμα (-1 = όλες)
+    if(this.op==='select' && S.failTables && S.failTables[this.t]){ if(S.failTables[this.t]>0) S.failTables[this.t]--; return {data:null,error:{message:'canceling statement due to statement timeout'}}; }
     if(this.t==='shared_plans'){   // κρατά ό,τι δημοσιεύεται, για το get_shared_plan παρακάτω
       S.shared=S.shared||{};
       if(this.op==='upsert'&&this.p&&this.p.token) S.shared[this.p.token]=clone(this.p);
