@@ -25,7 +25,10 @@ def check(cond, msg):
     print(('  ok   ' if cond else '  FAIL ') + msg)
     if not cond: fails.append(msg)
 
-today = datetime.date.today()
+# Σταθερή μέρα: η κάρτα «στείλε ευχή» φαίνεται μόνο λίγες μέρες πριν από τη γιορτή. Το ρολόι του browser μπαίνει στην ίδια
+# μέρα (ctx.clock), ώστε το test να δίνει το ίδιο αποτέλεσμα όποτε κι αν τρέξει.
+NOW = datetime.datetime(2026, 12, 14, 12, 0)
+today = NOW.date()
 TI = today.weekday()
 DAY = [{'name': 'Πρωινό', 'foods': [{'n': 'Αυγά', 'g': 100}, {'n': 'Ψωμί ολικής', 'g': 60}]},
        {'name': 'Μεσημεριανό', 'foods': [{'n': 'Κοτόπουλο στήθος (ψητό)', 'g': 150}, {'n': 'Ρύζι λευκό (βρ.)', 'g': 150}]}]
@@ -51,6 +54,7 @@ try:
     with sync_playwright() as p:
         br = p.chromium.launch()
         ctx = br.new_context(bypass_csp=True)
+        ctx.clock.set_fixed_time(NOW)
         ctx.route('**/vendor/supabase-js.min.js*', lambda r: r.fulfill(status=200, content_type='application/javascript', body=FAKE))
         ctx.route('**/*.supabase.co/**', lambda r: r.abort())
         pg = ctx.new_page()
