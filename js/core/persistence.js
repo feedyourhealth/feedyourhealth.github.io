@@ -344,10 +344,22 @@ function _buildFileBackupObj(){
   if(p) o.portalData = p;
   return o;
 }
+// Αποτύπωμα περιεχομένου (cyrb53, 53 bit) + μήκος. Σκέτο μήκος δεν έφτανε: βάρος 73→74 = ίδιο μήκος → κανένα backup.
+function _contentHash(v){
+  var s = JSON.stringify(v) || '', h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for(var i = 0, ch; i < s.length; i++){
+    ch = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return s.length + '.' + (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
 function _portalDataSignature(){
   var p = _portalBackupData();
   if(!p) return '';
-  try { return ':' + JSON.stringify(p.checkins).length + ':' + JSON.stringify(p.clientLogs).length + ':' + JSON.stringify(p.planFeedback).length + ':' + JSON.stringify(p.workoutLog).length + ':' + JSON.stringify(p.mealLog).length + ':' + JSON.stringify(p.altRejects).length; }
+  try { return ':' + [p.checkins, p.clientLogs, p.planFeedback, p.workoutLog, p.mealLog, p.altRejects].map(_contentHash).join(':'); }
   catch(e){ return ''; }
 }
 
@@ -360,13 +372,8 @@ function _currentClinicContact(){
 // Lightweight signature to detect real changes (so we don't back up identical data).
 function _dataSignature(){
   try {
-    return clients.length + ':' + JSON.stringify(clients).length + ':' + JSON.stringify(customTemplates).length
-      + ':' + JSON.stringify(safeStorageGet('savedCombos', [])).length
-      + ':' + JSON.stringify(safeStorageGet('tipsLibrary', [])).length
-      + ':' + JSON.stringify(safeStorageGet('recipeMeta', {})).length
-      + ':' + JSON.stringify(safeStorageGet('favoriteMeals', [])).length
-      + ':' + JSON.stringify(window.customRecipes || []).length
-      + ':' + JSON.stringify(safeStorageGet('fyh_trainers', [])).length;
+    return clients.length + ':' + [clients, customTemplates, safeStorageGet('savedCombos', []), safeStorageGet('tipsLibrary', []),
+      safeStorageGet('recipeMeta', {}), safeStorageGet('favoriteMeals', []), window.customRecipes || [], safeStorageGet('fyh_trainers', [])].map(_contentHash).join(':');
   }
   catch(e){ return String(Date.now()); }
 }
@@ -853,35 +860,173 @@ function _ensureDirPermission(cb){
   }catch(e){ cb(false); }
 }
 
+// Επιστρέφει Promise<boolean>: true μόνο αν το αρχείο γράφτηκε ΚΑΙ έκλεισε (close) χωρίς σφάλμα.
 function _writeToDir(name, content){
   try{
-    _backupDirHandle.getFileHandle(name, { create:true })
+    return _backupDirHandle.getFileHandle(name, { create:true })
       .then(function(fh){ return fh.createWritable(); })
       .then(function(w){ return w.write(content).then(function(){ return w.close(); }); })
-      .catch(function(e){ console.warn('[BACKUP] write ' + name, e && e.message); });
-  }catch(e){ console.warn('[BACKUP] write ' + name, e && e.message); }
+      .then(function(){ return true; })
+      .catch(function(e){ console.warn('[BACKUP] write ' + name, e && e.message); return false; });
+  }catch(e){ console.warn('[BACKUP] write ' + name, e && e.message); return Promise.resolve(false); }
 }
 
-function _writeFileBackup(force){
-  if(!_backupDirHandle) return;
+// Χωρίς κλικ του χρήστη ο browser ΔΕΝ επιτρέπει requestPermission() — παλιά το αυτόματο
+// backup το καλούσε από το autosave, αποτύγχανε και σταματούσε σιωπηλά (κενό 23/11→08/12).
+// Τώρα: στο παρασκήνιο μόνο queryPermission· αν δεν υπάρχει άδεια → banner με κουμπί (κλικ).
+function _queryDirPermission(cb){
+  if(!_backupDirHandle){ cb(false); return; }
+  try{
+    _backupDirHandle.queryPermission({ mode:'readwrite' })
+      .then(function(p){ cb(p === 'granted'); })
+      .catch(function(){ cb(false); });
+  }catch(e){ cb(false); }
+}
+
+// done(ok) προαιρετικό: true = γράφτηκαν και τα δύο αρχεία.
+function _writeFileBackup(force, done){
+  done = done || function(){};
+  if(!_backupDirHandle){ done(false); return; }
   var sig = _dataSignature() + _portalDataSignature();   // + νέα check-ins/μηνύματα πελατών (portalData)
   var now = Date.now();
-  if(!force && sig === _lastFileBackupSig) return;          // no change since last file backup
-  if(!force && (now - _lastFileBackupTime) < 60000) return; // throttle: at most once per minute
-  _ensureDirPermission(function(granted){
-    if(!granted) return;
+  if(!force && sig === _lastFileBackupSig){ done(false); return; }          // no change since last file backup
+  if(!force && (now - _lastFileBackupTime) < 60000){ done(false); return; } // throttle: at most once per minute
+  _queryDirPermission(function(granted){
+    if(!granted){ _setDiskBackupState('noperm'); done(false); return; }
     var json = JSON.stringify(_buildFileBackupObj(), null, 2);
-    _writeToDir('Dietologist_Backup_latest.json', json);                                  // always-current copy
-    _writeToDir('Dietologist_Backup_' + new Date().toISOString().slice(0,10) + '.json', json); // daily rotating copy
     _lastFileBackupSig = sig;
     _lastFileBackupTime = now;
+    Promise.all([
+      _writeToDir('Dietologist_Backup_latest.json', json),                                  // always-current copy
+      _writeToDir('Dietologist_Backup_' + new Date().toISOString().slice(0,10) + '.json', json) // daily rotating copy
+    ]).then(function(r){
+      var ok = r[0] && r[1];
+      if(ok){ try{ localStorage.setItem(_DISK_OK_KEY, new Date().toISOString()); }catch(e){} }
+      else { _lastFileBackupSig = null; }      // ξαναδοκίμασε στην επόμενη αλλαγή
+      _setDiskBackupState(ok ? 'ok' : 'error');
+      done(ok);
+    });
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════
+// 🔴 ΥΓΕΙΑ BACKUP ΔΙΣΚΟΥ (2026-12-21)
+// Banner όταν (α) ο browser έχασε την άδεια για τον φάκελο, (β) η εγγραφή απέτυχε, ή
+// (γ) το τελευταίο ΕΠΙΤΥΧΗΜΕΝΟ backup στον δίσκο είναι > 2 ημερών. Μόνο σε browser όπου
+// έχει ήδη συνδεθεί φάκελος (κινητό / άλλος υπολογιστής χωρίς φάκελο → τίποτα).
+// Κουμπί = κλικ χρήστη → requestPermission() επιτρέπεται → backup αμέσως.
+// ═══════════════════════════════════════════════════════════════════════════════════
+var _DISK_OK_KEY = 'fyh_disk_backup_ok_at';      // ISO: τελευταία επιτυχημένη εγγραφή (αυτός ο browser)
+var _DISK_STALE_MS = 2*24*3600*1000;
+var _diskBackupState = 'unknown';                 // 'unknown' | 'ok' | 'noperm' | 'error'
+var _diskBannerSnoozeUntil = 0;
+
+function _setDiskBackupState(s){ _diskBackupState = s; _renderDiskBackupBanner(); }
+
+function _diskBackupLastOk(){
+  try{ var v = localStorage.getItem(_DISK_OK_KEY); var t = v ? Date.parse(v) : NaN; return isNaN(t) ? null : t; }catch(e){ return null; }
+}
+
+// Τι πρέπει να δείξει το banner τώρα: null | 'noperm' | 'error' | 'stale'
+function _diskBackupProblem(){
+  if(!backupFolderSupported() || !_backupDirHandle) return null;
+  if(_diskBackupState === 'noperm') return 'noperm';
+  if(_diskBackupState === 'error') return 'error';
+  var last = _diskBackupLastOk();
+  if(last !== null && (Date.now() - last) > _DISK_STALE_MS) return 'stale';
+  return null;
+}
+
+function _diskBackupBannerText(kind){
+  var last = _diskBackupLastOk();
+  var days = last !== null ? Math.floor((Date.now() - last) / 86400000) : null;
+  var lastEl = last !== null ? new Date(last).toLocaleDateString('el-GR') + ' (πριν ' + days + (days === 1 ? ' ημέρα)' : ' ημέρες)') : 'άγνωστο';
+  var lastEn = last !== null ? new Date(last).toLocaleDateString('en-GB') + ' (' + days + (days === 1 ? ' day ago)' : ' days ago)') : 'unknown';
+  if(kind === 'noperm') return {
+    el:'⚠️ Το αυτόματο backup στον δίσκο έχει σταματήσει: ο browser δεν έχει πια άδεια για τον φάκελο backup. Τελευταίο επιτυχημένο: ' + lastEl + '.',
+    en:'Automatic disk backup has stopped: the browser no longer has access to the backup folder. Last successful: ' + lastEn + '.',
+    btnEl:'🔓 Δώσε ξανά πρόσβαση', btnEn:'Grant access' };
+  if(kind === 'error') return {
+    el:'⚠️ Η τελευταία εγγραφή backup στον δίσκο απέτυχε. Τελευταίο επιτυχημένο: ' + lastEl + '.',
+    en:'The last disk backup write failed. Last successful: ' + lastEn + '.',
+    btnEl:'💾 Δοκίμασε ξανά', btnEn:'Retry' };
+  return {
+    el:'⚠️ Κανένα backup στον δίσκο εδώ και ' + days + ' ημέρες (τελευταίο: ' + lastEl + ').',
+    en:'No disk backup for ' + days + ' days (last: ' + lastEn + ').',
+    btnEl:'💾 Backup τώρα', btnEn:'Back up now' };
+}
+
+function _renderDiskBackupBanner(){
+  if(!document.body) return;
+  var kind = _diskBackupProblem();
+  var b = document.getElementById('disk-backup-banner');
+  if(!kind || Date.now() < _diskBannerSnoozeUntil){ if(b) b.style.display = 'none'; return; }
+  var t = _diskBackupBannerText(kind);
+  if(!b){
+    b = document.createElement('div');
+    b.id = 'disk-backup-banner';
+    b.setAttribute('role', 'alert');
+    b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99998;background:#9a5b00;color:#fff;'
+      + 'padding:10px 16px;font-size:13px;display:flex;align-items:center;justify-content:center;gap:12px;'
+      + 'flex-wrap:wrap;box-shadow:0 -2px 8px rgba(0,0,0,.25)';
+    document.body.appendChild(b);
+  }
+  b.setAttribute('data-kind', kind);
+  b.innerHTML = '<div style="max-width:760px"><div style="font-weight:600">' + esc(t.el) + '</div>'
+    + '<div style="opacity:.85;font-size:12px;margin-top:2px">' + esc(t.en) + '</div></div>'
+    + '<button type="button" id="disk-backup-fix-btn" style="background:#fff;color:#9a5b00;border:none;border-radius:6px;'
+    + 'padding:6px 12px;font-weight:700;cursor:pointer">' + esc(t.btnEl) + ' / ' + esc(t.btnEn) + '</button>'
+    + '<button type="button" id="disk-backup-later-btn" style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6);'
+    + 'border-radius:6px;padding:6px 10px;cursor:pointer">Αργότερα / Later</button>';
+  b.style.display = 'flex';
+  document.getElementById('disk-backup-fix-btn').onclick = diskBackupFixNow;
+  document.getElementById('disk-backup-later-btn').onclick = function(){
+    _diskBannerSnoozeUntil = Date.now() + 4*3600*1000;    // ξαναεμφανίζεται σε 4 ώρες αν δεν λυθεί
+    b.style.display = 'none';
+  };
+}
+
+// Από κλικ (banner): ζητά άδεια → γράφει backup αμέσως. Αν αρνηθεί → διάλεξε φάκελο ξανά.
+function diskBackupFixNow(){
+  if(!_backupDirHandle){ chooseBackupFolder(); return; }
+  _ensureDirPermission(function(granted){
+    if(!granted){ chooseBackupFolder(); return; }
+    if(!_diskBackupDataReady()){ showErrorToast('Περίμενε να φορτώσουν τα δεδομένα και ξαναπάτα. / Wait for your data to load, then try again.'); return; }
+    _writeFileBackup(true, function(ok){
+      if(ok) showSuccessToast('✅ Backup στον δίσκο ολοκληρώθηκε. / Disk backup done.');
+      else showErrorToast('❌ Το backup στον δίσκο απέτυχε ξανά. Διάλεξε φάκελο από τις Ρυθμίσεις. / Disk backup failed again — choose the folder in Settings.');
+    });
+  });
+}
+
+// Ποτέ backup πριν φορτώσουν τα δεδομένα: ένα άδειο αρχείο θα πατούσε το σημερινό ημερήσιο.
+function _diskBackupDataReady(){
+  try{ return !!(window.Cloud && window.Cloud._loaded === true) && Array.isArray(clients) && clients.length > 0; }catch(e){ return false; }
+}
+
+// Περιοδικός έλεγχος: ενημερώνει την άδεια και, αν είναι «μπαγιάτικο» αλλά υπάρχει άδεια,
+// γράφει backup μόνο του (π.χ. ανοίγεις μετά από Σαββατοκύριακο χωρίς να αλλάξεις τίποτα).
+function _checkDiskBackupHealth(){
+  if(!backupFolderSupported() || !_backupDirHandle){ _renderDiskBackupBanner(); return; }
+  _queryDirPermission(function(granted){
+    if(!granted){ _setDiskBackupState('noperm'); return; }
+    if(_diskBackupState === 'noperm') _diskBackupState = 'unknown';
+    var last = _diskBackupLastOk();
+    var stale = last === null || (Date.now() - last) > _DISK_STALE_MS;
+    if(stale && _diskBackupDataReady()) _writeFileBackup(true);
+    else _renderDiskBackupBanner();
   });
 }
 
 // On load, silently restore the previously chosen folder handle (re-grant happens on next user click).
 document.addEventListener('DOMContentLoaded', function(){
   if(!backupFolderSupported()) return;
-  _idbGet(function(handle){ if(handle){ _backupDirHandle = handle; } });
+  _idbGet(function(handle){
+    if(handle){ _backupDirHandle = handle; }
+    // 🔴 υγεία backup δίσκου: πρώτος έλεγχος αφού φορτώσουν τα δεδομένα, μετά κάθε 30'
+    setTimeout(_checkDiskBackupHealth, 20000);
+    setInterval(_checkDiskBackupHealth, 30*60*1000);
+  });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════════
