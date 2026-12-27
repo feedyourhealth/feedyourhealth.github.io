@@ -1061,37 +1061,30 @@
       // παραπάνω αλλά με "name"/"dose"/"d" ως πρόθεμα αντί για ξεχωριστό κλειδί ανά γλώσσα.
       var LANG_SUFFIX={en:'En',ru:'Ru',tr:'Tr'};
       var suppSfx=LANG_SUFFIX[lang]||'';
-      function suppNameByText(n){
-        if(!suppSfx||typeof SUPPS==='undefined')return n;
-        var f=null; SUPPS.forEach(function(x){if(x.name===n)f=x;});
-        return (f&&f['name'+suppSfx])||n;
-      }
-      var supps=[], suppSeen={};
+      var supps=[];
       // Step 1: όσα λαμβάνει ήδη (από τα checkboxes, με ώρες λήψης)
       (c.supps||[]).forEach(function(id){
         var sx=null; if(typeof SUPPS!=='undefined') SUPPS.forEach(function(x){if(x.id===id)sx=x;});
-        if(!sx)return;
-        var times=[], dose='', doseTr='';
-        (sx.timing||[]).forEach(function(ti){
-          if(c.suppExclude && c.suppExclude.indexOf(id+'|'+ti.t)>-1) return;
-          times.push(suppTime(ti.t)); if(!dose&&ti.d){dose=ti.d;doseTr=(suppSfx&&ti['d'+suppSfx])||ti.d;}
-        });
-        if(!times.length)return;
-        suppSeen[sx.name]=1;
+        if(!sx||isHiddenSupp(id)||suppOverridden(c,id))return;
+        var tk=suppTakes(c,sx,lang);
+        if(!tk.length)return;
         if(caffeineHiddenFor(c,id))return;   // <18 χωρίς βάρος: καφεΐνη κρυμμένη
-        // H5: δόση σε g/mg (όχι ανά κιλό)· νεφρικό + κρεατίνη/πρωτεΐνη σε σκόνη → σημάδι για προειδοποίηση δίπλα
-        supps.push({name:(suppSfx&&sx['name'+suppSfx])||sx.name, dose:suppClientDose(id,(suppSfx?(doseTr||sx['dose'+suppSfx]):dose)||sx.dose||'',c,lang),
-          timing:minorErgoFor(c,id)?'':times.join(', '),   // <18 εργογόνα: χωρίς «πριν/μετά την προπόνηση»
+        // <18 εργογόνα: χωρίς «πριν/μετά την προπόνηση» → συνολική δόση, καμία ώρα
+        var noTime=minorErgoFor(c,id), first=(tk.filter(function(x){return x.dose;})[0]||{}).dose;
+        // takes: δόση ΑΝΑ ΛΗΨΗ όταν οι ώρες είναι πάνω από μία. dose/timing μένουν όπως πριν (παλιό plan.html σε cache)
+        // H5: δόση σε g/mg (όχι ανά κιλό)· νεφρικό + κρεατίνη/πρωτεΐνη/recovery → σημάδι για προειδοποίηση δίπλα
+        supps.push({name:suppLoc(sx,'name',lang), dose:(noTime?'':first)||suppClientDose(id,suppLoc(sx,'dose',lang),c,lang),
+          timing:noTime?'':tk.map(function(x){return suppTime(x.t);}).join(', '),
+          takes:(!noTime&&tk.length>1&&first)?tk.map(function(x){return {timing:suppTime(x.t),dose:x.dose};}):undefined,
           renal:!!(isRenalClient(c)&&isRenalSuppId(id)), cert:suppCertFor(c,id)});
       });
       // Step 2: προτεινόμενα από την ανάλυση κενών — saveSupplementSelection() (client-editor/
       // modals.js) αποθηκεύει πλέον και su.timing (η ώρα λήψης της σύστασης), μεταφράζεται εδώ
       // με το ίδιο suppTime() dictionary όπως τα Step 1 supps.
-      (c.selectedSupplements||[]).forEach(function(su){
-        var nm=su&&su.supplement; if(!nm||suppSeen[nm])return;
+      clientSelectedSupps(c).forEach(function(su){
+        var nm=su.supplement;
         if(renalHidesRecommended(c,nm)||caffeineHiddenFor(c,nm))return;   // H5: όχι ως πρόταση σε νεφρικό — μόνο η προειδοποίηση
-        suppSeen[nm]=1;
-        supps.push({name:suppNameByText(nm), dose:suppClientDose(nm,su.dose||su.info||'',c,lang), timing:su.timing?suppTime(su.timing):'', cert:suppCertFor(c,nm)});
+        supps.push({name:suppClientName(nm,lang), dose:suppSelectedDose(su,c,lang), note:su.note||undefined, timing:su.timing?suppTime(su.timing):'', cert:suppCertFor(c,nm)});
       });
 
       // ── Πρόοδος ──

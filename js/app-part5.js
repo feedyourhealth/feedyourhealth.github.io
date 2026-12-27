@@ -877,7 +877,80 @@ function getRedsFlags(client){
 // 🫘 H5: κρεατίνη / πρωτεΐνη σε σκόνη σε νεφρικό πελάτη → «μόνο με έγκριση νεφρολόγου». ΕΝΑ σημείο για
 // την προβολή πλάνου (renderSuppNotes) ΚΑΙ το PDF (exports). Ελέγχει c.supps (ids) και c.selectedSupplements
 // (ονόματα από τις προτάσεις). Επιστρέφει {names:[…], msg} ή null.
-var RENAL_SUPP_IDS = ['creatine', 'whey', 'casein', 'plant_prot'];
+// Όνομα ή κωδικός → κωδικός καταλόγου SUPPS (ή null). Ακριβές ταίριασμα με κωδικό, όνομα καταλόγου σε όποια
+// γλώσσα, ή γραμμή της COMMON_SUPPS που δηλώνει id (π.χ. «Πρωτεΐνη Σκόνη» → whey). Οι κανόνες παρακάτω κρίνουν
+// με τον κωδικό· τα RX μένουν μόνο για παλιά ελεύθερα ονόματα χωρίς κωδικό (π.χ. «Κρεατίνη Μονοϋδρική»).
+function suppIdOf(x) {
+  if (!x) return null;
+  var hit = (typeof SUPPS !== 'undefined' ? SUPPS : []).find(function(s) {
+    return s.id === x || s.name === x || s.nameEn === x || s.nameRu === x || s.nameTr === x; });
+  if (hit) return hit.id;
+  hit = COMMON_SUPPS.find(function(s) { return s.id && s.name === x; });
+  return hit ? hit.id : null;
+}
+// Κλειδί για «ίδιο συμπλήρωμα»: κωδικός αν υπάρχει, αλλιώς το όνομα
+function suppKey(x) { return suppIdOf(x) || x; }
+// Παλιά εγγραφή της ανάλυσης ελλείψεων, με δόση που είχε βγάλει ο υπολογισμός (info «… | Ελλείπει: …», χωρίς src).
+// Μένει στα δεδομένα, τη βλέπει ο διαιτολόγος με σήμανση, ΔΕΝ βγαίνει στον πελάτη μέχρι να γραφτεί νέα δόση.
+function isOldGapSupp(s) { return !!s && s.src !== 'gap' && /Ελλείπει:/.test(s.info || ''); }
+// Η εγγραφή του c.selectedSupplements που ισχύει για ένα συμπλήρωμα: η δόση που έγραψε ο διαιτολόγος (src:'gap')
+// πάνω από τη βασική λίστα· ποτέ παλιά υπολογισμένη.
+function selectedSuppFor(c, idOrName) {
+  var k = suppKey(idOrName);
+  var l = (c.selectedSupplements || []).filter(function(s) { return s && s.supplement && suppKey(s.supplement) === k && !isOldGapSupp(s); });
+  return l.filter(function(s) { return s.src === 'gap'; })[0] || l[0] || null;
+}
+// ΕΝΑ σημείο για PDF / Word / Google Docs / link: τι από το c.selectedSupplements πάει στον πελάτη, μία εγγραφή ανά
+// συμπλήρωμα. Αν υπάρχει ΚΑΙ στο c.supps: δόση διαιτολόγου ή κείμενο φερριτίνης → υπερισχύει (inCatalog:true και το
+// c.supps το παραλείπει, βλ. suppOverridden)· δόση βασικής λίστας → μένει η εγγραφή καταλόγου.
+function clientSelectedSupps(c) {
+  var seen = {}, out = [];
+  (c && c.selectedSupplements || []).forEach(function(e) {
+    var k = e && e.supplement && suppKey(e.supplement);
+    if (!k || seen[k]) return;
+    var su = selectedSuppFor(c, k);
+    if (!su) return;
+    seen[k] = 1;
+    var iron = k === 'iron', inCat = (c.supps || []).indexOf(k) > -1, tm = iron ? '' : (su.timing || '');
+    if (inCat && su.src !== 'gap' && !iron) return;
+    if (inCat && (c.suppExclude || []).indexOf(k + '|' + tm) > -1) {   // ώρα που αφαίρεσε ο διαιτολόγος → η επόμενη διαθέσιμη
+      var s = SUPPS.find(function(x) { return x.id === k; });
+      tm = ((s && s.timing || []).filter(function(ti) { return c.suppExclude.indexOf(k + '|' + ti.t) === -1; })[0] || {}).t || '';
+    }
+    out.push({supplement: su.supplement, dose: iron ? SUPP_IRON_TXT.el : su.dose, info: su.info, note: iron ? 'ironFerritin' : su.note, timing: tm, key: k, inCatalog: inCat});
+  });
+  return out;
+}
+function suppOverridden(c, id) { return clientSelectedSupps(c).some(function(s) { return s.inCatalog && s.key === id; }); }
+// Όνομα στη γλώσσα του πελάτη, και για τα ονόματα της βασικής λίστας (π.χ. «Ψευδάργυρος» → Zinc)
+function suppClientName(nm, lang) {
+  var id = suppIdOf(nm), s = id && lang && lang !== 'el' && SUPPS.find(function(x) { return x.id === id; });
+  return s ? suppLoc(s, 'name', lang) : nm;
+}
+// Σήμανση για την ΟΘΟΝΗ του διαιτολόγου (φόρμα + προβολή πλάνου)
+function oldGapSuppsHtml(c) {
+  var l = (c && c.selectedSupplements || []).filter(isOldGapSupp);
+  if (!l.length) return '';
+  return '<div class="supp-old-gap" style="background:#fff3e0;border-left:4px solid #e65100;border-radius:4px;padding:6px 10px;margin:6px 0;font-size:12px;color:#8a3b00">'
+    + '⚠️ <b>Παλιές δόσεις από ανάλυση ελλείψεων — δεν εμφανίζονται στον πελάτη</b> μέχρι να γράψεις νέα δόση («💊» στο Πλάνο): '
+    + esc(l.map(function(s) { return s.supplement + ' ' + (s.dose || '—'); }).join(' · ')) + '</div>';
+}
+// Αποθήκευση των τικ της βασικής λίστας (ticked = γραμμές COMMON_SUPPS). Δόση που έγραψε ο διαιτολόγος (src:'gap') δεν
+// την πατάει η δόση της λίστας· παλιά υπολογισμένη εγγραφή μένει στα δεδομένα όσο δεν τικάρεται η γραμμή της.
+function applyBasicSupps(c, ticked) {
+  var on = {}, basic = {};
+  COMMON_SUPPS.forEach(function(s) { basic[suppKey(s.name)] = 1; });
+  var picked = ticked.map(function(s) {
+    on[suppKey(s.name)] = 1;
+    var cur = selectedSuppFor(c, s.name);
+    return cur && cur.src === 'gap' ? cur : {supplement: s.name, dose: s.dosage, info: '', timing: s.timing || ''};
+  });
+  c.selectedSupplements = (c.selectedSupplements || []).filter(function(s) {
+    var k = s && suppKey(s.supplement);
+    return !basic[k] || (isOldGapSupp(s) && !on[k]);
+  }).concat(picked);
+}
+var RENAL_SUPP_IDS = ['creatine', 'whey', 'casein', 'plant_prot', 'recovery'];
 var RENAL_SUPP_RX = /κρεατ[ιί]ν|creatin|whey|casein|πρωτε[ιΐί]νη σε σκόνη|protein powder|φυτικ[ηή] πρωτε[ιΐί]νη/i;
 function getRenalSuppWarning(c, isEn) {
   if (!c || !c.medConditions || !c.medConditions.renal) return null;
@@ -890,7 +963,7 @@ function getRenalSuppWarning(c, isEn) {
   });
   (c.selectedSupplements || []).forEach(function(sp) {
     var n = sp && sp.supplement;
-    if (n && RENAL_SUPP_RX.test(n) && names.indexOf(n) === -1) names.push(n);
+    if (n && isRenalSuppName(n) && names.indexOf(n) === -1) names.push(n);
   });
   if (!names.length) return null;
   return {names: names,
@@ -906,7 +979,7 @@ function getRenalSuppWarning(c, isEn) {
 // σε πλάνο / PDF / link — μόνο η προειδοποίηση. Όσα πρόσθεσε ο διαιτολόγος (c.supps) μένουν, με προειδοποίηση δίπλα.
 function isRenalClient(c) { return !!(c && c.medConditions && c.medConditions.renal); }
 function isRenalSuppId(id) { return RENAL_SUPP_IDS.indexOf(id) > -1; }
-function isRenalSuppName(n) { return !!n && RENAL_SUPP_RX.test(n); }
+function isRenalSuppName(n) { return _suppMatch(RENAL_SUPP_IDS, RENAL_SUPP_RX, n); }
 function isMinorClient(c) { return !!(c && c.age > 0 && c.age < 18); }
 // 🧒 <18: εργογόνα συμπληρώματα → food-first (Desbrow 2014, SDA position statement· AAP). ΟΧΙ: βιταμίνες/
 // μέταλλα/ω-3 (ιατρική ένδειξη) και αθλητικά τρόφιμα/ροφήματα καυσίμου (gel, ισοτονικά, ηλεκτρολύτες,
@@ -916,9 +989,8 @@ var MINOR_ERGO_IDS = ['creatine', 'b_alanine', 'caffeine', 'citrulline', 'l_carn
 var MINOR_ERGO_RX = /κρεατ[ιί]ν|creatin|αλαν[ιί]ν|alanin|καφε[ιΐί]ν|caffein|κιτρουλ|citrullin|καρνιτ[ιί]ν|carnitin|νιτρικ|nitrate|παντζ|beetroot|σόδα|bicarbonate|\bhmb\b|bcaa|γλουταμ[ιί]ν|glutamin|whey|casein|πρωτε[ιΐί]νη σε σκόνη|protein powder|φυτικ[ηή] πρωτε[ιΐί]νη|pre-?workout|tribulus|testo|ecdyster|hgh/i;
 function _suppMatch(ids, rx, idOrName) {
   if (!idOrName) return false;
-  if (ids.indexOf(idOrName) > -1) return true;
-  if (typeof SUPPS !== 'undefined' && SUPPS.some(function(s) { return ids.indexOf(s.id) > -1 && (s.name === idOrName || s.nameEn === idOrName); })) return true;
-  return rx.test(idOrName);
+  var id = suppIdOf(idOrName);
+  return id ? ids.indexOf(id) > -1 : rx.test(idOrName);
 }
 function isMinorErgoSupp(idOrName) { return _suppMatch(MINOR_ERGO_IDS, MINOR_ERGO_RX, idOrName); }
 // 😴 Συμπληρώματα ύπνου — επίσης όχι για <18 (απόφαση 2026-12-18). Η μελατονίνη δεν είναι στον κατάλογο· πιάνεται με όνομα.
@@ -930,11 +1002,16 @@ function isSleepSupp(idOrName) { return _suppMatch(SLEEP_SUPP_IDS, SLEEP_SUPP_RX
 var HORMONE_SUPP_IDS = ['tribulus', 'testoboost', 'ecdy', 'hgh'];
 var HORMONE_SUPP_RX = /tribulus|testo|ecdyster|εκδυστερ|\bhgh\b|hormone booster|ενισχυτ[ήη]ς ορμον|αυξητικ[ήη]ς ορμ/i;
 function isHormoneSupp(idOrName) { return _suppMatch(HORMONE_SUPP_IDS, HORMONE_SUPP_RX, idOrName); }
+// ⛔ Αποσύρθηκαν (2026-12-23): δεν επιλέγονται πια και δεν μπαίνουν σε PDF / Word / Google Docs / link. Οι κωδικοί
+// μένουν στον κατάλογο ώστε παλιοί πελάτες να ανοίγουν και ο διαιτολόγος να τα βλέπει με σήμανση.
+var HIDDEN_SUPP_IDS = ['tribulus', 'testoboost', 'ecdy', 'hgh', 'antiflam'];
+var SUPP_HIDDEN_FLAG = '⛔ αποσύρθηκε — δεν εμφανίζεται στον πελάτη';
+function isHiddenSupp(idOrName) { return HIDDEN_SUPP_IDS.indexOf(suppIdOf(idOrName)) > -1 || isHormoneSupp(idOrName); }
 function minorErgoFor(c, idOrName) { return isMinorClient(c) && (isMinorErgoSupp(idOrName) || isSleepSupp(idOrName)); }
 // Όχι ως ΠΡΟΤΕΙΝΟΜΕΝΟ: νεφρικό → κρεατίνη/πρωτεΐνη σε σκόνη· <18 → εργογόνα + ύπνου· όλοι → ενισχυτές ορμονών.
 // Ό,τι πρόσθεσε ο διαιτολόγος (c.supps) μένει, με προειδοποίηση/όρια και χωρίς οδηγία χρονισμού για απόδοση.
 function renalHidesRecommended(c, name) {
-  return (isRenalClient(c) && isRenalSuppName(name)) || minorErgoFor(c, name) || isHormoneSupp(name);
+  return (isRenalClient(c) && isRenalSuppName(name)) || minorErgoFor(c, name) || isHiddenSupp(name);
 }
 // Αθλητής (c.sport) + εργογόνο → «μόνο πιστοποιημένα προϊόντα (Informed Sport / NSF Certified for Sport)» στα κείμενα πελάτη.
 function suppCertFor(c, idOrName) { return !!(c && c.sport) && isMinorErgoSupp(idOrName); }
@@ -948,6 +1025,7 @@ function suppDietitianFlags(c, id) {
   if (isRenalClient(c) && isRenalSuppId(id)) f += ' ⚠️ μόνο με έγκριση νεφρολόγου';
   if (minorErgoFor(c, id)) f += ' ⚠️ ανήλικος — μόνο με ενημέρωση γονέα';
   if (isHormoneSupp(id)) f += ' ⚠️ χωρίς τεκμηρίωση · κίνδυνος doping';
+  if (isHiddenSupp(id)) f += ' ' + SUPP_HIDDEN_FLAG;
   return f;
 }
 
@@ -1026,6 +1104,28 @@ function suppClientDose(idOrName, dose, c, lang) {
     d = (CHOC_MILK_TXT[lang] || CHOC_MILK_TXT.el) + (d ? ' · ' + d : '');
   return d;
 }
+// 🩸 Σίδηρος (ανάλυση ελλείψεων ΚΑΙ βασική λίστα): κείμενο αντί για δόση
+var SUPP_IRON_TXT = {el: 'Έλεγχος φερριτίνης πριν από συμπλήρωμα σιδήρου. Δόση από γιατρό.',
+  en: 'Check ferritin before any iron supplement. Dose set by a doctor.',
+  ru: 'Проверьте ферритин перед приёмом любых добавок железа. Дозу назначает врач.',
+  tr: 'Herhangi bir demir takviyesinden önce ferritin düzeyinizi kontrol ettirin. Dozu doktor belirler.'};
+// Δόση εγγραφής του clientSelectedSupps() για τον ΠΕΛΑΤΗ
+function suppSelectedDose(su, c, lang) {
+  if (su.note === 'ironFerritin') return SUPP_IRON_TXT[lang] || SUPP_IRON_TXT.el;
+  return suppClientDose(su.supplement, su.dose || su.info || '', c, lang);
+}
+// Πεδίο καταλόγου ('name' | 'dose' | 'd') στη γλώσσα του πελάτη, αλλιώς το βασικό
+function suppLoc(o, field, lang) {
+  return (lang && lang !== 'el' && o[field + lang.charAt(0).toUpperCase() + lang.slice(1)]) || o[field] || '';
+}
+// Λήψεις ενός συμπληρώματος καταλόγου, χωρίς όσες ώρες αφαίρεσε ο διαιτολόγος: [{t, dose}] με τη δόση ΑΝΑ ΛΗΨΗ
+// (timing[].d). Η συνολική s.dose χρησιμοποιείται μόνο όταν η λήψη είναι μία. Κοινό για Word / Google Docs / link.
+function suppTakes(c, s, lang) {
+  var all = s.timing || [], excl = c.suppExclude || [];
+  return all.filter(function(ti) { return excl.indexOf(s.id + '|' + ti.t) === -1; }).map(function(ti) {
+    return {t: ti.t, dose: suppClientDose(s.id, suppLoc(ti, 'd', lang) || (all.length === 1 ? suppLoc(s, 'dose', lang) : ''), c, lang)};
+  });
+}
 // 📄 Συμπληρώματα για τα έγγραφα ΠΕΛΑΤΗ Word (RTF) / Google Docs (docx) — ίδιοι κανόνες με PDF/link (review
 // 2026-12-18 H-1): νεφρικό (όχι ως πρόταση + σημείωση νεφρολόγου), <18 (εργογόνα/ύπνου όχι ως πρόταση· όσα
 // πρόσθεσε ο διαιτολόγος χωρίς χρονισμό), ενισχυτές ορμονών ποτέ ως πρόταση, καφεΐνη με όρια EFSA, δόσεις σε g/mg,
@@ -1037,7 +1137,7 @@ function clientSuppGroups(c, lang) {
   var out = {groups: [], renalMsg: null};
   if (!c) return out;
   var renalTxt = isEn ? 'only with your nephrologist\'s approval' : 'μόνο με έγκριση του νεφρολόγου σας';
-  var byT = {}, seen = {}, excl = c.suppExclude || [], extraT = [];
+  var byT = {}, extraT = [];
   var list = (typeof SUPPS !== 'undefined') ? SUPPS : [];
   function add(tm, it) { (byT[tm] = byT[tm] || []).push(it); }
   function deco(idOrName, d) {
@@ -1046,26 +1146,23 @@ function clientSuppGroups(c, lang) {
   }
   (c.supps || []).forEach(function(id) {
     var s = list.find(function(x) { return x.id === id; });
-    if (!s) return;
-    seen[s.name] = 1;
+    if (!s || isHiddenSupp(id) || suppOverridden(c, id)) return;
     if (caffeineHiddenFor(c, id)) return;
-    var it = {name: (isEn && s.nameEn) || s.name, source: 'existing',
-      dose: deco(id, suppClientDoseOrLabel(id, s.dose, c, lang))};
-    if (minorErgoFor(c, id)) { add('—', it); return; }   // <18 εργογόνα: χωρίς «πριν/μετά την προπόνηση»
-    (s.timing || []).forEach(function(ti) {
-      if (SUPP_TIMINGS.indexOf(ti.t) === -1 || excl.indexOf(id + '|' + ti.t) > -1) return;
-      add(ti.t, it);
+    function item(dose) { return {name: suppLoc(s, 'name', lang), source: 'existing', dose: deco(id, dose)}; }
+    // <18 εργογόνα: χωρίς «πριν/μετά την προπόνηση» → μία γραμμή με τη συνολική δόση
+    if (minorErgoFor(c, id)) { add('—', item(suppClientDoseOrLabel(id, suppLoc(s, 'dose', lang), c, lang))); return; }
+    // σε κάθε ώρα η δόση ΑΝΑ ΛΗΨΗ, όχι η συνολική
+    suppTakes(c, s, lang).forEach(function(tk) {
+      if (SUPP_TIMINGS.indexOf(tk.t) === -1) return;
+      add(tk.t, item(tk.dose || suppClientDoseOrLabel(id, '', c, lang)));
     });
   });
-  (c.selectedSupplements || []).forEach(function(su) {
-    var nm = su && su.supplement;
-    if (!nm || seen[nm]) return;
-    seen[nm] = 1;
+  clientSelectedSupps(c).forEach(function(su) {
+    var nm = su.supplement;
     if (renalHidesRecommended(c, nm) || caffeineHiddenFor(c, nm)) return;
-    var s = list.find(function(x) { return x.name === nm || x.nameEn === nm; });
-    var it = {name: nm, source: 'recommended', dose: deco(nm, suppClientDose(s ? s.id : nm, su.dose || su.info || '', c, lang))};
+    var it = {name: suppClientName(nm, lang), source: su.inCatalog ? 'existing' : 'recommended', dose: deco(nm, suppSelectedDose(su, c, lang))};
     // Re-review #6: η ώρα λήψης που αποθηκεύτηκε με τη σύσταση (su.timing) — ίδια με το link· χωρίς → «—»
-    if (!su.timing || minorErgoFor(c, s ? s.id : nm)) { add('—', it); return; }
+    if (!su.timing || minorErgoFor(c, nm)) { add('—', it); return; }
     if (SUPP_TIMINGS.indexOf(su.timing) === -1 && extraT.indexOf(su.timing) === -1) extraT.push(su.timing);
     add(su.timing, it);
   });
@@ -1540,14 +1637,14 @@ function initOnboarding(){
 var COMMON_SUPPS = [
   { name: 'Πολυβιταμίνη', dosage: '1 δισκίο/ημέρα', timing: 'πρωί με φαγητό' },
   { name: 'Βιταμίνη D3', dosage: '1000-2000 IU/ημέρα', timing: 'πρωί με φαγητό' },
-  { name: 'Ωμέγα-3', dosage: '1000-2000 mg/ημέρα', timing: 'με φαγητό' },
+  { id: 'omega3', name: 'Ωμέγα-3', dosage: '1000-2000 mg/ημέρα', timing: 'με φαγητό' },
   { name: 'Μαγνήσιο', dosage: '300-400 mg/ημέρα', timing: 'βράδυ' },
   { name: 'Ασβέστιο', dosage: '800-1000 mg/ημέρα', timing: 'με φαγητό' },
-  { name: 'Σίδηρος', dosage: '18 mg/ημέρα', timing: 'πρωί χωρίς καφές' },
-  { name: 'Ψευδάργυρος', dosage: '10-15 mg/ημέρα', timing: 'με φαγητό' },
+  { name: 'Σίδηρος', dosage: SUPP_IRON_TXT.el, timing: '' },
+  { id: 'zinc', name: 'Ψευδάργυρος', dosage: '10-15 mg/ημέρα', timing: 'με φαγητό' },
   { name: 'Βιταμίνη B12', dosage: '1000 mcg/εβδομάδα', timing: 'οποιαδήποτε ώρα' },
   { name: 'Κρεατίνη', dosage: '5 g/ημέρα', timing: 'με γεύμα' },
-  { name: 'Πρωτεΐνη Σκόνη', dosage: '25-50 g/ημέρα', timing: 'μετά την άσκηση' }
+  { id: 'whey', name: 'Πρωτεΐνη Σκόνη', dosage: '25-50 g/ημέρα', timing: 'μετά την άσκηση' }
 ];
 
 // ✅ NEW: Combined supplements modal (merges current + recommended)
@@ -1582,7 +1679,7 @@ function toggleSupplementSelector() {
   suppListHtml += '<div style="display:grid;gap:10px;margin:15px 0;">';
 
   commonSupps.forEach(function(supp, idx) {
-    var isSelected = c.selectedSupplements && c.selectedSupplements.some(function(s) { return s.supplement === supp.name; });
+    var isSelected = !!selectedSuppFor(c, supp.name);
     suppListHtml += '<label style="display:flex;align-items:flex-start;gap:10px;padding:10px;background:var(--panel-bg);border-radius:6px;cursor:pointer;border:2px solid '+(isSelected?'#025857':'#ddd')+';transition:all 0.2s;">';
     suppListHtml += '<input type="checkbox" id="supp-cb-'+idx+'" '+(isSelected?'checked':'')+' style="width:18px;height:18px;cursor:pointer;margin-top:2px;">';
     suppListHtml += '<div style="flex:1;">';
@@ -1628,12 +1725,7 @@ function savePage1Supplements() {
     var id = cb.id.replace('supp-cb-', '');
     var supp = commonSupps[id];
     if (supp) {
-      selectedSupps.push({
-        supplement: supp.name,
-        dose: supp.dosage,
-        info: '',
-        timing: supp.timing || ''
-      });
+      selectedSupps.push(supp);
     }
   });
 
@@ -1641,11 +1733,7 @@ function savePage1Supplements() {
   // list above, so keep whatever the plan-based suggestions modal (Tab 2, "💊" in Εβδομαδιαίο
   // πλάνο) already saved for names outside that list — otherwise saving here would silently
   // wipe out those recommendations from c.selectedSupplements.
-  var thisModalNames = commonSupps.map(function(s) { return s.name; });
-  var keepFromOther = (c.selectedSupplements || []).filter(function(s) {
-    return thisModalNames.indexOf(s.supplement) === -1;
-  });
-  c.selectedSupplements = keepFromOther.concat(selectedSupps);
+  applyBasicSupps(c, selectedSupps);
   save();
   closePage1SupplementSelector();
 

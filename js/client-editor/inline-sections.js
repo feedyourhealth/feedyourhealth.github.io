@@ -137,16 +137,18 @@ function _inlSuppsSection(c){
   var n=(c.selectedSupplements||[]).length+(c.supps||[]).length;
   var list=(typeof COMMON_SUPPS!=='undefined')?COMMON_SUPPS:[];
   var rows=list.map(function(s,idx){
-    var sel=(c.selectedSupplements||[]).some(function(x){return x.supplement===s.name;});
+    var cur=selectedSuppFor(c,s.name), sel=!!cur;
+    var fromGap=!!(cur&&cur.src==='gap');   // δόση που έγραψε ο διαιτολόγος στο «💊» του Πλάνου
     return '<label style="display:flex;align-items:flex-start;gap:9px;padding:9px 10px;background:var(--panel-bg);border-radius:5px;cursor:pointer;border:1.5px solid '+(sel?'#025857':'var(--border-light)')+'">'
       +'<input type="checkbox" data-supp-idx="'+idx+'"'+(sel?' checked':'')+' style="width:16px;height:16px;margin-top:2px">'
-      +'<div style="flex:1"><div style="font-weight:600;color:var(--text-strong);font-size:12.5px">'+esc(s.name)+'</div>'
-      +'<div style="font-size:12px;color:#666">📋 '+esc(s.dosage||'')+'</div>'
-      +'<div style="font-size:12px;color:var(--text-muted)">⏰ '+esc(s.timing||'')+'</div></div></label>';
+      +'<div style="flex:1"><div style="font-weight:600;color:var(--text-strong);font-size:12.5px">'+esc(s.name)+'<span style="color:#c62828;font-weight:400">'+esc(suppDietitianFlags(c,suppKey(s.name)))+'</span></div>'
+      +'<div style="font-size:12px;color:#666">📋 '+esc(fromGap?cur.dose+' (από την ανάλυση ελλείψεων)':(s.dosage||''))+'</div>'
+      +'<div style="font-size:12px;color:var(--text-muted)">⏰ '+esc((fromGap?cur.timing:s.timing)||'—')+'</div></div></label>';
   }).join('');
   return '<div class="section-card" id="sec-suppsec">'
     +_inlSecHd('suppsec','💊','Συμπληρώματα', n?(n+' επιλεγμέν'+(n===1?'ο':'α')):'—')
     +_inlSecBodyOpen('suppsec')
+    +oldGapSuppsHtml(c)
     +'<div style="background:#E2EEE5;padding:9px 11px;border-radius:6px;margin-bottom:12px;font-size:12px;color:#025857">💡 Βασικά συμπληρώματα εδώ· τα αθλητικά (ηλεκτρολύτες, gel, καφεΐνη…) στις ομάδες από κάτω, με ώρες λήψης. Προτάσεις βάσει πλάνου: «💊» στην καρτέλα «Πλάνο».</div>'
     +'<div style="display:grid;gap:8px">'+rows+'</div>'
     +_inlSuppsGroupsHtml(c)
@@ -170,7 +172,8 @@ function _inlSuppsGroupsHtml(c){
   if(typeof SUPPS==='undefined') return '';
   var have=c.supps||[];
   return INL_SUPP_GROUPS.map(function(g){
-    var items=SUPPS.filter(function(s){return s.cat===g.cat&&INL_SUPP_HIDDEN_IDS.indexOf(s.id)===-1;});
+    var items=SUPPS.filter(function(s){return s.cat===g.cat&&INL_SUPP_HIDDEN_IDS.indexOf(s.id)===-1
+      &&(!isHiddenSupp(s.id)||have.indexOf(s.id)>-1);});   // ⛔ αποσυρμένα: μόνο αν τα έχει ήδη, για να τα βγάλει
     if(!items.length) return '';
     var nSel=items.filter(function(s){return have.indexOf(s.id)>-1;}).length;
     var rows=items.map(function(s){
@@ -179,7 +182,7 @@ function _inlSuppsGroupsHtml(c){
       var times=(s.timing||[]).map(function(ti){return ti.t;}).join(' · ');
       return '<label style="display:flex;align-items:flex-start;gap:9px;padding:8px 10px;background:var(--panel-bg);border-radius:5px;cursor:pointer;border:1.5px solid '+(sel?'#025857':'var(--border-light)')+'">'
         +'<input type="checkbox" data-supp-id="'+esc(s.id)+'"'+(sel?' checked':'')+' style="width:16px;height:16px;margin-top:2px">'
-        +'<div style="flex:1"><div style="font-weight:600;color:var(--text-strong);font-size:12.5px">'+esc(s.name)+'</div>'
+        +'<div style="flex:1"><div style="font-weight:600;color:var(--text-strong);font-size:12.5px">'+esc(s.name)+'<span style="color:#c62828;font-weight:400">'+esc(suppDietitianFlags(c,s.id))+'</span></div>'
         +(dose?'<div style="font-size:12px;color:#666">📋 '+esc(dose)+'</div>':'')
         +'<div style="font-size:12px;color:var(--text-muted)">⏰ '+esc(times)+'</div></div></label>';
     }).join('');
@@ -200,11 +203,9 @@ function applySuppsInline(){
   var picked=[];
   body.querySelectorAll('input[type="checkbox"][data-supp-idx]:checked').forEach(function(cb){
     var s=list[parseInt(cb.getAttribute('data-supp-idx'),10)];
-    if(s) picked.push({supplement:s.name, dose:s.dosage, info:'', timing:s.timing||''});
+    if(s) picked.push(s);
   });
-  var names=list.map(function(s){return s.name;});
-  var keepFromOther=(c.selectedSupplements||[]).filter(function(s){return names.indexOf(s.supplement)===-1;});
-  c.selectedSupplements=keepFromOther.concat(picked);
+  applyBasicSupps(c,picked);
   // SUPPS catalogue rows → c.supps. Only ids rendered here are touched, so a hidden id the
   // sport box ticked (e.g. creatine) survives.
   if(!c.supps) c.supps=[];

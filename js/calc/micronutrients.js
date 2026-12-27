@@ -3,7 +3,7 @@
 // normaliser, extracted verbatim from js/app-part1.js (module split wave 33):
 //   getFiberTarget, getDayMicronutrients, MICRONUTRIENT_KEY_MAP,
 //   checkMicronutrientAdequacy, getWeekMicronutrients, detectMicronutrientGaps,
-//   matchSupplementsToGaps, calculateOptimalDose, flagSupplementInteractions,
+//   matchSupplementsToGaps, fmtMicroAmount, gapLineText, flagSupplementInteractions,
 //   normalizeGreekText (accent-strip for food-name matching — used all over
 //   plan-gen/* + appointments/* at runtime).
 // Pure fn declarations + one literal map, zero load-time code. Depends on FOODS /
@@ -92,9 +92,9 @@ function getWeekMicronutrients(weekPlan){
     });
   }
 
-  // Calculate 7-day averages
+  // Calculate 7-day averages — ΧΩΡΙΣ στρογγύλευση: B1/B6/B12/ω-3 έχουν στόχους 1-3, ένας ακέραιος αλλοιώνει τη σύγκριση
   Object.keys(weekTotals).forEach(function(nutrient){
-    dailyAverage[nutrient]=Math.round(weekTotals[nutrient]/7);
+    dailyAverage[nutrient]=weekTotals[nutrient]/7;
   });
 
   return {
@@ -106,12 +106,12 @@ function getWeekMicronutrients(weekPlan){
 // ✅ SMART MICRONUTRIENT GAP ANALYSIS - PART 2: GAP DETECTOR
 function detectMicronutrientGaps(weekAnalysis, c){
   // INPUT: weekAnalysis (from Part 1), client profile c
-  // OUTPUT: Array of gaps with priority, deficiency level, recommended supplement
+  // OUTPUT: Array of gaps with priority, deficiency level (raw amounts — rounding only on screen, gapLineText)
 
   var targets=getMicronutrientTargets(c); // Reuse existing (Line 1503)
   var isAthlete=c.trainDays&&c.trainDays.filter(function(x){return x;}).length>=3;
 
-  var gaps=[]; // Array of {nutrient, target, actual, gap, percent, severity, recommendedDose}
+  var gaps=[]; // Array of {nutrient, target, actual, gap, percent, severity}
 
   // Map micronutrient keys to target object keys
   var keyMap={'Fe':'iron','Zn':'zinc','Mg':'magn','Ca':'calcium','B1':'b1','B3':'b3','B6':'b6','B12':'b12','D3':'vit_d3','Omega3':'omega3','Folate':'folate'};
@@ -142,7 +142,7 @@ function detectMicronutrientGaps(weekAnalysis, c){
     else if(tgtKey==='dha')mnKey='DHA';
 
     var actual=weekAnalysis.dailyAverage[mnKey]||0;
-    var pct=Math.round(actual/useTarget*100);
+    var pct=actual/useTarget*100;   // σύγκριση με την ακριβή τιμή· στρογγύλευση μόνο στην εμφάνιση
 
     if(pct<80){ // Gap threshold: <80% is a gap
       var severity=pct<50?'critical':pct<65?'low':'moderate';
@@ -152,9 +152,9 @@ function detectMicronutrientGaps(weekAnalysis, c){
         key: mnKey,                    // e.g., "Fe" (for supplement matching)
         target: useTarget,             // Science-adjusted or athletic or base
         unit: tgt.unit,
-        actual: Math.round(actual*10)/10,
-        gap: Math.round((useTarget-actual)*10)/10,       // How much is missing
-        percent: pct,                  // % of target achieved
+        actual: actual,
+        gap: useTarget-actual,         // How much is missing
+        percent: Math.round(pct),      // % of target achieved (display)
         severity: severity,            // critical/low/moderate
         notes: tgt.notes,
         supplementRequired: tgt.supplementRequired // e.g., B12 for vegans
@@ -171,10 +171,11 @@ function detectMicronutrientGaps(weekAnalysis, c){
   return gaps;
 }
 
-// ✅ SMART MICRONUTRIENT GAP ANALYSIS - PART 3: SUPPLEMENT MATCHER & DOSER
+// ✅ SMART MICRONUTRIENT GAP ANALYSIS - PART 3: SUPPLEMENT MATCHER (χωρίς δόση — τη γράφει ο διαιτολόγος)
 function matchSupplementsToGaps(gaps, supp_opts){
   // INPUT: gaps array (from Part 2), supplement options (SUPPS)
-  // OUTPUT: Recommended supplements with dosages and interactions flagged
+  // OUTPUT: ΜΙΑ γραμμή ανά συμπλήρωμα (π.χ. ALA + DHA → ένα Omega-3) με όλα τα κενά της στο .gaps,
+  // χωρίς καμία δόση: ούτε υπολογισμένη ούτε του καταλόγου.
 
   var nutrient_to_supplement={
     'Fe': 'iron',
@@ -197,7 +198,7 @@ function matchSupplementsToGaps(gaps, supp_opts){
     'DHA': 'omega3'
   };
 
-  var recommendations=[];
+  var recommendations=[], byId={};
 
   gaps.forEach(function(gap){
     var supp_id=nutrient_to_supplement[gap.key];
@@ -210,22 +211,18 @@ function matchSupplementsToGaps(gaps, supp_opts){
     }
     if(!supp)return;
 
-    // Calculate dosage based on gap size
-    var dose=calculateOptimalDose(gap, supp);
-
-    recommendations.push({
-      supplement: supp.name,
-      supplement_id: supp.id,
-      nutrient: gap.nutrient,
-      gap: gap.gap,
-      unit: gap.unit,
-      actual: gap.actual,
-      target: gap.target,
-      recommendedDose: dose,
-      timing: supp.timing[0]||{t:'Με το πρωινό',d:dose},
-      severity: gap.severity,
-      reason: gap.gap.toFixed(1)+' '+gap.unit+' missing from diet'
-    });
+    var rec=byId[supp.id];
+    if(!rec){
+      rec=byId[supp.id]={
+        supplement: supp.name,
+        supplement_id: supp.id,
+        gaps: [],
+        timing: {t:(supp.timing[0]&&supp.timing[0].t)||''},
+        severity: gap.severity   // gaps come sorted, worst first
+      };
+      recommendations.push(rec);
+    }
+    rec.gaps.push(gap);
   });
 
   // Flag interactions (e.g., Zn and Ca shouldn't be at same time)
@@ -234,34 +231,17 @@ function matchSupplementsToGaps(gaps, supp_opts){
   return recommendations;
 }
 
-function calculateOptimalDose(gap, supplement){
-  // BASE DOSE: designed to fill 50-70% of gap
-  var fillPercent=0.65;
-  var optimalDose=Math.round(gap.gap*fillPercent);
-
-  // CLAMP to safe ranges per nutrient
-  var safe_ranges={
-    'iron': {min:8,max:45},
-    'zinc': {min:8,max:40},
-    'magn': {min:200,max:420},
-    'calc': {min:1000,max:2000},
-    // mcg, not IU — gap.gap/gap.unit for Vitamin D are mcg-scale (NUTRIENT_UNITS.vitaminD),
-    // matching the SUPPS 'vit_d3' generic label of "1000-4000 IU" (1 mcg = 40 IU: 25-100mcg).
-    // Was previously {min:1000,max:4000} in IU, which — mixed with an mcg-scale gap — meant
-    // every Vitamin D recommendation clamped to a mislabeled "1000 mcg" (≈40,000 IU, well
-    // past the safe upper limit).
-    'vit_d3': {min:25,max:100},
-    'omega3': {min:500,max:3000},
-    'bcomplex': {min:1,max:100},
-    'multivit': {min:1,max:2}
-  };
-
-  if(safe_ranges[supplement.id]){
-    var range=safe_ranges[supplement.id];
-    optimalDose=Math.max(range.min, Math.min(range.max, optimalDose));
-  }
-
-  return optimalDose;
+// Κείμενο κενού για τον ΔΙΑΙΤΟΛΟΓΟ (ποτέ στον πελάτη): «Ασβέστιο: παίρνει 700 mg, στόχος 1000 mg, λείπουν 300 mg»
+var GAP_LABEL_EL={Fe:'Σίδηρος',Zn:'Ψευδάργυρος',Mg:'Μαγνήσιο',Ca:'Ασβέστιο',B1:'Βιταμίνη B1',B2:'Βιταμίνη B2',B3:'Βιταμίνη B3',
+  B6:'Βιταμίνη B6',B12:'Βιταμίνη B12',Folate:'Φυλλικό οξύ',Omega3:'Ωμέγα-3 (ALA)',Omega6:'Ωμέγα-6 (LA)',DHA:'DHA',Iodine:'Ιώδιο',Choline:'Χολίνη',VitD:'Βιταμίνη D'};
+function fmtMicroAmount(v){
+  var p=v>=100?1:v>=10?10:100;
+  return String(Math.round(v*p)/p);
+}
+function gapLineText(gap){
+  var a=fmtMicroAmount(gap.actual), t=fmtMicroAmount(gap.target), u=' '+gap.unit;
+  // το «λείπουν» βγαίνει από τους αριθμούς που φαίνονται, ώστε να αθροίζουν
+  return (GAP_LABEL_EL[gap.key]||gap.nutrient)+': παίρνει '+a+u+', στόχος '+t+u+', λείπουν '+fmtMicroAmount(t-a)+u;
 }
 
 function flagSupplementInteractions(recommendations){

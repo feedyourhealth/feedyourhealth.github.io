@@ -184,7 +184,7 @@ function exportPDF(lang){
     SUPP_TIMINGS.forEach(function(tm){sByT[tm]=[];});
     c.supps.forEach(function(id){
       var sx=null;SUPPS.forEach(function(x){if(x.id===id)sx=x;});
-      if(!sx)return;
+      if(!sx||isHiddenSupp(id)||suppOverridden(c,id))return;
       // <18 εργογόνα: ΟΧΙ στον πίνακα ωρών («60' πριν / μετά την προπόνηση») — μόνο στη λίστα, απλό κείμενο
       if(minorErgoFor(c,id)||caffeineHiddenFor(c,id))return;
       sx.timing.forEach(function(ti){
@@ -195,6 +195,10 @@ function exportPDF(lang){
         sByT[ti.t].push(suppName+(suppDose?(isCaffeineSupp(id)?': '+suppDose:' ('+suppDose+')'):'')+((_isRenal&&isRenalSuppId(id))?' ⚠️ '+_renalNoteTxt:'')
           +(suppCertFor(c,id)?' — '+SUPP_CERT_TXT[isEn?'en':'el']:''));
       });
+    });
+    // Δόση που έγραψε ο διαιτολόγος για συμπλήρωμα του c.supps: μπαίνει στη δική της ώρα αντί για τη δόση καταλόγου
+    clientSelectedSupps(c).forEach(function(su){
+      if(su.inCatalog&&sByT[su.timing])sByT[su.timing].push(suppClientName(su.supplement,isEn?'en':'el')+' ('+suppSelectedDose(su,c,isEn?'en':'el')+')');
     });
     var sAny=false;SUPP_TIMINGS.forEach(function(tm){if(sByT[tm].length)sAny=true;});
     if(sAny){
@@ -284,13 +288,13 @@ function exportPDF(lang){
   // ── STRATEGY A: Consolidated Supplement List (Existing + Recommended) ───────────
   var selectedSuppHtml='';
   var consolidatedSupps=[];
-  var processedSuppNames=new Set();
 
   // Step 1: Add currently taken supplements (from Page 1 - c.supps)
   var currentSupps=c.supps||[];
   currentSupps.forEach(function(suppId){
     var suppObj=SUPPS.find(function(s){return s.id===suppId;});
-    if(suppObj&&caffeineHiddenFor(c,suppId)){processedSuppNames.add(suppObj.name);return;}   // <18 χωρίς βάρος
+    if(suppObj&&(isHiddenSupp(suppId)||suppOverridden(c,suppId)))return;   // ⛔ αποσυρμένα / ισχύει η δόση του διαιτολόγου (Step 2)
+    if(suppObj&&caffeineHiddenFor(c,suppId))return;   // <18 χωρίς βάρος
     if(suppObj){
       consolidatedSupps.push({
         supplement:(isEn&&suppObj.nameEn)||suppObj.name,
@@ -300,27 +304,21 @@ function exportPDF(lang){
         source:'existing',
         id:suppId
       });
-      processedSuppNames.add(suppObj.name);
     }
   });
 
   // Step 2: Add recommended supplements that aren't already taken (from Page 2 - selected)
-  if(c.selectedSupplements && c.selectedSupplements.length > 0){
-    c.selectedSupplements.forEach(function(supp){
-      // H5: νεφρικό → κρεατίνη/πρωτεΐνη σε σκόνη ΔΕΝ μπαίνουν ως προτεινόμενα (μόνο η προειδοποίηση)
-      if(renalHidesRecommended(c,supp.supplement)||caffeineHiddenFor(c,supp.supplement)) return;
-      if(!processedSuppNames.has(supp.supplement)){
-        consolidatedSupps.push({
-          supplement:supp.supplement,
-          dose:suppClientDose(supp.supplement,supp.dose||supp.info||'',c,isEn?'en':'el')
-            +(suppCertFor(c,supp.supplement)?' — '+SUPP_CERT_TXT[isEn?'en':'el']:''),
-          source:'recommended',
-          info:supp.info
-        });
-        processedSuppNames.add(supp.supplement);
-      }
+  clientSelectedSupps(c).forEach(function(supp){
+    // H5: νεφρικό → κρεατίνη/πρωτεΐνη σε σκόνη ΔΕΝ μπαίνουν ως προτεινόμενα (μόνο η προειδοποίηση)
+    if(renalHidesRecommended(c,supp.supplement)||caffeineHiddenFor(c,supp.supplement)) return;
+    consolidatedSupps.push({
+      supplement:suppClientName(supp.supplement,isEn?'en':'el'),
+      dose:suppSelectedDose(supp,c,isEn?'en':'el')
+        +(suppCertFor(c,supp.supplement)?' — '+SUPP_CERT_TXT[isEn?'en':'el']:''),
+      source:supp.inCatalog?'existing':'recommended',
+      info:supp.info
     });
-  }
+  });
 
   // Step 3: Generate PDF section with consolidated list
   if(consolidatedSupps.length > 0){

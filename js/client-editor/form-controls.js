@@ -481,6 +481,7 @@ function renderSuppNotes(){
   // H5: νεφρικό + κρεατίνη/πρωτεΐνη σε σκόνη → ίδια προειδοποίηση με το PDF (getRenalSuppWarning)
   var rsw=(c&&typeof getRenalSuppWarning==='function')?getRenalSuppWarning(c):null;
   var rswHtml=rsw?'<div class="supp-renal-warn" style="background:#fdecea;border-left:4px solid #d32f2f;border-radius:4px;padding:6px 10px;margin:6px 0;font-size:12px;color:#b71c1c;font-weight:600">🫘 '+esc(rsw.msg)+'</div>':'';
+  rswHtml+=oldGapSuppsHtml(c);
   if(!c||!c.supps||!c.supps.length){el.innerHTML=rswHtml;return;}
   if(!c.suppExclude)c.suppExclude=[];
   var byTiming={};
@@ -488,11 +489,12 @@ function renderSuppNotes(){
   c.supps.forEach(function(id){
     var s=null;SUPPS.forEach(function(x){if(x.id===id)s=x;});
     if(!s)return;
+    var own=clientSelectedSupps(c).filter(function(x){return x.inCatalog&&x.key===id;})[0];   // στον πελάτη πάει αυτή η δόση, όχι του καταλόγου
     s.timing.forEach(function(ti){
       if(!byTiming[ti.t])return;
       var key=id+'|'+ti.t;
       var excluded=c.suppExclude.indexOf(key)>-1;
-      var label=s.name+(ti.d?' ('+ti.d+')':'')+((typeof suppDietitianFlags==='function')?suppDietitianFlags(c,id):'');
+      var label=s.name+(own?' (στον πελάτη: '+esc(own.dose)+')':ti.d?' ('+ti.d+')':'')+((typeof suppDietitianFlags==='function')?suppDietitianFlags(c,id):'');
       byTiming[ti.t].push({id:id,timing:ti.t,label:label,excluded:excluded});
     });
   });

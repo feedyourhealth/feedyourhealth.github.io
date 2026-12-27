@@ -144,6 +144,13 @@ function toggleSuppCheckbox(containerEl){
   containerEl.style.borderLeftColor=borderColor;
 }
 
+// Γράφοντας δόση η γραμμή τικάρεται μόνη της
+function suppDoseTyped(inp){
+  var row=inp.closest('[data-supp-id]');
+  var cb=row&&document.getElementById(row.getAttribute('data-supp-id'));
+  if(cb&&!cb.checked&&inp.value.trim()) toggleSuppCheckbox(row);
+}
+
 /* Supplement Suggestions Modal */
 // _lastGapBasedRecs: the gap-based recommendation objects (with .timing, from
 // matchSupplementsToGaps) currently shown in #supp-modal, indexed the same as their
@@ -181,6 +188,13 @@ function openSupplementModal(){
 
     console.log('[DEBUG] openSupplementModal - Calling matchSupplementsToGaps');
     var gapBasedRecs=matchSupplementsToGaps(gaps, SUPPS);
+    // Αποθηκευμένες από εδώ (νέες ή παλιές) χωρίς κενό στο τωρινό πλάνο: γραμμή χωρίς κενά, αλλιώς δεν θα υπήρχε πού να αλλάξει η δόση
+    (c.selectedSupplements||[]).forEach(function(s){
+      if(!s||!(s.src==='gap'||isOldGapSupp(s))) return;
+      var id=suppKey(s.supplement);
+      if(!gapBasedRecs.some(function(r){return r.supplement_id===id;}))
+        gapBasedRecs.push({supplement:s.supplement, supplement_id:id, gaps:[], timing:{t:s.timing||''}});
+    });
     _lastGapBasedRecs=gapBasedRecs;
 
     // ═════ COMBINE WITH STATIC RECOMMENDATIONS ═════
@@ -193,7 +207,7 @@ function openSupplementModal(){
       +'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">'
       +'<div>'
       +'<h2 style="margin:0;color:#025857;">💊 Προτάσεις Συμπληρωμάτων (Βάσει Ανάλυσης)</h2>'
-      +'<p style="font-size:12px;color:#666;margin:4px 0 0;">Συνιστώμενα βάσει ανάλυσης του πλάνου — συνδυάζονται στο PDF με όσα ήδη παίρνει ο πελάτης (Tab 1, «💊 Συμπληρώματα»).</p>'
+      +'<p style="font-size:12px;color:#666;margin:4px 0 0;">Κενά από την ανάλυση του πλάνου — τη δόση τη γράφεις εσύ. Συνδυάζονται στο PDF με όσα ήδη παίρνει ο πελάτης (Tab 1, «💊 Συμπληρώματα»).</p>'
       +'</div>'
       +'<button onclick="closeSupplementModal()" style="background:#025857;padding:8px 12px;border:none;border-radius:4px;cursor:pointer;color:white;font-weight:bold;font-size:14px;white-space:nowrap;">✕ Κλείσιμο</button>'
       +'</div>'
@@ -238,42 +252,59 @@ function saveSupplementSelection(){
   var checkboxes=document.querySelectorAll('#supp-modal input.supp-checkbox:checked');
   var selectedSupps=[];
 
+  var noDose=[], noUnit=[];
   checkboxes.forEach(function(cb){
     var idx=parseInt((cb.id||'').split('_')[1],10);
     var rec=_lastGapBasedRecs[idx];
     if(!rec)return;
 
-    selectedSupps.push({
-      supplement: rec.supplement,
-      dose: rec.recommendedDose+rec.unit,
-      info: rec.nutrient+' | Ελλείπει: '+rec.gap.toFixed(1)+rec.unit,
-      timing: (rec.timing&&rec.timing.t)||''
-    });
+    // Σίδηρος: ποτέ δόση από εδώ — μόνο «έλεγχος φερριτίνης» (SUPP_IRON_TXT, app-part5.js), στη γλώσσα του πελάτη
+    if(rec.supplement_id==='iron'){
+      selectedSupps.push({supplement:rec.supplement, dose:SUPP_IRON_TXT.el, note:'ironFerritin', info:'', timing:'', src:'gap'});
+      return;
+    }
+    var inp=document.getElementById('supp_dose_'+idx);
+    var dose=inp?inp.value.trim():'';
+    if(!dose){ noDose.push(rec.supplement); return; }
+    if(/^[\d\s.,\-–]+$/.test(dose)){ noUnit.push(rec.supplement); return; }
+    // info κενό: τα κενά του πλάνου τα βλέπει μόνο ο διαιτολόγος
+    selectedSupps.push({supplement:rec.supplement, dose:dose, info:'', timing:(rec.timing&&rec.timing.t)||'', src:'gap'});
   });
 
-  if(selectedSupps.length===0){
-    showErrorToast('Επιλέξτε τουλάχιστον ένα συμπλήρωμα');
+  if(noUnit.length){
+    showErrorToast('Γράψε και μονάδα στη δόση (π.χ. mg, mcg, g): '+noUnit.join(', '));
     return;
   }
 
-  // ✅ Merge instead of overwrite: this modal only lists gap-based recommendation candidates
-  // (checked or not, all under #supp-modal input[type=checkbox]), so keep whatever the "already
-  // taking" modal (Tab 1, "💊 Συμπληρώματα") saved for names outside that candidate set —
-  // otherwise saving here would silently wipe those out of c.selectedSupplements.
-  var allCandidateNames=_lastGapBasedRecs.map(function(rec){return rec.supplement;});
-  var keepFromOther=(c.selectedSupplements||[]).filter(function(s){
-    return allCandidateNames.indexOf(s.supplement)===-1;
+  // Σύγκριση με suppKey («Ψευδάργυρος» = «Ψευδάργυρος (Zinc)»). Η νέα δόση αντικαθιστά κάθε άλλη εγγραφή του ίδιου
+  // συμπληρώματος. Χωρίς νέα δόση φεύγει μόνο ό,τι μπήκε από εδώ (src:'gap') και ξετικαρίστηκε· βασική λίστα και
+  // παλιές υπολογισμένες εγγραφές (isOldGapSupp) μένουν ως έχουν.
+  var candidates=_lastGapBasedRecs.map(function(rec){return suppKey(rec.supplement);});
+  var replaced=selectedSupps.map(function(s){return suppKey(s.supplement);});
+  var before=c.selectedSupplements||[];
+  var keep=before.filter(function(s){
+    var k=suppKey(s.supplement);
+    if(replaced.indexOf(k)>-1) return false;
+    return s.src!=='gap' || candidates.indexOf(k)===-1;
   });
+  if(!selectedSupps.length && keep.length===before.length){
+    showErrorToast(noDose.length?'Χωρίς δόση δεν αποθηκεύεται: '+noDose.join(', '):'Επιλέξτε τουλάχιστον ένα συμπλήρωμα');
+    return;
+  }
 
   // Save to client
-  c.selectedSupplements=keepFromOther.concat(selectedSupps);
+  c.selectedSupplements=keep.concat(selectedSupps);
   save();
 
   // Show success message
-  showSuccessToast('✅ Επιλογή αποθηκεύτηκε! ' + selectedSupps.length + ' συμπληρώματα θα εμφανιστούν στο PDF.');
+  showSuccessToast('✅ Επιλογή αποθηκεύτηκε! ' + selectedSupps.length + ' συμπληρώματα από την ανάλυση.'
+    + (noDose.length?' Χωρίς δόση, δεν αποθηκεύτηκαν: '+noDose.join(', ')+'.':''));
 
   // Close modal and update display
   closeSupplementModal();
+  // Η φόρμα «💊 Συμπληρώματα» (Tab 1) δεν ξαναχτίζεται αλλιώς: με παλιά τικ, το «Εφαρμογή» της θα έσβηνε ό,τι μόλις αποθηκεύτηκε
+  var formSec=document.getElementById('sec-suppsec');
+  if(formSec&&typeof _inlSuppsSection==='function') formSec.outerHTML=_inlSuppsSection(c);
   renderWeekTable();
 }
 
@@ -304,7 +335,7 @@ function buildDynamicSupplementHtml(c, gapBasedRecs, gaps){
   if(currentSupps.length > 0){
     html += '<div style="background:#e8f5e9;border-left:4px solid #4caf50;padding:12px;margin-bottom:15px;border-radius:4px;">';
     html += '<h4 style="color:#2e7d32;margin-top:0;margin-bottom:8px;">✓ Συμπληρώματα που παίρνετε ήδη</h4>';
-    var currentSuppsList=currentSupps.map(function(id){return getSupplementNameFromId(id);}).filter(function(n){return n;}).join(', ');
+    var currentSuppsList=currentSupps.map(function(id){var n=getSupplementNameFromId(id);return n&&isHiddenSupp(id)?n+' ('+SUPP_HIDDEN_FLAG+')':n;}).filter(function(n){return n;}).join(', ');
     html += '<p style="font-size:12px;color:#555;margin:0;">'+currentSuppsList+'</p>';
     html += '</div>';
   }
@@ -312,15 +343,18 @@ function buildDynamicSupplementHtml(c, gapBasedRecs, gaps){
   // SECTION 1: GAP-BASED RECOMMENDATIONS (from actual meal plan analysis)
   html += '<div style="background:#fff3e0;border-left:4px solid #e65100;padding:15px;margin-bottom:20px;border-radius:4px;">';
   html += '<h3 style="color:#e65100;margin-top:0;">🎯 Προτάσεις Βάσει Ανάλυσης Διατροφής</h3>';
-  html += '<p style="font-size:12px;color:#666;margin-bottom:10px;">Επιλέξτε ποια συμπληρώματα θέλετε να συστήσετε στο PDF (⭐ = παίρνετε ήδη):</p>';
+  html += '<p style="font-size:12px;color:#666;margin-bottom:10px;">Τικάρετε και γράψτε τη δόση. Χωρίς δόση δεν αποθηκεύεται (⭐ = παίρνετε ήδη):</p>';
 
   if(gapBasedRecs.length > 0){
+    if(!gapBasedRecs.some(function(r){return r.gaps.length;})) html += '<div style="font-size:12px;color:#2e7d32;margin-bottom:8px;">✅ Κανένα κενό στο τωρινό πλάνο. Παρακάτω όσα έχουν ήδη αποθηκευτεί από εδώ.</div>';
     gapBasedRecs.forEach(function(rec, idx){
       // STRATEGY A: Check if this recommendation overlaps with current supplements
       var alreadyTaking=rec.supplement && currentSuppNames.hasOwnProperty(rec.supplement);
 
       var suppId='supp_'+idx;
-      var isChecked=savedSupps.some(function(s){return s.supplement===rec.supplement;});
+      var recKey=suppKey(rec.supplement);
+      var saved=selectedSuppFor(c,recKey);
+      var isChecked=!!(saved&&saved.src==='gap');
       var borderColor=alreadyTaking?'#4caf50':'#ff6b35';
 
       // Build the container
@@ -337,14 +371,25 @@ function buildDynamicSupplementHtml(c, gapBasedRecs, gaps){
       // Content
       html += '<div style="flex:1;min-width:0;">';
       html += '<div style="cursor:pointer;font-weight:bold;color:'+(alreadyTaking?'#2e7d32':'#e65100')+';font-size:13px;display:block;user-select:none;margin-bottom:4px;">';
-      html += rec.supplement + ' - ' + rec.recommendedDose + rec.unit;
+      html += esc(rec.supplement);
       if(alreadyTaking) html += ' <span style="background:#e8f5e9;color:#2e7d32;padding:2px 6px;border-radius:3px;font-size:12px;font-weight:600;margin-left:6px;">⭐ Παίρνετε ήδη</span>';
       html += '</div>';
-      html += '<div style="font-size:12px;color:#666;margin-top:3px;">';
-      html += '📊 Στόχος: ' + rec.nutrient + ' | Ελλείπει: ' + rec.gap.toFixed(1) + rec.unit;
-      html += ' (έχετε ' + rec.actual.toFixed(1) + '/' + rec.target + ')';
-      html += '</div>';
-      if(rec.timing){
+      rec.gaps.forEach(function(g){
+        html += '<div class="supp-gap-line" style="font-size:12px;color:#666;margin-top:3px;">📊 ' + esc(gapLineText(g)) + '</div>';
+      });
+      if(rec.supplement_id==='iron'){
+        html += '<div class="supp-iron-note" style="font-size:12px;font-weight:600;color:#b71c1c;margin-top:5px;">🩸 ' + esc(SUPP_IRON_TXT.el) + '</div>';
+      } else {
+        // Προσυμπληρώνεται μόνο ό,τι έγραψε ο ίδιος ο διαιτολόγος (src:'gap')· ποτέ δόση καταλόγου ή παλιού υπολογισμού
+        html += '<div style="margin-top:5px;font-size:12px;color:#333;">Δόση: <input type="text" id="supp_dose_'+idx+'" class="supp-dose" maxlength="80" value="'+esc(saved&&saved.src==='gap'?saved.dose:'')+'" placeholder="ποσότητα και μονάδα" aria-label="Δόση '+esc(rec.supplement)+'" onclick="event.stopPropagation()" oninput="suppDoseTyped(this)" style="width:190px;max-width:100%;padding:5px 7px;border:1px solid var(--border-light);border-radius:4px;font-size:12px;"></div>';
+      }
+      savedSupps.filter(function(s){return s&&s.src!=='gap'&&suppKey(s.supplement)===recKey;}).forEach(function(s){
+        var old=isOldGapSupp(s), iron=recKey==='iron';
+        html += '<div class="supp-saved-note" style="font-size:12px;color:#8a5a00;margin-top:4px;">'
+          + (old?'⚠️ Αποθηκευμένη δόση από τον παλιό αυτόματο υπολογισμό: '+esc(s.dose||'—')+' — δεν εμφανίζεται στον πελάτη, '+(iron?'τίκαρε για να μπει το κείμενο φερριτίνης':'γράψε νέα δόση')
+            :'ℹ️ Στη βασική λίστα («💊 Συμπληρώματα»)'+(iron?'':': '+esc(s.dose||'—')+' — μένει, εκτός αν γράψεις δόση εδώ')) + '</div>';
+      });
+      if(rec.timing&&rec.timing.t&&rec.supplement_id!=='iron'){
         html += '<div style="font-size:12px;color:#666;margin-top:2px;">⏰ ' + rec.timing.t + '</div>';
       }
       if(rec.interactions && rec.interactions.length > 0){

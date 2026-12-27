@@ -296,8 +296,8 @@ try:
         snapF2 = J('Cloud.publishPlan(clients.find(x=>x.id==="r2")).then(()=>window.__SERVER.shared["tokF"].snapshot)')
         f2 = {x['name']: x for x in snapF2.get('supps', [])}
         check('Tribulus' not in f2 and 'HGH Boost' not in f2 and 'Β-Αλανίνη' in f2, f"adult: recommended tribulus/HGH boost hidden, β-alanine kept ({list(f2)})")
-        check(f2['Whey Protein'].get('cert') and f2['Καφεΐνη'].get('cert') and f2['Ecdysterone'].get('cert') and f2['Β-Αλανίνη'].get('cert') and not f2['Βιταμίνη D3'].get('cert'),
-              'athlete link: certified-products flag on whey/caffeine/ecdysterone/β-alanine, not on vitamin D3')
+        check(f2['Whey Protein'].get('cert') and f2['Καφεΐνη'].get('cert') and 'Ecdysterone' not in f2 and f2['Β-Αλανίνη'].get('cert') and not f2['Βιταμίνη D3'].get('cert'),
+              'athlete link: certified-products flag on whey/caffeine/β-alanine, not on vitamin D3; ecdysterone withdrawn (2026-12-23)')
         snapR = J('Cloud.publishPlan(clients.find(x=>x.id==="r1")).then(()=>window.__SERVER.shared["tokR"].snapshot)')
         check(not any(x.get('cert') for x in snapR.get('supps', [])), 'no sport set (client 1): no certified-products note')
         J('window.__pdf=[]; exportPDF("el")'); pg.wait_for_timeout(1500)
@@ -311,7 +311,7 @@ try:
         cp.goto(f'http://localhost:{PORT}/plan.html?t=tokF', wait_until='domcontentloaded')
         cp.wait_for_selector('#todayMealsCard', timeout=8000); cp.evaluate('go("supps")'); cp.wait_for_timeout(500)
         stF = cp.evaluate('document.body.innerText')
-        check(stF.count('Μόνο πιστοποιημένα προϊόντα (Informed Sport / NSF Certified for Sport)') == 4, f"athlete link: certified note on the 4 ergogenic items ({stF.count('Μόνο πιστοποιημένα')})")
+        check(stF.count('Μόνο πιστοποιημένα προϊόντα (Informed Sport / NSF Certified for Sport)') == 3, f"athlete link: certified note on the 3 ergogenic items ({stF.count('Μόνο πιστοποιημένα')})")
         if SHOTS: cp.screenshot(path=str(SHOTS / 'h5_link_athlete_supps.png'), full_page=True)
         cp.close()
 

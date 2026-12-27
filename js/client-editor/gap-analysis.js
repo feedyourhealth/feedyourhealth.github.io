@@ -73,7 +73,7 @@ function buildGapAnalysisHTML(gaps, recommendations, weekAnalysis, c){
       html += '<span style="flex:1;"><strong>' + gap.nutrient + '</strong>';
       if(gap.supplementRequired) html += ' <span style="background:#d32f2f;color:white;padding:2px 6px;border-radius:3px;font-size:12px;font-weight:bold;margin-left:8px;">⚠️ ΣΥΜΠΛΗΡΩΜΑ</span>';
       html += '</span>';
-      html += '<span style="text-align:right;">' + gap.actual.toFixed(1) + ' / ' + gap.target + ' ' + gap.unit + ' (' + gap.percent + '%)</span>';
+      html += '<span style="text-align:right;">' + fmtMicroAmount(gap.actual) + ' / ' + fmtMicroAmount(gap.target) + ' ' + gap.unit + ' (' + gap.percent + '%)</span>';
       html += '</div>';
     });
     html += '</div>';
@@ -86,7 +86,7 @@ function buildGapAnalysisHTML(gaps, recommendations, weekAnalysis, c){
     gaps.filter(function(g){return g.severity!=='critical';}).forEach(function(gap){
       html += '<div class="gap-item">';
       html += '<span style="flex:1;"><strong>' + gap.nutrient + '</strong></span>';
-      html += '<span style="text-align:right;">' + gap.actual.toFixed(1) + ' / ' + gap.target + ' ' + gap.unit + ' (' + gap.percent + '%)</span>';
+      html += '<span style="text-align:right;">' + fmtMicroAmount(gap.actual) + ' / ' + fmtMicroAmount(gap.target) + ' ' + gap.unit + ' (' + gap.percent + '%)</span>';
       html += '</div>';
     });
     html += '</div>';
@@ -95,12 +95,15 @@ function buildGapAnalysisHTML(gaps, recommendations, weekAnalysis, c){
   // Recommended supplements section
   if(recommendations.length > 0){
     html += '<div class="gap-section">';
-    html += '<h3 style="color:#1976d2;margin-top:0;">💊 ΣΥΝΙΣΤΩΜΕΝΑ ΣΥΜΠΛΗΡΩΜΑΤΑ</h3>';
+    html += '<h3 style="color:#1976d2;margin-top:0;">💊 ΣΧΕΤΙΚΑ ΣΥΜΠΛΗΡΩΜΑΤΑ (η δόση ορίζεται στο «💊»)</h3>';
     recommendations.forEach(function(rec){
       html += '<div class="supp-rec">';
-      html += '<div style="font-weight:bold;color:#1976d2;">' + rec.supplement + ' - ' + rec.recommendedDose + ' ' + rec.unit + '</div>';
-      html += '<div style="font-size:12px;color:#666;margin-top:3px;">' + rec.nutrient + ' | ' + rec.reason + '</div>';
-      if(rec.timing){
+      html += '<div style="font-weight:bold;color:#1976d2;">' + esc(rec.supplement) + '</div>';
+      rec.gaps.forEach(function(g){
+        html += '<div style="font-size:12px;color:#666;margin-top:3px;">' + esc(gapLineText(g)) + '</div>';
+      });
+      if(rec.supplement_id==='iron') html += '<div style="font-size:12px;font-weight:600;color:#b71c1c;margin-top:3px;">🩸 ' + esc(SUPP_IRON_TXT.el) + '</div>';
+      else if(rec.timing&&rec.timing.t){
         html += '<div style="font-size:12px;color:#666;margin-top:2px;">⏰ ' + rec.timing.t + '</div>';
       }
       if(rec.interactions && rec.interactions.length > 0){

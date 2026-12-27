@@ -3801,7 +3801,7 @@ function buildPrintHTML(){
     h+='<div class="psec">'+T('pdfSuppsHdr')+'</div>';
     h+='<table class="pst"><thead><tr><th class="pst-t">'+T('pdfSuppsTime')+'</th><th>'+T('pdfSuppsDose')+'</th></tr></thead><tbody>';
     const byT={}, order=[];
-    s.supps.forEach(su=>{const tk=su.timing||'—'; if(!byT[tk]){byT[tk]=[];order.push(tk);} byT[tk].push(su.name+(su.dose?(su.dose.indexOf('(')>-1?': '+su.dose:' ('+su.dose+')'):'')+(su.renal?' ⚠️ '+T('renalSuppShort'):'')+(su.cert?' — '+T('suppCertNote'):''));});
+    s.supps.forEach(su=>(su.takes||[su]).forEach(tak=>{const tk=tak.timing||'—'; if(!byT[tk]){byT[tk]=[];order.push(tk);} byT[tk].push(su.name+(tak.dose?(su.note||tak.dose.indexOf('(')>-1?': '+tak.dose:' ('+tak.dose+')'):'')+(su.renal?' ⚠️ '+T('renalSuppShort'):'')+(su.cert?' — '+T('suppCertNote'):''));}));
     let alt=false;
     order.forEach(tk=>{ h+='<tr'+(alt?' class="alt"':'')+'><td class="pst-t">'+esc(tk)+'</td><td>'+esc(byT[tk].join('   •   '))+'</td></tr>'; alt=!alt; });
     h+='</tbody></table>';
@@ -4430,8 +4430,11 @@ function viewSupps(){
 
     s.supps.forEach(su=>{
       const row=el('div','supp');
-      row.innerHTML='<div class="sh"><span class="sn">'+esc(su.name)+'</span>'+(su.dose?'<span class="sd">'+esc(su.dose)+'</span>':'')+'</div>'
-        +(su.timing?'<div class="stm">'+esc(su.timing)+'</div>':'')
+      row.innerHTML='<div class="sh"><span class="sn">'+esc(su.name)+'</span>'+(su.dose&&!su.takes&&!su.note?'<span class="sd">'+esc(su.dose)+'</span>':'')+'</div>'
+        // takes: δόση ανά λήψη δίπλα σε κάθε ώρα· παλιά links δεν το έχουν → dose/timing όπως πριν
+        +(su.takes?su.takes.map(x=>'<div class="stm supp-take">'+esc(x.timing)+(x.dose?': <b style="color:var(--teal)">'+esc(x.dose)+'</b>':'')+'</div>').join('')
+          :(su.timing?'<div class="stm">'+esc(su.timing)+'</div>':''))
+        +(su.note?'<div class="supp-iron" style="font-size:12px;color:var(--ink);margin-top:2px">'+esc(su.dose)+'</div>':'')
         +(su.renal?'<div class="renal-supp-inline" style="font-size:12px;color:#b71c1c;font-weight:600;margin-top:2px">⚠️ '+esc(T('renalSuppShort'))+'</div>':'')
         +(su.cert?'<div class="supp-cert" style="font-size:12px;color:var(--teal-d);margin-top:2px">✓ '+esc(T('suppCertNote'))+'</div>':'');
       const days=el('div','days');
